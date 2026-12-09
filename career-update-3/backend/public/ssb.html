@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NavaSetu — SSB OLQ Readiness</title>
+<style>
+  :root { --primary:#0a0e27; --gold:#D4A017; --bg:#F9FAFB; --border:#E5E7EB; --accent:#5B21B6; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system, Segoe UI, Inter, sans-serif; background:var(--bg); margin:0; color:#1F2937; }
+  header { background:var(--primary); color:#fff; padding:1rem 1.5rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+  header img { max-height:36px; flex:0 0 auto; }
+  header h1 { font-size:1.1rem; margin:0; font-weight:600; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 1 auto; }
+  header a.home { color:#D1D5DB; text-decoration:none; margin-left:auto; font-size:0.85rem; padding:0.4rem 0; flex:0 0 auto; }
+  @media (max-width:480px) { header h1 { font-size:0.92rem; white-space:normal; } }
+  main { max-width:760px; margin:0 auto; padding:1.5rem 1.25rem 4rem; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:1.75rem; margin-bottom:1.25rem; }
+  .card h2 { margin-top:0; font-size:1.2rem; }
+  .muted { color:#6B7280; font-size:0.88rem; line-height:1.5; }
+  label { display:block; font-size:0.88rem; font-weight:600; margin:0.85rem 0 0.3rem; }
+  input, select, textarea { width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; font-size:0.92rem; font-family:inherit; }
+  textarea { resize:vertical; }
+  button.btn { background:var(--accent); color:#fff; border:none; padding:0.7rem 1.4rem; border-radius:8px; cursor:pointer; font-size:0.92rem; font-weight:600; margin-top:1rem; }
+  button.btn.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  button.btn:disabled { opacity:0.5; cursor:not-allowed; }
+  .progressBar { height:6px; background:var(--border); border-radius:999px; overflow:hidden; margin-bottom:1.5rem; }
+  .progressBar > div { height:100%; background:var(--accent); transition:width 0.3s; }
+  .likertItem { padding:0.9rem 0; border-bottom:1px solid var(--border); }
+  .likertItem:last-child { border-bottom:none; }
+  .likertItem .qtext { font-size:0.94rem; margin-bottom:0.5rem; }
+  .likertOptions { display:flex; gap:0.4rem; flex-wrap:wrap; }
+  .likertOptions label { display:flex; align-items:center; gap:0.3rem; font-weight:400; font-size:0.85rem; background:#F3F4F6; padding:0.55rem 0.9rem; border-radius:999px; cursor:pointer; margin:0; min-height:2.5rem; }
+  .likertOptions input { width:auto; }
+  .watItem, .srtItem { padding:0.85rem 0; border-bottom:1px solid var(--border); }
+  .watItem .word, .srtItem .situation { font-weight:600; margin-bottom:0.4rem; }
+  .gtoScenario { padding:1rem 0; border-bottom:1px solid var(--border); }
+  .gtoScenario .prompt { font-weight:600; margin-bottom:0.6rem; }
+  .gtoOption { display:flex; gap:0.5rem; align-items:flex-start; padding:0.5rem 0.6rem; border:1px solid var(--border); border-radius:8px; margin-bottom:0.5rem; cursor:pointer; font-size:0.88rem; }
+  .gtoOption input { width:auto; margin-top:0.2rem; }
+  .gtoOption.selected { border-color:var(--accent); background:#F5F3FF; }
+  .factorBar { margin-bottom:1rem; }
+  .factorBar .fLabel { display:flex; justify-content:space-between; font-size:0.9rem; font-weight:600; margin-bottom:0.3rem; }
+  .factorBar .track { height:14px; background:#F3F4F6; border-radius:999px; overflow:hidden; }
+  .factorBar .fill { height:100%; border-radius:999px; }
+  .disclaimer { background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:1rem; font-size:0.85rem; color:#92400E; margin:1rem 0; }
+  .planItem { border-left:3px solid var(--accent); padding:0.6rem 0 0.6rem 0.9rem; margin-bottom:0.9rem; }
+  .planItem h4 { margin:0 0 0.3rem; font-size:0.98rem; }
+  .planItem ul { margin:0.4rem 0 0; padding-left:1.1rem; font-size:0.88rem; color:#374151; }
+  #authScreen { max-width:400px; margin:3rem auto; }
+  .hidden { display:none !important; }
+  .stepLabel { font-size:0.8rem; color:#9CA3AF; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:0.3rem; }
+  .plan-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:1rem; margin:1.25rem 0; }
+  @media (max-width:680px) { .plan-grid { grid-template-columns:1fr; } }
+  .plan-card { padding:1.25rem; border:2px solid var(--border); border-radius:8px; cursor:pointer; transition:all 0.15s; background:#fff; }
+  .plan-card:hover { border-color:var(--accent); background:#FAF9FF; }
+  .plan-card.selected { border-color:var(--accent); background:#F5F3FF; }
+  .plan-card .plan-name { font-weight:700; font-size:1.05rem; margin-bottom:0.2rem; }
+  .plan-card .plan-price { font-size:1.4rem; font-weight:700; color:var(--accent); margin-bottom:0.5rem; }
+  .plan-card .plan-desc { font-size:0.85rem; color:#6B7280; margin-bottom:0.75rem; }
+  .plan-card ul.plan-features { margin:0; padding-left:1.1rem; font-size:0.82rem; color:#374151; }
+  @media (max-width:480px) {
+    main { padding:1rem 0.85rem 3rem; }
+    .card { padding:1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="/api/settings/logo" onerror="this.style.display='none'" alt="">
+  <h1>NavaSetu — SSB OLQ Readiness</h1>
+  <a class="home" id="headerHomeLink" href="/welcome.html" style="margin-left:auto">🏠 Home</a>
+  <a class="home hidden" id="headerLogoutLink" href="#" onclick="ssbLogout(); return false;">🚪 Logout</a>
+</header>
+
+<main>
+
+  <div id="pathChoiceScreen" class="card" style="text-align:center;">
+    <h2 style="margin-top:0;">How would you like to start?</h2>
+    <p class="muted">Pick whichever fits you right now — you're welcome to try the other one afterwards.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1.25rem; text-align:left;">
+      <div style="border:2px solid var(--border); border-radius:10px; padding:1.5rem 1.25rem; cursor:pointer; transition:border-color 0.15s;" onclick="window.location.href='/ssb-teaser.html'">
+        <div style="font-size:1.9rem; margin-bottom:0.4rem;">🆓</div>
+        <h3 style="margin:0 0 0.4rem; font-size:1.05rem;">Take a Free Test</h3>
+        <p class="muted" style="font-size:0.85rem; margin-bottom:0.9rem;">A quick few-minute taste — a handful of trait, situation, and word-response questions. No sign-up, no payment.</p>
+        <span class="btn secondary" style="margin-top:0; display:inline-block;">Start Free Test</span>
+      </div>
+      <div style="border:2px solid var(--accent); border-radius:10px; padding:1.5rem 1.25rem; cursor:pointer; background:#FAF9FF;" onclick="showFullAssessment()">
+        <div style="font-size:1.9rem; margin-bottom:0.4rem;">🎯</div>
+        <h3 style="margin:0 0 0.4rem; font-size:1.05rem;">Do I Have IT in Me?</h3>
+        <p class="muted" style="font-size:0.85rem; margin-bottom:0.9rem;">The full OLQ Readiness Assessment — Big Five, all 4 trait scales, WAT/SRT/GTO, and a personalized report.</p>
+        <span class="btn" style="margin-top:0; display:inline-block;">Start Full Assessment</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="authScreen" class="card hidden">
+    <button class="btn secondary" style="margin-top:0; float:right; font-size:0.8rem; padding:0.45rem 0.9rem;" onclick="backToPathChoice()">← Back</button>
+    <h2 id="authTitle">Sign in to begin</h2>
+    <p class="muted">Your account is the same one used across NavaSetu — if you already have a wellness assessment account, log in with it.</p>
+    <div id="authRegisterFields" class="hidden">
+      <label>Full Name</label><input id="authName">
+      <label>Mobile Number</label><input id="authMobile" type="tel" inputmode="numeric" maxlength="13" placeholder="10-digit mobile number" autocomplete="tel">
+      <label>PIN Code</label><input id="authPincode" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit PIN code" autocomplete="postal-code" oninput="autofillCityState(this.value, 'authCity', 'authState', 'authPincodeStatus')">
+      <p id="authPincodeStatus" class="muted" style="font-size:0.78rem; margin:0.2rem 0 0.6rem;"></p>
+      <div style="display:flex; gap:0.6rem;">
+        <div style="flex:1;"><label>City</label><input id="authCity" placeholder="Auto-filled from PIN code"></div>
+        <div style="flex:1;"><label>State</label><input id="authState" placeholder="Auto-filled from PIN code"></div>
+      </div>
+    </div>
+    <label>Email</label><input id="authEmail" type="email" inputmode="email" autocomplete="email" oninput="checkEmailDomainTypo(this.value, 'authEmailStatus', 'authEmail')">
+    <p id="authEmailStatus" class="muted" style="font-size:0.78rem; margin:0.2rem 0 0.6rem;"></p>
+    <label>Password</label><input id="authPassword" type="password">
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      <button class="btn" id="authSubmitBtn" onclick="authLogin()">Log In</button>
+      <button class="btn secondary" id="authToggleBtn" onclick="toggleAuthMode()">New to NavaSetu? Register</button>
+    </div>
+    <p class="muted" id="authError" style="color:#B91C1C; margin-top:0.75rem;"></p>
+  </div>
+
+  <div id="appScreen" class="hidden">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:0.6rem;">
+      <button class="btn secondary" id="fillSampleBtn" onclick="fillSampleSSB()" style="margin-top:0; font-size:0.82rem; padding:0.5rem 1rem;">🧪 Fill Sample &amp; Generate Report</button>
+    </div>
+    <div class="progressBar"><div id="progressFill" style="width:0%;"></div></div>
+    <div id="stepContainer"></div>
+  </div>
+
+  <div id="dashboardScreen" class="hidden"></div>
+
+  <div id="reportViewScreen" class="hidden">
+    <div id="reportViewBody"></div>
+  </div>
+
+</main>
+
+<script>
+const API = '/api';
+// Deliberately a different localStorage key from the wellness app (index.html
+// uses 'navasetu_token'). SSB and wellness are two completely separate,
+// unrelated clients — being signed into one must never silently sign you
+// into the other, even though both happen to run on the same origin and the
+// same underlying users table.
+let token = localStorage.getItem('navasetu_ssb_token');
+let meta = null;
+let assessmentId = null;
+let responses = { bigFive: {}, traits: {}, wat: {}, srt: {}, gto: {}, sdt: {} };
+let isRegisterMode = false;
+
+// This attempt's frozen random draw (set once at assessment creation, see
+// ssbScoring.js buildItemSelection). Falls back to the full bank if absent
+// (e.g. an attempt started before rotation was added).
+let itemSelection = null;
+let selectedWat = [];
+let selectedSrt = [];
+let selectedGto = [];
+
+function applyItemSelection() {
+  selectedWat = (itemSelection && itemSelection.wat) || meta.watWords;
+  selectedSrt = (itemSelection && itemSelection.srt) || meta.srtSituations;
+  selectedGto = (itemSelection && itemSelection.gto)
+    ? itemSelection.gto.map((id) => meta.gtoScenarios.find((g) => g.id === id)).filter(Boolean)
+    : meta.gtoScenarios;
+}
+
+const STEPS = ['bigFive', 'traits', 'wat', 'srt', 'gto', 'sdt', 'planSelection', 'report'];
+let currentStepIndex = 0;
+let selectedPlanType = null;
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, Object.assign({}, options, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) { const er = new Error((data && data.error) || `Request failed (${res.status})`); er.status = res.status; throw er; }
+  return data;
+}
+
+// PIN code -> city/state autofill, mirrors the same helper in index.html
+// (wellness app) — debounced, and City/State stay editable since a wrong
+// post-office match or an unrecognized code should never block registration.
+let _pincodeLookupTimer = null;
+function autofillCityState(pincode, cityFieldId, stateFieldId, statusFieldId) {
+  clearTimeout(_pincodeLookupTimer);
+  const statusEl = document.getElementById(statusFieldId);
+  const digits = (pincode || '').replace(/\D/g, '');
+  if (digits.length !== 6) {
+    if (statusEl) statusEl.textContent = '';
+    return;
+  }
+  if (statusEl) { statusEl.textContent = 'Looking up city/state…'; statusEl.style.color = '#6B7280'; }
+  _pincodeLookupTimer = setTimeout(async () => {
+    try {
+      const result = await api(`/settings/pincode/${digits}`);
+      document.getElementById(cityFieldId).value = result.city || '';
+      document.getElementById(stateFieldId).value = result.state || '';
+      if (statusEl) { statusEl.textContent = '✓ City/State filled in — edit them if this looks wrong.'; statusEl.style.color = '#15803D'; }
+    } catch (e) {
+      if (statusEl) { statusEl.textContent = e.message || 'Could not look up this PIN code — please enter city/state manually.'; statusEl.style.color = '#6B7280'; }
+    }
+  }, 500);
+}
+
+// Soft, non-blocking "did you mean...?" check against common email
+// providers, mirrors the same helper in index.html (wellness app). A
+// Levenshtein-distance check catches an obvious typo (gmial.com, yaho.com)
+// without a hard whitelist, which would incorrectly reject a legitimate
+// institutional/work domain. Never blocks submission — one-click fix only.
+const COMMON_EMAIL_DOMAINS = ['gmail.com', 'yahoo.com', 'yahoo.co.in', 'hotmail.com', 'outlook.com', 'live.com', 'rediffmail.com', 'icloud.com', 'protonmail.com'];
+function levenshteinDistance(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, (_, i) => [i, ...new Array(n).fill(0)]);
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+  return dp[m][n];
+}
+function applyEmailSuggestion(fieldId, statusFieldId, suggestedEmail) {
+  document.getElementById(fieldId).value = suggestedEmail;
+  document.getElementById(statusFieldId).textContent = '';
+}
+function checkEmailDomainTypo(email, statusFieldId, fieldId) {
+  const statusEl = document.getElementById(statusFieldId);
+  if (!statusEl) return;
+  const at = email.lastIndexOf('@');
+  if (at === -1 || at === email.length - 1) { statusEl.innerHTML = ''; return; }
+  const domain = email.slice(at + 1).toLowerCase().trim();
+  if (COMMON_EMAIL_DOMAINS.includes(domain) || domain.length < 4) { statusEl.innerHTML = ''; return; }
+  let best = null, bestDist = Infinity;
+  COMMON_EMAIL_DOMAINS.forEach((d) => {
+    const dist = levenshteinDistance(domain, d);
+    if (dist < bestDist) { bestDist = dist; best = d; }
+  });
+  if (best && bestDist > 0 && bestDist <= 2) {
+    const suggested = email.slice(0, at + 1) + best;
+    statusEl.innerHTML = `Did you mean <strong>${suggested}</strong>? <a href="#" onclick="event.preventDefault(); applyEmailSuggestion('${fieldId}','${statusFieldId}','${suggested}')" style="color:var(--accent);">Use this</a>`;
+  } else {
+    statusEl.innerHTML = '';
+  }
+}
+
+function toggleAuthMode() {
+  isRegisterMode = !isRegisterMode;
+  document.getElementById('authRegisterFields').classList.toggle('hidden', !isRegisterMode);
+  document.getElementById('authTitle').textContent = isRegisterMode ? 'Create your account' : 'Sign in to begin';
+  document.getElementById('authSubmitBtn').textContent = isRegisterMode ? 'Create Account & Continue' : 'Log In';
+  document.getElementById('authSubmitBtn').setAttribute('onclick', isRegisterMode ? 'authRegister()' : 'authLogin()');
+  document.getElementById('authToggleBtn').textContent = isRegisterMode ? 'Already have an account? Log in instead' : 'New to NavaSetu? Register';
+}
+
+function showFullAssessment() {
+  document.getElementById('pathChoiceScreen').classList.add('hidden');
+  document.getElementById('authScreen').classList.remove('hidden');
+}
+
+function backToPathChoice() {
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('pathChoiceScreen').classList.remove('hidden');
+}
+
+async function authLogin() {
+  const errEl = document.getElementById('authError');
+  errEl.textContent = '';
+  try {
+    const data = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: document.getElementById('authEmail').value, password: document.getElementById('authPassword').value })
+    });
+    token = data.accessToken;
+    localStorage.setItem('navasetu_ssb_token', token);
+    await afterAuth();
+  } catch (e) { errEl.textContent = e.message; }
+}
+
+async function authRegister() {
+  const errEl = document.getElementById('authError');
+  errEl.textContent = '';
+  const email = document.getElementById('authEmail').value;
+  const mobile = document.getElementById('authMobile').value;
+  // Basic format checks only — no OTP/SMS verification — same rule the
+  // server applies either way, just enough to catch a typo before it
+  // becomes an uncontactable CRM lead.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errEl.textContent = 'Please enter a valid email address.';
+    return;
+  }
+  const mobileDigits = mobile.replace(/[^\d]/g, '').replace(/^(91)/, '').replace(/^0/, '');
+  if (!/^[6-9]\d{9}$/.test(mobileDigits)) {
+    errEl.textContent = 'Please enter a valid 10-digit mobile number.';
+    return;
+  }
+  const pincode = document.getElementById('authPincode').value.trim();
+  if (!/^\d{6}$/.test(pincode)) {
+    errEl.textContent = 'Please enter a valid 6-digit PIN code.';
+    return;
+  }
+  try {
+    const data = await api('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: document.getElementById('authName').value,
+        email,
+        password: document.getElementById('authPassword').value,
+        phoneNumber: mobile,
+        pincode,
+        city: document.getElementById('authCity').value.trim(),
+        state: document.getElementById('authState').value.trim()
+      })
+    });
+    token = data.accessToken;
+    localStorage.setItem('navasetu_ssb_token', token);
+    await afterAuth();
+  } catch (e) { errEl.textContent = e.message; }
+}
+
+async function ssbLogout() {
+  // Pilot test data must never outlive the session it was created in —
+  // best-effort, and logout proceeds regardless of whether this succeeds.
+  try { await api('/ssb/assessments/test-data', { method: 'DELETE' }); } catch (e) { /* non-fatal */ }
+  localStorage.removeItem('navasetu_ssb_token');
+  window.location.href = '/welcome.html';
+}
+
+// Runs once right after a successful login/register (and again on page load
+// if a valid session already exists). Decides where to land the candidate:
+// resume an in-progress attempt, show the "My Reports" home dashboard if
+// she's already submitted one before, or start a brand-new attempt if this
+// is her first time — instead of the old behavior of always silently
+// creating (and submitting into) a fresh attempt on every single login.
+async function afterAuth() {
+  document.getElementById('pathChoiceScreen').classList.add('hidden');
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('headerLogoutLink').classList.remove('hidden');
+  try {
+    if (!meta) meta = await api('/ssb/meta');
+    const list = await api('/ssb/assessments-mine/list');
+    const attempts = list.assessments || [];
+    const hasInProgress = attempts.some((a) => a.status === 'in_progress');
+    const submitted = attempts.filter((a) => a.status === 'submitted');
+    if (!hasInProgress && submitted.length > 0) {
+      await renderSsbDashboard(submitted);
+    } else {
+      await initAssessment();
+    }
+  } catch (e) {
+    document.getElementById('appScreen').classList.remove('hidden');
+    document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">${e.message}</p></div>`;
+  }
+}
+
+// Starts (or resumes) the stepper — used for a brand-new candidate, for
+// resuming an in-progress attempt, and for "Take Another Assessment" from
+// the dashboard.
+async function initAssessment(rethrow) {
+  document.getElementById('dashboardScreen').classList.add('hidden');
+  document.getElementById('reportViewScreen').classList.add('hidden');
+  document.getElementById('pathChoiceScreen').classList.add('hidden');
+  document.getElementById('authScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  try {
+    if (!meta) meta = await api('/ssb/meta');
+    const startData = await api('/ssb/assessments', { method: 'POST' });
+    assessmentId = startData.assessment.id;
+    itemSelection = startData.assessment.item_selection || null;
+    applyItemSelection();
+    responses = { bigFive: {}, traits: {}, wat: {}, srt: {}, gto: {}, sdt: {} };
+    if (startData.resumed && startData.assessment.responses) {
+      responses = Object.assign(responses, startData.assessment.responses);
+    }
+    currentStepIndex = 0;
+    renderStep();
+  } catch (e) {
+    // "Take Another Assessment" (startNewSsbAssessment) passes rethrow=true
+    // so it can show this in a dismissable alert and return to the
+    // dashboard, instead of stranding the candidate on a bare error card.
+    if (rethrow) throw e;
+    document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">${e.message}</p></div>`;
+  }
+}
+
+async function startNewSsbAssessment() {
+  // A real submission is now one-shot per account (server-enforced by
+  // POST /ssb/assessments). initAssessment() already surfaces a thrown
+  // error inline, but that leaves a real candidate stranded on a blank
+  // appScreen with just red text and no way back — catch it here instead so
+  // she sees the message and lands back on her dashboard.
+  try {
+    await initAssessment(true);
+  } catch (e) {
+    alert(e.message);
+    await backToSsbDashboard();
+  }
+}
+
+if (token) {
+  api('/auth/me').then(() => afterAuth()).catch(() => {
+    localStorage.removeItem('navasetu_ssb_token');
+    token = null;
+  });
+}
+
+function updateProgress() {
+  const pct = Math.round((currentStepIndex / (STEPS.length - 1)) * 100);
+  document.getElementById('progressFill').style.width = `${pct}%`;
+}
+
+function renderStep() {
+  updateProgress();
+  const step = STEPS[currentStepIndex];
+  const container = document.getElementById('stepContainer');
+  if (step === 'bigFive' || step === 'traits') return renderLikertStep(step, container);
+  if (step === 'wat') return renderWatStep(container);
+  if (step === 'srt') return renderSrtStep(container);
+  if (step === 'gto') return renderGtoStep(container);
+  if (step === 'sdt') return renderSdtStep(container);
+  if (step === 'planSelection') return renderPlanSelectionStep(container);
+  if (step === 'report') return submitAndRenderReport(container);
+}
+
+function renderPlanSelectionStep(container) {
+  const plans = meta.plans || {};
+  container.innerHTML = `
+    <div class="stepLabel">Step ${currentStepIndex + 1} of ${STEPS.length}</div>
+    <div class="card">
+      <h2>Select Your Report Package</h2>
+      <p class="muted">Choose the package that fits what you need — your Readiness Index and factor scores are the same in all three; the depth of guidance and support differs.</p>
+      <div class="plan-grid">
+        ${Object.entries(plans).map(([key, plan]) => `
+          <div class="plan-card ${selectedPlanType === key ? 'selected' : ''}" onclick="selectPlan('${key}')">
+            <div class="plan-name">${plan.label}</div>
+            <div class="plan-price">${plan.priceLabel}</div>
+            <div class="plan-desc">${plan.desc}</div>
+            <ul class="plan-features">${plan.features.map((f) => `<li>${f}</li>`).join('')}</ul>
+          </div>`).join('')}
+      </div>
+      <button class="btn" ${selectedPlanType ? '' : 'disabled'} onclick="nextFromPlanSelection()">Generate My Report ➡️</button>
+      <p class="muted" id="planError" style="color:#B91C1C;"></p>
+    </div>`;
+}
+
+function selectPlan(key) {
+  selectedPlanType = key;
+  renderPlanSelectionStep(document.getElementById('stepContainer'));
+}
+
+function nextFromPlanSelection() {
+  if (!selectedPlanType) {
+    document.getElementById('planError').textContent = 'Please choose a package to continue.';
+    return;
+  }
+  currentStepIndex++;
+  renderStep();
+}
+
+function likertRow(item, sectionKey) {
+  const current = responses[sectionKey][item.id];
+  const opts = item.options.map((opt, idx) => `
+    <label>
+      <input type="radio" name="${item.id}" value="${idx}" ${Number(current) === idx ? 'checked' : ''} onchange="responses['${sectionKey}']['${item.id}'] = ${idx}">
+      ${opt}
+    </label>`).join('');
+  return `<div class="likertItem"><div class="qtext">${item.text}</div><div class="likertOptions">${opts}</div></div>`;
+}
+
+function renderLikertStep(sectionKey, container) {
+  const items = sectionKey === 'bigFive' ? meta.bigFiveItems : meta.traitItemBank;
+  const title = sectionKey === 'bigFive' ? 'Part 1a — Personality (Big Five)' : 'Part 1b — SSB-Specific Trait Scales';
+  const intro = sectionKey === 'bigFive'
+    ? 'Rate how accurately each statement describes you. There are no right or wrong answers — answer honestly for the most useful profile.'
+    : 'These items measure locus of control, achievement motivation, hardiness, and social maturity — all established constructs relevant to how OLQs are assessed.';
+  container.innerHTML = `
+    <div class="stepLabel">Step ${currentStepIndex + 1} of ${STEPS.length}</div>
+    <div class="card">
+      <h2>${title}</h2>
+      <p class="muted">${intro}</p>
+      ${items.map((item) => likertRow(item, sectionKey)).join('')}
+      <button class="btn" onclick="nextFromLikert('${sectionKey}', ${items.length})">Continue</button>
+      <p class="muted" id="likertError" style="color:#B91C1C;"></p>
+    </div>`;
+}
+
+async function nextFromLikert(sectionKey, expectedCount) {
+  const answered = Object.keys(responses[sectionKey]).length;
+  if (answered < expectedCount) {
+    document.getElementById('likertError').textContent = `Please answer all ${expectedCount} items (${expectedCount - answered} left).`;
+    return;
+  }
+  await saveSection(sectionKey);
+  currentStepIndex++;
+  renderStep();
+}
+
+function renderWatStep(container) {
+  container.innerHTML = `
+    <div class="stepLabel">Step ${currentStepIndex + 1} of ${STEPS.length}</div>
+    <div class="card">
+      <h2>Part 2 — Word Association (WAT)</h2>
+      <p class="muted">For each word, write the <strong>first sentence</strong> that comes to mind — don't overthink it. This is a practice exercise: patterns like spontaneity and constructive tone are heuristically flagged, not clinically scored (see your report for what that means).</p>
+      ${selectedWat.map((word, i) => `
+        <div class="watItem">
+          <div class="word">${word}</div>
+          <input type="text" id="wat_${i}" value="${(responses.wat[word] || '').replace(/"/g, '&quot;')}" oninput="responses.wat['${word}'] = this.value" placeholder="Your first-reaction sentence...">
+        </div>`).join('')}
+      <button class="btn secondary" onclick="skipStep()">Skip for now</button>
+      <button class="btn" onclick="nextFromFreeText('wat')">Continue</button>
+    </div>`;
+}
+
+function updateSrt(i, value) {
+  responses.srt[selectedSrt[i]] = value;
+}
+
+function renderSrtStep(container) {
+  container.innerHTML = `
+    <div class="stepLabel">Step ${currentStepIndex + 1} of ${STEPS.length}</div>
+    <div class="card">
+      <h2>Part 3 — Situation Reaction (SRT)</h2>
+      <p class="muted">Write how you would react to each situation, in a sentence or two. This is for your own practice and reflection — an admin/counsellor can review it with you, but it is not auto-scored.</p>
+      ${selectedSrt.map((situation, i) => `
+        <div class="srtItem">
+          <div class="situation">${i + 1}. ${situation}</div>
+          <textarea id="srt_${i}" rows="2" oninput="updateSrt(${i}, this.value)">${responses.srt[situation] || ''}</textarea>
+        </div>`).join('')}
+      <button class="btn secondary" onclick="skipStep()">Skip for now</button>
+      <button class="btn" onclick="nextFromFreeText('srt')">Continue</button>
+    </div>`;
+}
+
+function renderGtoStep(container) {
+  container.innerHTML = `
+    <div class="stepLabel">Step ${currentStepIndex + 1} of ${STEPS.length}</div>
+    <div class="card">
+      <h2>Part 4 — GTO-Style Situational Judgment</h2>
+      <p class="muted">For each scenario, choose the response closest to what you would actually do — not what sounds best.</p>
+      ${selectedGto.map((scenario) => `
+        <div class="gtoScenario">
+          <div class="prompt">${scenario.prompt}</div>
+          ${scenario.options.map((opt, idx) => `
+            <label class="gtoOption ${Number(responses.gto[scenario.id]) === idx ? 'selected' : ''}">
+              <input type="radio" name="${scenario.id}" value="${idx}" ${Number(responses.gto[scenario.id]) === idx ? 'checked' : ''} onchange="selectGto('${scenario.id}', ${idx})">
+              ${opt.text}
+            </label>`).join('')}
+        </div>`).join('')}
+      <button class="btn" onclick="nextFromGto()">Continue</button>
+      <p class="muted" id="gtoError" style="color:#B91C1C;"></p>
+    </div>`;
+}
+
+function selectGto(scenarioId, idx) {
+  responses.gto[scenarioId] = idx;
+  renderGtoStep(document.getElementById('stepContainer'));
+}
+
+async function nextFromGto() {
+  if (Object.keys(responses.gto).length < selectedGto.length) {
+    document.getElementById('gtoError').textContent = 'Please choose an option for every scenario.';
+    return;
+  }
+  await saveSection('gto');
+  currentStepIndex++;
+  renderStep();
+}
+
+function renderSdtStep(container) {
+  container.innerHTML = `
+    <div class="stepLabel">Step ${currentStepIndex + 1} of ${STEPS.length}</div>
+    <div class="card">
+      <h2>Part 6 — Self Description (SDT)</h2>
+      <p class="muted"><strong>Not scored.</strong> The real SDT is cross-checked against interview and observation by trained assessors — this is for your own honest self-reflection.</p>
+      ${meta.sdtPrompts.map((p) => `
+        <div class="srtItem">
+          <div class="situation">${p.label}</div>
+          <div class="muted" style="margin-bottom:0.4rem;">${p.hint}</div>
+          <textarea id="sdt_${p.id}" rows="3" oninput="responses.sdt['${p.id}'] = this.value">${responses.sdt[p.id] || ''}</textarea>
+        </div>`).join('')}
+      <button class="btn" onclick="nextFromFreeText('sdt')">Finish &amp; See My Readiness Profile</button>
+    </div>`;
+}
+
+async function skipStep() {
+  currentStepIndex++;
+  renderStep();
+}
+
+async function nextFromFreeText(sectionKey) {
+  await saveSection(sectionKey);
+  currentStepIndex++;
+  renderStep();
+}
+
+async function saveSection(sectionKey) {
+  try {
+    await api(`/ssb/assessments/${assessmentId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ section: sectionKey, answers: responses[sectionKey] })
+    });
+  } catch (e) { console.error('Autosave failed for', sectionKey, e.message); }
+}
+
+// The report HTML is now generated entirely server-side (buildSsbReportHtml
+// in ssbScoring.js) at submit time and inserted straight into the `reports`
+// table there — this client just displays exactly what the server returns.
+// That's what makes the candidate's own view, the stored report, and what an
+// admin opens in the HR Panel guaranteed to be byte-identical: there is only
+// one place this HTML is ever built, and it isn't here.
+async function submitAndRenderReport(container) {
+  container.innerHTML = `<div class="card"><p class="muted">Scoring your profile…</p></div>`;
+  try {
+    const result = await api(`/ssb/assessments/${assessmentId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ planType: selectedPlanType })
+    });
+    if (result.report.locked) {
+      container.innerHTML = ssbHoldHtml();
+      return;
+    }
+    renderReport(container, result.report.htmlContent);
+  } catch (e) {
+    container.innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">${e.message}</p>
+      ${e.message.includes('complete the trait') ? `<button class="btn secondary" onclick="currentStepIndex=0; renderStep();">Go back to Part 1</button>` : ''}
+    </div>`;
+  }
+}
+
+function renderReport(container, html) {
+  container.innerHTML = `
+    <div id="reportBody">${html}</div>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1rem;">
+      <button class="btn secondary" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <button class="btn secondary" onclick="backToSsbDashboard()">🏠 My Reports</button>
+    </div>
+  `;
+}
+
+// Called from onclick attributes embedded directly in the server-rendered
+// report HTML ("Upgrade to ..." buttons in the "Unlock More Insights"
+// section — see buildSsbReportHtml). Mirrors the wellness app.upgradePlan
+// flow: show a differential-price confirmation, then regenerate the report
+// at the new tier without needing to re-answer anything.
+async function upgradeSsbPlan(newPlanType) {
+  const plans = meta.plans || {};
+  const currentPrice = plans[selectedPlanType] ? plans[selectedPlanType].price : 0;
+  const newPlan = plans[newPlanType];
+  if (!newPlan) return;
+  const differential = Math.max(newPlan.price - currentPrice, 0);
+  const proceed = confirm(
+    `Upgrade to ${newPlan.label}?\n\n` +
+    `Current plan: ₹${currentPrice}\n` +
+    `New plan (${newPlan.label}): ₹${newPlan.price}\n` +
+    `Amount due: ₹${differential}\n\n` +
+    `Payment isn't wired up yet for this pilot — your ${newPlan.label} report will unlock immediately.`
+  );
+  if (!proceed) return;
+  try {
+    const result = await api(`/ssb/assessments/${assessmentId}/upgrade-report`, {
+      method: 'POST',
+      body: JSON.stringify({ planType: newPlanType })
+    });
+    selectedPlanType = newPlanType;
+    // The "Upgrade" button is embedded in report HTML that can be showing
+    // either inline mid-assessment (appScreen/stepContainer) or reopened from
+    // the dashboard (reportViewScreen/reportViewBody) — target whichever is
+    // actually on screen so the upgraded report doesn't silently render into
+    // a hidden container.
+    const container = document.getElementById('appScreen').classList.contains('hidden')
+      ? document.getElementById('reportViewBody')
+      : document.getElementById('stepContainer');
+    if (result.report.locked) {
+      container.innerHTML = ssbHoldHtml();
+      return;
+    }
+    renderReport(container, result.report.htmlContent);
+    window.scrollTo(0, 0);
+  } catch (e) {
+    alert('Could not upgrade your report: ' + e.message);
+  }
+}
+
+// --- Home dashboard: every past attempt's reports, view/download-able ------
+// This is the SSB equivalent of the wellness app's "My Reports" home screen —
+// previously missing entirely, so a returning candidate had no way to see a
+// report she'd already generated; logging back in just silently started a
+// brand-new attempt every time.
+const SSB_PLAN_LABELS = {
+  ssb_basic: '📋 Readiness Snapshot',
+  ssb_detailed: '📊 Detailed Readiness',
+  ssb_comprehensive: '🎯 Comprehensive Readiness + Coaching'
+};
+
+async function renderSsbDashboard(submittedAttempts) {
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('reportViewScreen').classList.add('hidden');
+  const dash = document.getElementById('dashboardScreen');
+  dash.classList.remove('hidden');
+  dash.innerHTML = `<div class="card"><p class="muted">Loading your reports…</p></div>`;
+
+  // One row per attempt, with its responses and every report tier it has
+  // generated shown side by side — rather than a flat list of reports with
+  // no visible link back to which attempt (and TEST/REAL set) each belonged to.
+  const perAttempt = await Promise.all(submittedAttempts.map(async (a) => {
+    try {
+      const r = await api(`/reports/by-assessment/${a.id}`);
+      return { assessment: a, reports: r.reports || [] };
+    } catch (e) { return { assessment: a, reports: [] }; }
+  }));
+  perAttempt.sort((x, y) => new Date(y.assessment.submitted_at || y.assessment.created_at) - new Date(x.assessment.submitted_at || x.assessment.created_at));
+
+  const tierOrder = ['ssb_basic', 'ssb_detailed', 'ssb_comprehensive'];
+  const tierShort = { ssb_basic: '📋 Snapshot', ssb_detailed: '📊 Detailed', ssb_comprehensive: '🎯 Comprehensive' };
+
+  const rowsHtml = perAttempt.map(({ assessment: a, reports }) => {
+    const byTier = {};
+    reports.forEach((r) => { byTier[r.plan_type] = r; });
+    const tierCells = tierOrder.map((t) => {
+      const r = byTier[t];
+      if (!r) return `<td style="text-align:center; color:#9CA3AF; padding:0.6rem 0.4rem;">—</td>`;
+      return `<td style="text-align:center; padding:0.6rem 0.4rem;"><button class="btn secondary" style="margin-top:0; font-size:0.8rem; padding:0.4rem 0.7rem;" onclick="viewSsbReport('${r.id}')">${r.payment_status === 'pending' ? '🔒 Contact us' : '👁️ View'}</button></td>`;
+    }).join('');
+    const typeBadge = a.is_test
+      ? `<span style="background:#DC2626; color:#fff; font-size:0.68rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px; white-space:nowrap;">TEST</span>`
+      : `<span style="background:var(--accent); color:#fff; font-size:0.68rem; font-weight:700; padding:0.15rem 0.5rem; border-radius:999px; white-space:nowrap;">REAL</span>`;
+    const dateStr = new Date(a.submitted_at || a.created_at).toLocaleString();
+    const deleteBtn = a.is_test
+      ? `<button class="btn secondary" style="margin-top:0; font-size:0.8rem; padding:0.4rem 0.7rem; color:#B91C1C; border-color:#FCA5A5;" onclick="deleteSsbTestAssessment('${a.id}')">🗑️ Delete</button>`
+      : '';
+    return `
+      <tr style="border-bottom:1px solid var(--border);">
+        <td style="padding:0.6rem 0.4rem;">${typeBadge}</td>
+        <td style="padding:0.6rem 0.4rem; font-size:0.82rem; color:#6B7280; white-space:nowrap;">${dateStr}</td>
+        <td style="text-align:center; padding:0.6rem 0.4rem;"><button class="btn secondary" style="margin-top:0; font-size:0.8rem; padding:0.4rem 0.7rem;" onclick="downloadSsbResponses('${a.id}')">📥 Responses</button></td>
+        ${tierCells}
+        <td style="text-align:center; padding:0.6rem 0.4rem;">${deleteBtn}</td>
+      </tr>`;
+  }).join('');
+
+  const tableHtml = perAttempt.length
+    ? `<div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
+          <thead>
+            <tr style="border-bottom:2px solid var(--border); text-align:left;">
+              <th style="padding:0.4rem;">Type</th>
+              <th style="padding:0.4rem;">Submitted</th>
+              <th style="padding:0.4rem; text-align:center;">Responses</th>
+              <th style="padding:0.4rem; text-align:center;">${tierShort.ssb_basic}</th>
+              <th style="padding:0.4rem; text-align:center;">${tierShort.ssb_detailed}</th>
+              <th style="padding:0.4rem; text-align:center;">${tierShort.ssb_comprehensive}</th>
+              <th style="padding:0.4rem;"></th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <p class="muted" style="font-size:0.78rem; margin-top:0.85rem;">🧪 TEST rows are pilot sample data — delete them anytime, and they're removed automatically when you log out. REAL responses and reports are generated once and can't be regenerated from this account.</p>`
+    : `<p class="muted">No reports yet.</p>`;
+
+  dash.innerHTML = `
+    <div class="card">
+      <h2 style="margin-top:0;">My Responses &amp; Reports</h2>
+      <p class="muted">Every attempt's responses and generated report tiers stay here, side by side.</p>
+      ${tableHtml}
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1.25rem;">
+        <button class="btn" onclick="startNewSsbAssessment()">🎯 Take Another Assessment</button>
+        <button class="btn secondary" onclick="fillSampleSSB()">🧪 Fill Sample &amp; Generate Report</button>
+        <button class="btn secondary" onclick="ssbLogout()">🚪 Logout</button>
+      </div>
+    </div>
+    ${ssbPromoHtml()}`;
+}
+
+async function deleteSsbTestAssessment(assessmentId) {
+  if (!confirm('Delete this test attempt and every report generated from it? This cannot be undone.')) return;
+  try {
+    await api(`/ssb/assessments/${assessmentId}`, { method: 'DELETE' });
+    await backToSsbDashboard();
+  } catch (e) {
+    alert('Could not delete this attempt: ' + e.message);
+  }
+}
+
+// Never existed for SSB before — the assessment's raw section responses,
+// resolved against the item bank where possible, as a branded printable page
+// (matching the wellness app's "Download My Responses" pattern).
+async function downloadSsbResponses(assessmentId) {
+  try {
+    const data = await api(`/ssb/assessments/${assessmentId}`);
+    const a = data.assessment;
+    const r = a.responses || {};
+    const isTestAttempt = !!a.is_test;
+
+    const likertRows = (items, answers) => (items || []).map((q, idx) => {
+      const val = answers ? answers[q.id] : undefined;
+      const answerText = (val !== undefined && q.options) ? q.options[val] : '(not answered)';
+      return `<div style="padding:0.5rem 0; border-bottom:1px solid #E5E7EB;"><div style="font-size:0.88rem;">${idx + 1}. ${q.text}</div><div style="font-size:0.85rem; font-weight:600; color:var(--accent); margin-top:0.15rem;">${answerText}</div></div>`;
+    }).join('');
+
+    const freeTextSection = (obj) => Object.entries(obj || {}).map(([key, val]) =>
+      `<div style="padding:0.5rem 0; border-bottom:1px solid #E5E7EB;"><div style="font-size:0.88rem; font-weight:600;">${key}</div><div style="font-size:0.85rem; color:#374151; margin-top:0.15rem;">${val}</div></div>`
+    ).join('') || '<p class="muted">Not answered.</p>';
+
+    const gtoRows = Object.entries(r.gto || {}).map(([scenarioId, optionIdx]) => {
+      const scenario = (meta.gtoScenarios || []).find((g) => g.id === scenarioId);
+      const optionText = scenario && scenario.options ? scenario.options[optionIdx] : `Option ${optionIdx}`;
+      return `<div style="padding:0.5rem 0; border-bottom:1px solid #E5E7EB;"><div style="font-size:0.88rem; font-weight:600;">${scenario ? scenario.prompt : scenarioId}</div><div style="font-size:0.85rem; color:#374151; margin-top:0.15rem;">${optionText}</div></div>`;
+    }).join('') || '<p class="muted">Not answered.</p>';
+
+    const docHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>NavaSetu — SSB Responses</title>
+    <style>
+      body { font-family: -apple-system, Segoe UI, Inter, sans-serif; color:#1F2937; margin:0; padding:2rem 2.5rem; }
+      h2 { color:#0a0e27; }
+      h3 { color:#5B21B6; margin-top:1.5rem; }
+      .test-banner { background:#DC2626; color:#fff; text-align:center; font-weight:700; font-size:0.9rem; padding:0.65rem 1rem; border-radius:8px; margin-bottom:1.25rem; }
+      .disclaimer { background:#FFFBEB; border-left:4px solid #FDE68A; padding:1rem; margin-top:2rem; font-size:0.8rem; color:#92400E; border-radius:4px; }
+      .muted { color:#6B7280; font-size:0.85rem; }
+      @media print { body { padding: 1.2cm; } }
+    </style></head>
+    <body>
+      ${isTestAttempt ? `<div class="test-banner">🧪 TEST RESPONSES — Sample data generated for pilot review. This is not a real submission.</div>` : ''}
+      <h2>My SSB OLQ Assessment Responses</h2>
+      <div style="font-size:0.9rem; color:#374151; margin-bottom:1rem;"><strong>Date:</strong> ${new Date(a.submitted_at || a.created_at).toLocaleDateString()}</div>
+      <h3>Personality (Big Five)</h3>
+      ${likertRows(meta.bigFiveItems, r.bigFive) || '<p class="muted">Not answered.</p>'}
+      <h3>SSB Trait Scales</h3>
+      ${likertRows(meta.traitItemBank, r.traits) || '<p class="muted">Not answered.</p>'}
+      <h3>Word Association Test (WAT)</h3>
+      ${freeTextSection(r.wat)}
+      <h3>Situation Reaction Test (SRT)</h3>
+      ${freeTextSection(r.srt)}
+      <h3>Group Testing (GTO)</h3>
+      ${gtoRows}
+      <h3>Self-Description (SDT)</h3>
+      ${freeTextSection(r.sdt)}
+      <div class="disclaimer"><strong>Note:</strong> This is a psychometric self-assessment practice tool, not an official Services Selection Board evaluation, and does not guarantee the same result in an actual SSB, which is a far more intensive, multi-day, multi-assessor process.</div>
+      ${isTestAttempt ? `<div class="test-banner">🧪 TEST RESPONSES — Sample data generated for pilot review. This is not a real submission.</div>` : ''}
+      <script>window.onload = function() { window.print(); };<\/script>
+    </body></html>`;
+
+    const win = window.open('', '_blank');
+    if (win) { win.document.write(docHtml); win.document.close(); }
+    else { alert('Please allow pop-ups for this site to download your responses.'); }
+  } catch (e) {
+    alert('Could not load these responses: ' + e.message);
+  }
+}
+
+async function viewSsbReport(reportId) {
+  try {
+    const report = await api(`/reports/${reportId}`);
+    document.getElementById('dashboardScreen').classList.add('hidden');
+    document.getElementById('reportViewScreen').classList.remove('hidden');
+    document.getElementById('reportViewBody').innerHTML = `
+      ${report.html_content || '<p>This report has no saved content.</p>'}
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:1rem;">
+        <button class="btn secondary" onclick="backToSsbDashboard()">⬅️ Back to My Reports</button>
+        <button class="btn secondary" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      </div>`;
+  } catch (e) {
+    if (e.status === 402 || /payment|unlock|locked/i.test(e.message || '')) {
+      document.getElementById('dashboardScreen').classList.add('hidden');
+      document.getElementById('reportViewScreen').classList.remove('hidden');
+      document.getElementById('reportViewBody').innerHTML = ssbHoldHtml() + '<button class="btn secondary" onclick="backToSsbDashboard()">⬅️ Back to My Reports</button>';
+      return;
+    }
+    alert('Could not open this report: ' + e.message);
+  }
+}
+
+function ssbHoldHtml() {
+  const wa = encodeURIComponent('Hello NavaSetu, I would like to unlock my SSB report.');
+  return `<div class="card" style="text-align:center; border-color:#D4AF37;">
+    <div style="font-size:2rem">🔒</div>
+    <h2>Your detailed report is ready for you</h2>
+    <p class="muted">This is a paid, counsellor-supported report. Your responses are safely saved. To receive it, please reach out to NavaSetu by call or WhatsApp and we will unlock it for you.</p>
+    <p style="font-size:1.2rem; font-weight:700; margin:0.8rem 0;">📞 8556840001</p>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap; justify-content:center;">
+      <a class="btn" style="text-decoration:none; display:inline-block;" href="tel:+918556840001">📞 Call us</a>
+      <a class="btn secondary" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://wa.me/918556840001?text=${wa}">💬 WhatsApp us</a>
+    </div>
+    <p class="muted" style="margin-top:0.8rem; font-size:0.85rem;">Once we confirm, open <strong>My Reports</strong> and tap View.</p>
+  </div>`;
+}
+
+function ssbPromoHtml() {
+  const wa = encodeURIComponent('Hello NavaSetu, I would like career guidance and access to the AI-enabled personalised dashboard.');
+  return `<div class="card" style="border-color:#DDD6FE;">
+    <p style="text-transform:uppercase; letter-spacing:0.08em; font-size:0.75rem; margin:0; color:#5B21B6; font-weight:700;">NavaSetu career guidance</p>
+    <h2 style="margin-top:0.25rem;">Get your own AI-enabled personalised career dashboard</h2>
+    <p class="muted">Taking the assessment is the first step. The dashboard turns your result into a plan, with a counsellor beside you. Reach out to us and we will set you up.</p>
+    <img src="/ns-dashboard-2.jpg" onerror="this.remove()" alt="NavaSetu student dashboard on desktop" style="width:100%; height:auto; border-radius:10px; border:1px solid #DDD6FE; margin-bottom:0.75rem;">
+    <img src="/ns-dashboard.jpg" alt="NavaSetu AI-powered student dashboard showing career profiling, counsellor connect and AI assistant" style="width:100%; height:auto; border-radius:10px; border:1px solid #E5E7EB; margin:0.5rem 0 0.75rem;" loading="lazy">
+    <ul style="margin:0 0 0.75rem; padding-left:1.2rem;"><li>A personalised AI career report of 30+ pages, built from your assessment</li><li>Your own counsellor, on WhatsApp, call or review, from the dashboard</li><li>An AI career assistant for instant answers to any career question</li><li>10,000+ Indian colleges and 8,000+ universities abroad, with admission prediction and shortlisting</li><li>1,400+ entrance exams and a library of 3,300+ careers</li><li>Scholarships, free virtual internships, online courses and your own personal website</li></ul>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <a class="btn" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://navasetu.edumilestones.com/career-counsellor/Dr-Vibhuti-Jasrotia">Book a free 15-minute call</a>
+      <a class="btn secondary" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://wa.me/918556840001?text=${wa}">WhatsApp us: 8556840001</a>
+      <a class="btn secondary" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://navasetu.edumilestones.com">See the platform</a>
+    </div>
+  </div>`;
+}
+
+async function backToSsbDashboard() {
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('reportViewScreen').classList.add('hidden');
+  try {
+    const list = await api('/ssb/assessments-mine/list');
+    const submitted = (list.assessments || []).filter((a) => a.status === 'submitted');
+    await renderSsbDashboard(submitted);
+  } catch (e) {
+    alert('Could not load your reports: ' + e.message);
+  }
+}
+
+// --- Pilot demo: Fill Sample Answers ---------------------------------------
+// One click generates a complete, randomly-answered attempt and its report,
+// for an SME to review without manually clicking through every step. Always
+// starts from a *new* assessment: since POST /ssb/assessments only resumes an
+// 'in_progress' row, and this flow immediately submits (freezing the row),
+// the very next click naturally gets a brand-new row + a brand-new random
+// draw of WAT/SRT/GTO — so every run is a genuinely new sample with its
+// own report, never a repeat of the last one. No backend changes needed:
+// this reuses the exact same start/save/submit endpoints real candidates use,
+// so the report it produces is scored by the same real pipeline, not a mock.
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+const SAMPLE_WAT_REACTIONS = [
+  'I would face this calmly and make a clear plan.',
+  'This makes me think of working together with my team.',
+  'I try to stay confident even when this happens.',
+  'This is something I would rather avoid.',
+  'I feel a little nervous just thinking about this.',
+  'I would take charge and organize a quick plan.',
+  'This reminds me of a time I helped someone.',
+  'I would ask for help before deciding what to do.',
+  'This pushes me to work harder and stay disciplined.',
+  'I would speak to everyone honestly and find a fair way forward.'
+];
+const SAMPLE_SRT_REACTIONS = [
+  'I would stay calm, gather everyone, and make a clear plan before acting.',
+  'I would take charge immediately and give clear instructions to the group.',
+  'I would ask someone more experienced for advice before deciding.',
+  'I would speak to everyone honestly and try to find a fair solution.',
+  'I would take responsibility for my part of the problem and fix it first.',
+  'I would wait and see what the group decides before doing anything.',
+  'I would think it through calmly and then act on the best option.'
+];
+const SAMPLE_SDT_ANSWERS = [
+  'I am a disciplined, hardworking person who likes to plan ahead. I sometimes get impatient when things do not go as planned, and I am working on being more flexible.',
+  'People describe me as friendly and easy to talk to. I enjoy working in teams, though I can be a little indecisive when there are too many options.',
+  'I consider myself calm under pressure and fairly confident. My biggest weakness is that I take on too much work and forget to ask for help.',
+  'I am someone who values honesty and responsibility. I can be overly critical of myself, which is something I am actively trying to improve.'
+];
+
+async function fillSampleSSB() {
+  if (!confirm('This will generate a complete random sample assessment and submit it right away (pilot demo feature). Continue?')) return;
+  const btn = document.getElementById('fillSampleBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '🧪 Generating…'; }
+  try {
+    // Always fetches/creates via the normal start endpoint: if the previous
+    // sample was submitted (or nothing was started yet), this creates a
+    // brand-new row with a brand-new random item draw.
+    const startData = await api('/ssb/assessments', { method: 'POST', body: JSON.stringify({ isTest: true }) });
+    assessmentId = startData.assessment.id;
+    itemSelection = startData.assessment.item_selection || null;
+    applyItemSelection();
+
+    responses = { bigFive: {}, traits: {}, wat: {}, srt: {}, gto: {}, sdt: {} };
+    meta.bigFiveItems.forEach((q) => { responses.bigFive[q.id] = randInt(0, q.options.length - 1); });
+    meta.traitItemBank.forEach((q) => { responses.traits[q.id] = randInt(0, q.options.length - 1); });
+    selectedWat.forEach((word) => { responses.wat[word] = `${word} — ${SAMPLE_WAT_REACTIONS[randInt(0, SAMPLE_WAT_REACTIONS.length - 1)]}`; });
+    selectedSrt.forEach((situation) => { responses.srt[situation] = SAMPLE_SRT_REACTIONS[randInt(0, SAMPLE_SRT_REACTIONS.length - 1)]; });
+    selectedGto.forEach((scenario) => { responses.gto[scenario.id] = randInt(0, scenario.options.length - 1); });
+    meta.sdtPrompts.forEach((p) => { responses.sdt[p.id] = SAMPLE_SDT_ANSWERS[randInt(0, SAMPLE_SDT_ANSWERS.length - 1)]; });
+
+    await Promise.all(['bigFive', 'traits', 'wat', 'srt', 'gto', 'sdt'].map((s) => saveSection(s)));
+
+    const planKeys = Object.keys(meta.plans || {});
+    selectedPlanType = planKeys.length ? planKeys[randInt(0, planKeys.length - 1)] : null;
+
+    await api(`/ssb/assessments/${assessmentId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ planType: selectedPlanType })
+    });
+
+    // Land on the home dashboard, where the freshly generated (TEST-marked)
+    // report is listed under "My OLQ Readiness Reports" — mirrors the
+    // wellness app's Fill Sample behavior.
+    await backToSsbDashboard();
+  } catch (e) {
+    alert('Could not generate a sample: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🧪 Fill Sample & Generate Report'; }
+  }
+}
+</script>
+</body>
+</html>

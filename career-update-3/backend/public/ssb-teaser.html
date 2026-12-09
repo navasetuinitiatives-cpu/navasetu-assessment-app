@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NavaSetu — Free SSB Readiness Test</title>
+<style>
+  :root { --primary:#0a0e27; --gold:#D4A017; --bg:#F9FAFB; --border:#E5E7EB; --accent:#5B21B6; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system, Segoe UI, Inter, sans-serif; background:var(--bg); margin:0; color:#1F2937; }
+  header { background:var(--primary); color:#fff; padding:1rem 1.5rem; display:flex; align-items:center; gap:1rem; }
+  header img { max-height:36px; }
+  header h1 { font-size:1.1rem; margin:0; font-weight:600; }
+  header a.home { color:#D1D5DB; text-decoration:none; margin-left:auto; font-size:0.85rem; }
+  main { max-width:640px; margin:0 auto; padding:1.5rem 1.25rem 4rem; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:1.75rem; margin-bottom:1.25rem; }
+  .card h2 { margin-top:0; font-size:1.2rem; }
+  .muted { color:#6B7280; font-size:0.88rem; line-height:1.5; }
+  label { display:block; font-size:0.88rem; font-weight:600; margin:0.85rem 0 0.3rem; }
+  input, textarea { width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; font-size:0.92rem; font-family:inherit; }
+  textarea { resize:vertical; }
+  button.btn { background:var(--accent); color:#fff; border:none; padding:0.7rem 1.4rem; border-radius:8px; cursor:pointer; font-size:0.92rem; font-weight:600; margin-top:1rem; }
+  button.btn.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  button.btn:disabled { opacity:0.5; cursor:not-allowed; }
+  .progressBar { height:6px; background:var(--border); border-radius:999px; overflow:hidden; margin-bottom:1.5rem; }
+  .progressBar > div { height:100%; background:var(--accent); transition:width 0.3s; }
+  .likertItem { padding:0.9rem 0; border-bottom:1px solid var(--border); }
+  .likertItem:last-child { border-bottom:none; }
+  .likertItem .qtext { font-size:0.94rem; margin-bottom:0.5rem; }
+  .likertOptions { display:flex; gap:0.4rem; flex-wrap:wrap; }
+  .likertOptions label { display:flex; align-items:center; gap:0.3rem; font-weight:400; font-size:0.8rem; background:#F3F4F6; padding:0.35rem 0.6rem; border-radius:999px; cursor:pointer; margin:0; }
+  .likertOptions input { width:auto; }
+  .hidden { display:none !important; }
+  .disclaimer { background:#FFFBEB; border:1px solid #FDE68A; border-radius:8px; padding:1rem; font-size:0.85rem; color:#92400E; margin:1rem 0; }
+  .scoreCircle { text-align:center; padding:1rem 0 1.5rem; }
+  .scoreCircle .num { font-size:3.2rem; font-weight:800; color:var(--accent); margin:0.25rem 0; }
+  .scoreCircle .num span { font-size:1.2rem; color:#9CA3AF; font-weight:600; }
+  .scoreCircle .grade { font-weight:700; font-size:1.05rem; color:#1F2937; }
+  .plan-grid { display:grid; grid-template-columns:1fr; gap:1rem; margin:1.25rem 0; }
+  .plan-card { padding:1.25rem; border:2px solid var(--border); border-radius:8px; background:#fff; }
+  .plan-card .plan-name { font-weight:700; font-size:1.05rem; margin-bottom:0.2rem; }
+  .plan-card .plan-price { font-size:1.3rem; font-weight:700; color:var(--accent); margin-bottom:0.5rem; }
+  .plan-card .plan-desc { font-size:0.85rem; color:#6B7280; margin-bottom:0.75rem; }
+  .plan-card ul.plan-features { margin:0 0 0.75rem; padding-left:1.1rem; font-size:0.82rem; color:#374151; }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="/api/settings/logo" onerror="this.style.display='none'" alt="">
+  <h1>NavaSetu — Free SSB Readiness Test</h1>
+  <a class="home" href="/ssb.html">← Back to SSB</a>
+</header>
+
+<main>
+  <div id="stepContainer"></div>
+</main>
+
+<script>
+const API = '/api';
+let meta = null;
+let leadInfo = { name: '', email: '', phone: '' };
+let traitResponses = {};
+let srtTexts = [];
+let watTexts = [];
+// Same localStorage key /ssb.html uses — registering here logs the
+// candidate in across the whole SSB app, so if they come back later to take
+// the full assessment or upgrade a report, they're already signed in and
+// never have to register a second time.
+let token = localStorage.getItem('navasetu_ssb_token');
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, Object.assign({}, options, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+  return data;
+}
+
+function isValidIndianMobile(raw) {
+  const digits = String(raw || '').replace(/[^\d]/g, '');
+  const normalized = digits.replace(/^91/, '').replace(/^0/, '');
+  return /^[6-9]\d{9}$/.test(normalized);
+}
+
+function renderIntro() {
+  document.getElementById('stepContainer').innerHTML = `
+    <div class="card">
+      <h2>Free SSB Readiness Test</h2>
+      <p class="muted">A quick, few-minute taste of the full OLQ Readiness Assessment — trait questions, a couple of situation reactions, and a few word-association prompts. Takes a moment to register (free, no payment) so you can come back to the same account later — including to take the full assessment without registering again.</p>
+      <label>Your Name</label><input id="leadName">
+      <label>Mobile Number</label><input id="leadPhone" type="tel" inputmode="numeric" maxlength="13" placeholder="10-digit mobile number" autocomplete="tel">
+      <label>Email</label><input id="leadEmail" type="email" autocomplete="email">
+      <label>Password</label><input id="leadPassword" type="password" autocomplete="new-password">
+      <p class="muted" id="introError" style="color:#B91C1C;"></p>
+      <button class="btn" onclick="startTeaser()">Register &amp; Start Free Test</button>
+    </div>
+    <div class="card" style="background:#FAF9FF; border-color:#DDD6FE;">
+      <p class="muted" style="margin:0;"><strong>Before you dive in —</strong> a quick honest question: is SSB/Defence something you're <em>sure</em> about, or one option among a few you're still weighing? A lot of people who take this test are still deciding. If that's you, a short career counselling conversation (free, no obligation) can help you look at this alongside your other options rather than in isolation — you'll get the chance to request one right after your result.</p>
+    </div>
+  `;
+}
+
+async function startTeaser() {
+  const name = document.getElementById('leadName').value.trim();
+  const email = document.getElementById('leadEmail').value.trim();
+  const phone = document.getElementById('leadPhone').value.trim();
+  const password = document.getElementById('leadPassword').value;
+  const errEl = document.getElementById('introError');
+  if (!name || !email || !phone || !password) { errEl.textContent = 'Please fill in your name, mobile number, email, and a password to continue.'; return; }
+  if (!isValidIndianMobile(phone)) { errEl.textContent = 'Please enter a valid 10-digit mobile number.'; return; }
+  errEl.textContent = '';
+  leadInfo = { name, email, phone };
+  document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted">Setting up your account…</p></div>`;
+  try {
+    let authResult;
+    try {
+      authResult = await api('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, fullName: name, phoneNumber: phone })
+      });
+    } catch (registerErr) {
+      // Already has a real account — try logging in with what they just
+      // typed instead of hard-failing (this is common on a repeat visit).
+      if (/already registered/i.test(registerErr.message || '')) {
+        try {
+          authResult = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+        } catch (loginErr) {
+          document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">This email is already registered. Please enter its correct password to continue, or use a different email.</p><button class="btn secondary" onclick="renderIntro()">← Back</button></div>`;
+          return;
+        }
+      } else {
+        throw registerErr;
+      }
+    }
+    token = authResult.accessToken;
+    localStorage.setItem('navasetu_ssb_token', token);
+    await loadQuestions();
+  } catch (e) {
+    document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">${e.message}</p></div>`;
+  }
+}
+
+// Shared by both a fresh registration/login and "Try Again with New
+// Questions" for an already-signed-in candidate — draws a new random
+// question set without asking them to register a second time.
+async function loadQuestions() {
+  document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted">Loading your questions…</p></div>`;
+  try {
+    meta = await api('/ssb/teaser/meta');
+    traitResponses = {};
+    srtTexts = (meta.srt || []).map(() => '');
+    watTexts = (meta.wat || []).map(() => '');
+    renderQuestions();
+  } catch (e) {
+    document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">${e.message}</p></div>`;
+  }
+}
+
+// On load, a candidate who registered here before (or is already logged
+// into the full SSB app) goes straight to the questions — registering once
+// is enough, per the "no need to register again" rule.
+async function init() {
+  if (token) {
+    try {
+      const me = await api('/auth/me');
+      leadInfo = { name: me.user.full_name, email: me.user.email, phone: me.user.phone_number || '' };
+      await loadQuestions();
+      return;
+    } catch (e) {
+      token = null;
+      localStorage.removeItem('navasetu_ssb_token');
+    }
+  }
+  renderIntro();
+}
+
+function renderQuestions() {
+  const traitsHtml = meta.traits.map((q) => `
+    <div class="likertItem">
+      <div class="qtext">${q.text}</div>
+      <div class="likertOptions">
+        ${q.options.map((opt, i) => `
+          <label><input type="radio" name="trait_${q.id}" value="${i}" onchange="traitResponses['${q.id}']=${i}"> ${opt}</label>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  const srtHtml = (meta.srt || []).map((situation, i) => `
+    <div class="card">
+      <h2>Situation Reaction ${meta.srt.length > 1 ? i + 1 : ''}</h2>
+      <p class="muted"><strong>${situation}</strong></p>
+      <p class="muted">In a sentence or two, what would you do?</p>
+      <textarea id="srtInput_${i}" rows="3" oninput="srtTexts[${i}]=this.value"></textarea>
+    </div>
+  `).join('');
+
+  const watHtml = (meta.wat || []).map((word, i) => `
+    <div class="likertItem">
+      <div class="qtext">${word}</div>
+      <input id="watInput_${i}" placeholder="First complete sentence that comes to mind…" oninput="watTexts[${i}]=this.value">
+    </div>
+  `).join('');
+
+  document.getElementById('stepContainer').innerHTML = `
+    <div class="card">
+      <h2>A Few Quick Questions</h2>
+      <p class="muted">Answer honestly — there's no right or wrong answer.</p>
+      ${traitsHtml}
+    </div>
+    <div class="card" style="background:#FAF9FF; border-color:#DDD6FE;">
+      <p class="muted" style="margin:0 0 0.6rem;"><strong>Quick gut check:</strong> are you doing SSB because you're genuinely sure, or because it feels like the safe/expected choice? Either answer is fine — but if you're even a little unsure, it's worth exploring before you sink more time into prep.</p>
+      <button class="btn secondary" id="midCounsellingBtn" style="margin-top:0;" onclick="requestCounsellingInterest(this)">🎯 Yes, I'd like a free career counselling call</button>
+    </div>
+    ${srtHtml}
+    <div class="card">
+      <h2>Word Reaction</h2>
+      <p class="muted">For each word below, write the first complete sentence that comes to mind — don't overthink it.</p>
+      ${watHtml}
+    </div>
+    <button class="btn" onclick="submitTeaser()">See My Score</button>
+    <p class="muted" id="submitError" style="color:#B91C1C;"></p>
+  `;
+}
+
+async function requestCounsellingInterest(btn) {
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    await api('/ssb/teaser/career-interest', { method: 'POST' });
+    btn.textContent = '✓ Noted — a NavaSetu counsellor will reach out';
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = originalText;
+    alert(e.message || 'Could not save your request — please email navasetuinitiatives@gmail.com directly.');
+  }
+}
+
+async function submitTeaser() {
+  const traitItemIds = meta.traits.map((q) => q.id);
+  if (Object.keys(traitResponses).length < traitItemIds.length) {
+    document.getElementById('submitError').textContent = 'Please answer all the quick questions before continuing.';
+    return;
+  }
+  document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted">Scoring your answers…</p></div>`;
+  try {
+    const result = await api('/ssb/teaser/submit', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: leadInfo.name,
+        email: leadInfo.email,
+        phone: leadInfo.phone,
+        traitItemIds,
+        traitResponses,
+        srtTexts,
+        watTexts
+      })
+    });
+    renderResult(result);
+  } catch (e) {
+    document.getElementById('stepContainer').innerHTML = `<div class="card"><p class="muted" style="color:#B91C1C;">${e.message}</p></div>`;
+  }
+}
+
+function teaserPromoHtml() {
+  const wa = encodeURIComponent('Hello NavaSetu, I would like career guidance and access to the AI-enabled personalised dashboard.');
+  return `<div class="card" style="border-color:#DDD6FE;">
+    <p style="text-transform:uppercase; letter-spacing:0.08em; font-size:0.75rem; margin:0; color:#5B21B6; font-weight:700;">NavaSetu career guidance</p>
+    <h2 style="margin-top:0.25rem;">Get your own AI-enabled personalised career dashboard</h2>
+    <p class="muted">Your free snapshot is only the start. The dashboard gives you a full personalised report, an AI assistant and a counsellor. Reach out to us and we will guide you.</p>
+    <img src="/ns-dashboard-2.jpg" onerror="this.remove()" alt="NavaSetu student dashboard on desktop" style="width:100%;height:auto;border-radius:10px;border:1px solid #ddd;margin-bottom:.75rem">
+    <img src="/ns-dashboard.jpg" alt="NavaSetu AI-powered student dashboard showing career profiling, counsellor connect and AI assistant" style="width:100%; height:auto; border-radius:10px; border:1px solid #E5E7EB; margin:0.5rem 0 0.75rem;" loading="lazy">
+    <ul style="margin:0 0 0.75rem; padding-left:1.2rem;"><li>A personalised AI career report of 30+ pages, built from your assessment</li><li>Your own counsellor, on WhatsApp, call or review, from the dashboard</li><li>An AI career assistant for instant answers to any career question</li><li>10,000+ Indian colleges and 8,000+ universities abroad, with admission prediction and shortlisting</li><li>1,400+ entrance exams and a library of 3,300+ careers</li><li>Scholarships, free virtual internships, online courses and your own personal website</li></ul>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <a class="btn" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://navasetu.edumilestones.com/career-counsellor/Dr-Vibhuti-Jasrotia">Book a free 15-minute call</a>
+      <a class="btn secondary" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://wa.me/918556840001?text=${wa}">WhatsApp us: 8556840001</a>
+      <a class="btn secondary" style="text-decoration:none; display:inline-block;" target="_blank" rel="noopener" href="https://navasetu.edumilestones.com">See the platform</a>
+    </div>
+  </div>`;
+}
+
+function renderResult(result) {
+  const plans = result.plans || {};
+  const planCards = Object.keys(plans).map((key) => {
+    const p = plans[key];
+    return `
+      <div class="plan-card">
+        <div class="plan-name">${p.label}</div>
+        <div class="plan-price">${p.priceLabel}</div>
+        <div class="plan-desc">${p.desc}</div>
+        <ul class="plan-features">${p.features.map((f) => `<li>${f}</li>`).join('')}</ul>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('stepContainer').innerHTML = `
+    <div class="card">
+      <div class="scoreCircle">
+        <p class="muted" style="text-transform:uppercase; letter-spacing:0.05em; font-size:0.8rem;">Your Free Snapshot Score</p>
+        <div class="num">${result.score}<span>/100</span></div>
+        <div class="grade">${result.gradeBand.label}</div>
+      </div>
+      <div class="disclaimer">This is a directional snapshot from a small number of quick responses — not a readiness grade. It is a psychometric depiction only and does not guarantee the same result in an actual SSB, which is a far more intensive, multi-day process. The full OLQ Readiness Assessment (Big Five + 4 trait scales, 40 WAT words, 30 SRTs, 8 GTO scenarios) produces a proper OLQ-mapped Readiness Index and grade band across all 15 Officer-Like Qualities.</div>
+    </div>
+    <div class="card" style="background:#FAF9FF; border-color:#DDD6FE;">
+      <h2>Before You Go Further — Is SSB Really Your Path?</h2>
+      <p class="muted">Whatever your score just now, it says nothing about whether SSB/Defence is actually the right fit for <em>you</em> among everything else you could do. A lot of people prepare for years before pausing to ask that question properly. A free, no-obligation career counselling conversation can help you weigh this honestly, alongside your other options — before you commit more time and money to prep.</p>
+      <button class="btn secondary" id="resultCounsellingBtn" style="margin-top:0;" onclick="requestCounsellingInterest(this)">🎯 Yes, I'd like a free career counselling call</button>
+    </div>
+    ${teaserPromoHtml()}
+    <div class="card">
+      <h2>Get Your Full OLQ Readiness Report</h2>
+      <div class="plan-grid">${planCards}</div>
+      <button class="btn" onclick="window.location.href='/ssb.html'">Take the Full Assessment →</button>
+      <button class="btn secondary" onclick="loadQuestions()">Try Again with New Questions</button>
+    </div>
+  `;
+}
+
+init();
+</script>
+
+</body>
+</html>

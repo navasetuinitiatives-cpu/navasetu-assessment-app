@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NavaSetu HR Panel</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root { --primary:#0a0e27; --gold:#D4A017; --bg:#F9FAFB; --border:#E5E7EB; --danger:#EF4444; --ok:#10B981; }
+  * { box-sizing:border-box; }
+  body { font-family: -apple-system, Segoe UI, Inter, sans-serif; background:var(--bg); margin:0; color:#1F2937; }
+  header { background:var(--primary); color:#fff; padding:1rem 1.5rem; display:flex; align-items:center; gap:1rem; }
+  header img { max-height:40px; }
+  header h1 { font-size:1.2rem; margin:0; }
+  nav { display:flex; gap:0.5rem; background:#fff; border-bottom:1px solid var(--border); padding:0 1.5rem; flex-wrap:wrap; }
+  nav button { background:none; border:none; padding:0.9rem 1rem; cursor:pointer; font-size:0.9rem; color:#6B7280; border-bottom:3px solid transparent; }
+  nav button.active { color:var(--primary); border-bottom-color:var(--gold); font-weight:600; }
+  main { padding:1.5rem; max-width:1100px; margin:0 auto; }
+  section { display:none; }
+  section.active { display:block; }
+  .card { background:#fff; border:1px solid var(--border); border-radius:8px; padding:1.5rem; margin-bottom:1.5rem; }
+  .card h2 { margin-top:0; font-size:1.1rem; }
+  label { display:block; font-size:0.85rem; font-weight:600; margin:0.75rem 0 0.25rem; }
+  input, select, textarea { width:100%; padding:0.6rem; border:1px solid var(--border); border-radius:6px; font-size:0.9rem; font-family:inherit; }
+  button.btn { background:var(--primary); color:#fff; border:none; padding:0.6rem 1.2rem; border-radius:6px; cursor:pointer; font-size:0.9rem; margin-top:0.75rem; }
+  button.btn.secondary { background:#fff; color:var(--primary); border:1px solid var(--border); }
+  button.btn.danger { background:var(--danger); }
+  table { width:100%; border-collapse:collapse; margin-top:1rem; font-size:0.85rem; }
+  th, td { text-align:left; padding:0.5rem; border-bottom:1px solid var(--border); }
+  th { color:#6B7280; font-weight:600; }
+  .pill { padding:0.15rem 0.6rem; border-radius:999px; font-size:0.75rem; font-weight:600; }
+  .pill.ok { background:#D1FAE5; color:#065F46; }
+  .pill.pending { background:#FEF3C7; color:#92400E; }
+  .pill.booked { background:#E9D5FF; color:#6B21A8; }
+  .pill.fresh { background:#DBEAFE; color:#1E3A8A; }
+  .pill.junked { background:#FCE7E9; color:#9F1239; }
+  select.statusSelect { width:auto; padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:600; border-radius:999px; border:none; cursor:pointer; }
+  .leadTabBtn { background:none; border:none; padding:0.6rem 0.9rem; cursor:pointer; font-size:0.88rem; color:#6B7280; border-bottom:3px solid transparent; }
+  .leadTabBtn.active { color:var(--primary); border-bottom-color:var(--gold); font-weight:600; }
+  .activityItem { padding:0.7rem 0; border-bottom:1px solid var(--border); }
+  .activityItem .type-badge { display:inline-block; font-size:0.7rem; font-weight:700; text-transform:uppercase; padding:0.1rem 0.5rem; border-radius:4px; margin-right:0.5rem; }
+  .activityItem .type-badge.email { background:#DBEAFE; color:#1E40AF; }
+  .activityItem .type-badge.note { background:#EDE9FE; color:#5B21B6; }
+  .muted { color:#6B7280; font-size:0.85rem; }
+  .calGrid { display:grid; grid-template-columns:repeat(7, 1fr); gap:0.4rem; }
+  .calGrid .calDow { text-align:center; font-size:0.75rem; font-weight:600; color:#6B7280; padding:0.3rem 0; }
+  .calGrid .calDay { min-height:70px; border:1px solid var(--border); border-radius:6px; padding:0.35rem; cursor:pointer; font-size:0.8rem; }
+  .calGrid .calDay:hover { background:#F3F4F6; }
+  .calGrid .calDay.empty { border:none; cursor:default; }
+  .calGrid .calDay.today { border-color:var(--gold); border-width:2px; }
+  .calGrid .calDay .calDayNum { font-weight:600; }
+  .calGrid .calDay .calDot { display:inline-block; width:7px; height:7px; border-radius:999px; background:#6B21A8; margin:0.2rem 0.15rem 0 0; }
+  #loginScreen { max-width:400px; margin:4rem auto; }
+  .deletedLeadRow td { text-decoration:line-through; color:#9CA3AF; }
+  .roleBadge { padding:0.1rem 0.5rem; border-radius:4px; font-size:0.72rem; font-weight:700; text-transform:uppercase; }
+  .roleBadge.platform_admin { background:#E0E7FF; color:#3730A3; }
+  .roleBadge.counsellor { background:#FCE7F3; color:#9D174D; }
+  .dangerZone { border:1px solid var(--danger); border-radius:8px; padding:1.25rem; background:#FEF2F2; }
+  .dangerZone h3 { color:var(--danger); margin-top:0; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="card">
+  <h2>NavaSetu HR Panel Login</h2>
+  <label>Email</label>
+  <input id="adminEmail" type="email" placeholder="you@example.com">
+  <label>Password</label>
+  <div style="position:relative;">
+    <input id="adminPassword" type="password" style="padding-right:2.75rem;">
+    <button type="button" onclick="togglePasswordVisibility('adminPassword', this)" aria-label="Show password" style="position:absolute; right:0.25rem; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1.1rem; padding:0.4rem;">👁️</button>
+  </div>
+  <button class="btn" onclick="adminLogin()">Login</button>
+  <p class="muted" id="loginError"></p>
+</div>
+
+<div id="app" style="display:none;">
+  <header>
+    <img id="headerLogo" src="/api/settings/logo" onerror="this.style.display='none'" alt="">
+    <h1>NavaSetu HR Panel</h1>
+    <span class="muted" id="loggedInAs" style="color:#D1D5DB; margin-left:auto;"></span>
+    <button class="btn secondary" style="margin:0;" onclick="adminLogout()">Log out</button>
+  </header>
+  <nav>
+    <button class="active" onclick="showTab('leads')">CRM / Leads</button>
+    <button id="navSchools" onclick="showTab('schools')">Schools</button>
+    <button id="navCareer" onclick="showTab('career')">Career Discovery</button>
+    <button onclick="showTab('calendar')">Calendar</button>
+    <button id="navOrders" onclick="showTab('orders')">Payments</button>
+    <button id="navStaff" onclick="showTab('admins')">Staff</button>
+    <button onclick="showTab('settings')">Settings</button>
+  </nav>
+  <main>
+
+    <section id="tab-leads" class="active">
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+          <h2 style="margin:0;">Leads &amp; Progress</h2>
+          <button class="btn" onclick="openAddLeadForm()">+ Add Lead</button>
+        </div>
+        <div id="addLeadForm" class="card" style="display:none; margin-top:1rem; background:#F9FAFB;">
+          <h3 style="margin-top:0;">Add a Lead</h3>
+          <label>Full Name</label><input id="newLeadName">
+          <label>Email</label><input id="newLeadEmail" type="email">
+          <label>Mobile No.</label><input id="newLeadPhone">
+          <label>Institution (optional)</label><input id="newLeadInstitution">
+          <div id="newLeadCounsellorWrap" style="display:none;">
+            <label>Assign to Counsellor (optional — defaults to unassigned)</label>
+            <select id="newLeadCounsellor"><option value="">Unassigned</option></select>
+          </div>
+          <button class="btn" onclick="submitAddLead()">Save Lead</button>
+          <button class="btn secondary" onclick="closeAddLeadForm()">Cancel</button>
+          <p class="muted" id="addLeadError"></p>
+        </div>
+        <input placeholder="Search by name or email" id="leadSearch" oninput="loadLeads()" style="margin-top:1rem;">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Mobile</th><th>Location</th><th>Type</th><th>Institution</th><th>Plan</th><th>Assigned To</th><th>Status</th><th></th></tr></thead>
+          <tbody id="leadsBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2 style="margin:0;">SSB Free Test Leads</h2>
+        <p class="muted">Visitors who took the free SSB snapshot test (no account created) — not yet real CRM leads. Convert the promising ones.</p>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Score</th><th>Result</th><th>Date</th><th></th></tr></thead>
+          <tbody id="ssbTeaserLeadsBody"></tbody>
+        </table>
+      </div>
+      <div class="card" id="leadDetailCard" style="display:none;">
+        <button class="btn secondary" onclick="closeLeadDetail()">← Back to Leads</button>
+        <h2 id="leadDetailTitle">Lead</h2>
+        <div class="leadTabs" style="display:flex; gap:0.5rem; border-bottom:1px solid var(--border); margin:1rem 0;">
+          <button class="leadTabBtn active" onclick="showLeadTab('overview')">Overview</button>
+          <button class="leadTabBtn" onclick="showLeadTab('reports')">Reports &amp; Responses</button>
+          <button class="leadTabBtn" onclick="showLeadTab('activity')">Activity</button>
+          <button class="leadTabBtn" onclick="showLeadTab('appointments')">Appointments</button>
+        </div>
+        <div id="leadTab-overview" class="leadTabPane"></div>
+        <div id="leadTab-reports" class="leadTabPane" style="display:none;"></div>
+        <div id="leadTab-activity" class="leadTabPane" style="display:none;"></div>
+        <div id="leadTab-appointments" class="leadTabPane" style="display:none;"></div>
+      </div>
+    </section>
+
+    <section id="tab-schools">
+      <div class="card" id="schoolListView">
+        <h2>Create a School Block</h2>
+        <label>School Name</label><input id="schoolName">
+        <label>District</label><input id="schoolDistrict" placeholder="e.g. Pune">
+        <label>State</label><input id="schoolState" placeholder="e.g. Maharashtra">
+        <h3 style="margin-bottom:0;">Contact Person</h3>
+        <label>Name</label><input id="schoolContactName">
+        <label>Mobile No.</label><input id="schoolContactPhone">
+        <label>Email ID</label><input id="schoolContactEmail" type="email">
+        <label>Designation</label><input id="schoolContactDesignation" placeholder="e.g. Principal">
+        <button class="btn" onclick="createSchool()">Create School</button>
+      </div>
+      <div class="card" id="schoolListTableCard">
+        <h2>Schools</h2>
+        <table>
+          <thead><tr><th>Name</th><th>State</th><th>School Code</th><th>Teachers</th><th>Completed</th><th></th></tr></thead>
+          <tbody id="schoolsBody"></tbody>
+        </table>
+      </div>
+
+      <div id="schoolManagePage" style="display:none;">
+        <button class="btn secondary" onclick="closeSchoolManage()">← Back to Schools</button>
+        <div class="card">
+          <h2 id="schoolDetailName">School</h2>
+          <p><strong>School Code:</strong> <span id="schoolDetailCode" style="font-family:monospace; font-size:1.1rem;">—</span>
+            <button class="btn secondary" onclick="regenerateCode()" style="margin-left:0.5rem;">Regenerate Code</button>
+          </p>
+          <p class="muted">Give teachers either the shared link below, or just the code — both identify them as part of this school and skip straight to a free Navigate report.</p>
+          <label>School Name</label><input id="mgSchoolName">
+          <label>District</label><input id="mgSchoolDistrict">
+          <label>State</label><input id="mgSchoolState">
+          <h3 style="margin-bottom:0;">Contact Person</h3>
+          <label>Name</label><input id="mgContactName">
+          <label>Mobile No.</label><input id="mgContactPhone">
+          <label>Email ID</label><input id="mgContactEmail" type="email">
+          <label>Designation</label><input id="mgContactDesignation">
+          <button class="btn" onclick="saveSchoolDetails()">Save Changes</button>
+          <span class="muted" id="schoolSaveResult"></span>
+        </div>
+
+        <div class="card">
+          <h2>Teacher Roster</h2>
+          <p class="muted">Add teachers manually below, or upload a spreadsheet (.xlsx or .csv). Clicking a registered teacher's name opens their full lead detail page.</p>
+
+          <div style="display:flex; gap:2rem; flex-wrap:wrap;">
+            <div style="flex:1; min-width:260px;">
+              <h3>Add a Teacher</h3>
+              <label>Employee ID</label><input id="addEmployeeId">
+              <label>Full Name</label><input id="addFullName">
+              <label>Email</label><input id="addEmail" type="email">
+              <label>Mobile No.</label><input id="addPhone">
+              <label>Subject (Optional)</label><input id="addSubject">
+              <button class="btn" onclick="addTeacherManual()">Add Teacher</button>
+            </div>
+            <div style="flex:1; min-width:260px;">
+              <h3>Bulk Upload</h3>
+              <label>Upload File (.xlsx or .csv)</label>
+              <input type="file" id="rosterFile" accept=".xlsx,.xls,.csv">
+              <button class="btn" onclick="uploadRosterFile()">Upload</button>
+              <p class="muted" id="rosterUploadResult"></p>
+              <button class="btn secondary" onclick="downloadRosterTemplate()">Download Template</button>
+              <button class="btn secondary" onclick="emailRosterTemplate()">Email Template &amp; Code to Contact</button>
+              <p class="muted" id="templateEmailResult"></p>
+            </div>
+          </div>
+
+          <label style="margin-top:1.5rem;">Personal message to include in the invite email</label>
+          <textarea id="inviteMessage" rows="2"></textarea>
+          <button class="btn secondary" onclick="sendInvites()">Send Bulk Invite Emails</button>
+          <p class="muted" id="inviteResult"></p>
+          <button class="btn secondary" onclick="loadProjectReport()">View Project Report</button>
+          <div id="projectReport"></div>
+
+          <table>
+            <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Subject</th><th>Status</th></tr></thead>
+            <tbody id="teachersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-career"><div id="cdRoot"></div></section>
+
+    <section id="tab-calendar">
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <h2 id="calMonthLabel" style="margin:0;">Appointments Calendar</h2>
+          <div>
+            <button class="btn secondary" onclick="calendarShiftMonth(-1)">← Prev</button>
+            <button class="btn secondary" onclick="calendarShiftMonth(1)">Next →</button>
+          </div>
+        </div>
+        <div id="calendarGrid" style="margin-top:1rem;"></div>
+      </div>
+      <div class="card" id="calendarDayCard" style="display:none;">
+        <h2 id="calendarDayTitle">Appointments</h2>
+        <div id="calendarDayList"></div>
+      </div>
+    </section>
+
+    <section id="tab-orders">
+      <div class="card">
+        <h2>Orders — Manual Payment Release</h2>
+        <p class="muted">Razorpay isn't connected yet for this pilot. When a payment is received outside the portal, mark the order paid here to release the report.</p>
+        <table>
+          <thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-admins">
+      <div class="card">
+        <h2>NavaSetu Staff</h2>
+        <p class="muted">Admins have complete visibility across every lead and every tab. Counsellors only see the leads assigned to them. There must always be at least one admin.</p>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last Login</th><th></th></tr></thead>
+          <tbody id="adminsBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2 id="adminFormTitle">Add Staff Member</h2>
+        <input type="hidden" id="adminFormId">
+        <label>Full Name</label><input id="adminFormName">
+        <label>Email</label><input id="adminFormEmail" type="email">
+        <label>Role</label>
+        <select id="adminFormRole">
+          <option value="platform_admin">Admin (complete visibility)</option>
+          <option value="counsellor">Counsellor (own leads only)</option>
+        </select>
+        <label>Password <span class="muted" id="adminFormPwHint">(min 8 characters)</span></label>
+        <div style="position:relative;">
+          <input id="adminFormPassword" type="password" placeholder="Leave blank to keep unchanged" autocomplete="new-password" style="padding-right:2.75rem;">
+          <button type="button" onclick="togglePasswordVisibility('adminFormPassword', this)" aria-label="Show password" style="position:absolute; right:0.25rem; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1.1rem; padding:0.4rem;">👁️</button>
+        </div>
+        <button class="btn" onclick="saveAdmin()" id="adminFormSubmit">Create Staff Member</button>
+        <button class="btn secondary" onclick="resetAdminForm()">Cancel</button>
+        <p class="muted" id="adminFormError"></p>
+      </div>
+    </section>
+
+    <section id="tab-settings">
+      <div class="card">
+        <h2>My Account</h2>
+        <p class="muted">Change your own login password.</p>
+        <label>Current Password</label>
+        <div style="position:relative;">
+          <input id="myCurrentPassword" type="password" style="padding-right:2.75rem;">
+          <button type="button" onclick="togglePasswordVisibility('myCurrentPassword', this)" aria-label="Show password" style="position:absolute; right:0.25rem; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1.1rem; padding:0.4rem;">👁️</button>
+        </div>
+        <label>New Password <span class="muted">(min 8 characters)</span></label>
+        <div style="position:relative;">
+          <input id="myNewPassword" type="password" style="padding-right:2.75rem;">
+          <button type="button" onclick="togglePasswordVisibility('myNewPassword', this)" aria-label="Show password" style="position:absolute; right:0.25rem; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1.1rem; padding:0.4rem;">👁️</button>
+        </div>
+        <button class="btn" onclick="changeMyPassword()">Update Password</button>
+        <p class="muted" id="changePasswordResult"></p>
+      </div>
+
+      <div id="adminOnlySettings" style="display:none;">
+        <div class="card">
+          <h2>Organization Profile</h2>
+          <p class="muted">Shown on invoices/reports where applicable and kept here for reference.</p>
+          <label>Organization Name</label><input id="orgName">
+          <label>Address</label><textarea id="orgAddress" rows="2"></textarea>
+          <label>GST Number</label><input id="orgGst">
+          <button class="btn" onclick="saveOrgSettings()">Save Organization Details</button>
+          <p class="muted" id="orgSaveResult"></p>
+        </div>
+
+        <div class="card">
+          <h2>Branding</h2>
+          <p class="muted">This logo appears on the assessment site, this HR panel, and every generated report/invoice.</p>
+          <input type="file" id="logoFile" accept="image/*">
+          <button class="btn" onclick="uploadLogo()">Upload Logo</button>
+          <button class="btn secondary danger" onclick="removeLogo()">Remove Logo</button>
+        </div>
+
+        <div class="card">
+          <h2>Backup &amp; Restore</h2>
+          <p class="muted">Download a full JSON snapshot of every lead, school, assessment, report, order and appointment. Restoring replaces all current lead/CRM data with the file's contents — staff accounts and org settings are never touched by either action.</p>
+          <button class="btn secondary" onclick="downloadBackup()">Download Backup (JSON)</button>
+          <label style="margin-top:1rem;">Restore from Backup File</label>
+          <input type="file" id="restoreFile" accept="application/json">
+          <button class="btn secondary" onclick="restoreBackup()">Restore</button>
+          <p class="muted" id="backupResult"></p>
+        </div>
+
+        <div class="dangerZone">
+          <h3>Delete test data only</h3>
+          <p>Removes the "Fill Sample" test attempts and their reports. Real participants, schools and student results are kept. A backup is downloaded first.</p>
+          <label>Type <code>DELETE TEST DATA</code> to confirm</label>
+          <input id="clearTestConfirm" placeholder="DELETE TEST DATA">
+          <button class="btn danger" onclick="clearTestOnly()">Delete Test Data</button>
+          <p class="muted" id="clearTestResult"></p>
+        </div>
+
+        <div class="dangerZone">
+          <h3>Danger Zone</h3>
+          <p>Permanently erase ALL leads, schools, student results, assessments, reports, orders and appointments (real ones too). A backup is downloaded first. Staff accounts and org settings are kept. This cannot be undone — download a backup first.</p>
+          <label>Type <code>DELETE ALL DATA</code> to confirm</label>
+          <input id="clearDataConfirm" placeholder="DELETE ALL DATA">
+          <button class="btn danger" onclick="clearTrialData()">Clear Trial Data</button>
+          <p class="muted" id="clearDataResult"></p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="/career-engine.js"></script>
+<script src="/career-admin.js"></script>
+<script>
+const API = '/api';
+let token = localStorage.getItem('navasetu_admin_token');
+let currentAdmin = null;
+let currentSchoolId = null;
+
+// A JWT's payload is just base64 — decode it locally to check expiry (and
+// show who's logged in) without a round trip. Never trust this for auth
+// decisions server-side; it's purely a UX check so a stale token doesn't
+// silently show the panel.
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  btn.textContent = isHidden ? '🙈' : '👁️';
+  btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+}
+
+function decodeToken(t) {
+  try {
+    const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload;
+  } catch (e) { return null; }
+}
+
+function tokenIsValid(t) {
+  const payload = t && decodeToken(t);
+  return !!(payload && payload.exp && payload.exp * 1000 > Date.now());
+}
+
+function adminLogout() {
+  token = null;
+  currentAdmin = null;
+  localStorage.removeItem('navasetu_admin_token');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'block';
+  document.getElementById('adminPassword').value = '';
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, Object.assign({}, options, { headers }));
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401 && token) { adminLogout(); throw new Error('Session expired — please log in again.'); }
+  if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+  return data;
+}
+
+async function adminLogin() {
+  try {
+    const data = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: document.getElementById('adminEmail').value, password: document.getElementById('adminPassword').value })
+    });
+    if (!['platform_admin', 'counsellor'].includes(data.user.role)) throw new Error('This account does not have HR Panel access.');
+    token = data.accessToken;
+    currentAdmin = data.user;
+    localStorage.setItem('navasetu_admin_token', token);
+    enterApp();
+  } catch (e) {
+    document.getElementById('loginError').textContent = e.message;
+  }
+}
+
+function enterApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('loggedInAs').textContent = currentAdmin ? `${currentAdmin.fullName} (${currentAdmin.email})` : '';
+  applyRoleVisibility();
+  loadLeads();
+}
+
+// Counsellors have "her/his leads only" visibility — Schools, Payments and
+// Staff management are hidden entirely (not just blocked server-side), and
+// only the My Account section of Settings is shown. Admins see everything.
+function applyRoleVisibility() {
+  const isCounsellor = currentAdmin && currentAdmin.role === 'counsellor';
+  document.getElementById('navSchools').style.display = isCounsellor ? 'none' : '';
+  document.getElementById('navOrders').style.display = isCounsellor ? 'none' : '';
+  document.getElementById('navStaff').style.display = isCounsellor ? 'none' : '';
+  document.getElementById('adminOnlySettings').style.display = isCounsellor ? 'none' : 'block';
+  document.getElementById('newLeadCounsellorWrap').style.display = isCounsellor ? 'none' : 'block';
+}
+
+// On page load: only auto-skip the login screen if the saved token both
+// exists AND hasn't expired yet — an expired token used to still show the
+// admin panel until the first API call failed.
+if (token && tokenIsValid(token)) {
+  currentAdmin = decodeToken(token);
+  api('/auth/me').then(data => {
+    currentAdmin = data.user;
+    document.getElementById('loggedInAs').textContent = `${data.user.full_name} (${data.user.email})`;
+    applyRoleVisibility();
+  }).catch(() => {});
+  enterApp();
+} else if (token) {
+  // Stale/expired token — clear it so the login form shows instead of a
+  // panel that will just start failing API calls.
+  localStorage.removeItem('navasetu_admin_token');
+  token = null;
+}
+
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('main section').forEach(s => s.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if (name === 'schools') loadSchools();
+  if (name === 'career') loadCareer();
+  if (name === 'orders') loadOrders();
+  if (name === 'admins') loadAdmins();
+  if (name === 'calendar') loadCalendar();
+  if (name === 'settings' && currentAdmin && currentAdmin.role === 'platform_admin') loadOrgSettings();
+}
+
+// --- Calendar tab (appointments only) -----------------------------------
+let calendarCursor = new Date(); // first-of-month tracking; day component ignored
+
+async function loadCalendar() {
+  try {
+    const data = await api('/admin/appointments');
+    window._allAppointments = data.appointments;
+    renderCalendar();
+  } catch (e) { document.getElementById('calendarGrid').innerHTML = `<p class="muted">${e.message}</p>`; }
+}
+
+function calendarShiftMonth(delta) {
+  calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + delta, 1);
+  renderCalendar();
+  document.getElementById('calendarDayCard').style.display = 'none';
+}
+
+function appointmentsOnDate(dateStr) {
+  return (window._allAppointments || []).filter(ap => {
+    const when = ap.scheduled_at || ap.preferred_slot;
+    if (!when) return false;
+    return new Date(when).toDateString() === dateStr;
+  });
+}
+
+function renderCalendar() {
+  const year = calendarCursor.getFullYear();
+  const month = calendarCursor.getMonth();
+  document.getElementById('calMonthLabel').textContent = calendarCursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  const firstDow = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayStr = new Date().toDateString();
+
+  let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="calDow">${d}</div>`).join('');
+  for (let i = 0; i < firstDow; i++) cells += `<div class="calDay empty"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateObj = new Date(year, month, d);
+    const dateStr = dateObj.toDateString();
+    const dayAppointments = appointmentsOnDate(dateStr);
+    const dots = dayAppointments.slice(0, 4).map(() => '<span class="calDot"></span>').join('');
+    cells += `<div class="calDay ${dateStr === todayStr ? 'today' : ''}" onclick="showCalendarDay('${dateStr}')">
+      <div class="calDayNum">${d}</div>
+      <div>${dots}</div>
+    </div>`;
+  }
+  document.getElementById('calendarGrid').innerHTML = `<div class="calGrid">${cells}</div>`;
+}
+
+function showCalendarDay(dateStr) {
+  const items = appointmentsOnDate(dateStr);
+  document.getElementById('calendarDayCard').style.display = 'block';
+  document.getElementById('calendarDayTitle').textContent = `Appointments — ${dateStr}`;
+  document.getElementById('calendarDayList').innerHTML = items.length
+    ? items.map(ap => `
+        <div class="activityItem">
+          <strong>${new Date(ap.scheduled_at || ap.preferred_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
+          &nbsp; <a href="#" onclick="jumpToLead('${ap.user_id}'); return false;">${ap.lead_name}</a>
+          (#${ap.lead_number ?? '—'}) &nbsp;
+          <span class="pill ${ap.status === 'completed' ? 'ok' : ap.status === 'cancelled' ? 'junked' : 'booked'}">${ap.status}</span>
+          ${ap.consultant_name ? `<div class="muted">with ${ap.consultant_name}</div>` : ''}
+          ${ap.notes ? `<div class="muted">${ap.notes}</div>` : ''}
+        </div>`).join('')
+    : '<p class="muted">No appointments this day.</p>';
+}
+
+function jumpToLead(userId) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('main section').forEach(s => s.classList.remove('active'));
+  document.querySelector('nav button').classList.add('active'); // "CRM / Leads" is the first nav button
+  document.getElementById('tab-leads').classList.add('active');
+  openLeadDetail(userId);
+}
+
+// Pastel palette, each chosen to read as what the status means: sky blue
+// for a brand-new lead, soft amber for "in the works", lavender for a
+// booked session (matches the Calendar tab's booking color), mint green
+// for a completed/successful outcome, and dusty rose for a dead lead
+// (muted rather than alarming red, since junking isn't an error state).
+const LEAD_STATUSES = [
+  { value: 'fresh_lead', label: 'Fresh Lead', bg: '#DBEAFE', fg: '#1E3A8A' },
+  { value: 'submitted', label: 'Submitted', bg: '#FEF3C7', fg: '#92400E' },
+  { value: 'counselling_booked', label: 'Counselling Session Booked', bg: '#E9D5FF', fg: '#6B21A8' },
+  { value: 'counselled', label: 'Counselled', bg: '#D1FAE5', fg: '#065F46' },
+  { value: 'junked', label: 'Junked', bg: '#FCE7E9', fg: '#9F1239' }
+];
+
+function statusMeta(status) {
+  return LEAD_STATUSES.find(s => s.value === status) || LEAD_STATUSES[0];
+}
+
+function statusOptionsHtml(current) {
+  return LEAD_STATUSES.map(s => `<option value="${s.value}" ${s.value === current ? 'selected' : ''}>${s.label}</option>`).join('');
+}
+
+function styleStatusSelect(select, status) {
+  const meta = statusMeta(status);
+  select.style.background = meta.bg;
+  select.style.color = meta.fg;
+}
+
+let _counsellorsCache = null;
+
+async function loadCounsellors() {
+  if (!currentAdmin || currentAdmin.role !== 'platform_admin') return [];
+  if (_counsellorsCache) return _counsellorsCache;
+  try {
+    const data = await api('/admin/admins');
+    _counsellorsCache = data.admins.filter(a => a.role === 'counsellor');
+    return _counsellorsCache;
+  } catch (e) { return []; }
+}
+
+function assignedCellHtml(l) {
+  const isAdmin = currentAdmin && currentAdmin.role === 'platform_admin';
+  if (!isAdmin) return l.assigned_to_name || '—';
+  const counsellors = _counsellorsCache || [];
+  const options = [`<option value="">Unassigned</option>`]
+    .concat(counsellors.map(c => `<option value="${c.id}" ${c.id === l.assigned_to ? 'selected' : ''}>${c.full_name}</option>`)).join('');
+  return `<select onchange="reassignLead('${l.id}', this.value)">${options}</select>`;
+}
+
+// SSB free-test attempts (no account, so they never appear in the main leads
+// table above) — separate isolated table, loaded alongside the real CRM
+// leads whenever this tab is shown.
+async function loadSsbTeaserLeads() {
+  try {
+    const data = await api('/admin/ssb-teaser-leads');
+    document.getElementById('ssbTeaserLeadsBody').innerHTML = data.leads.map(l => `
+      <tr>
+        <td>${l.name}</td>
+        <td>${l.email}</td>
+        <td>${l.phone || '—'}</td>
+        <td>${l.score}/100</td>
+        <td>${l.grade_label}</td>
+        <td>${new Date(l.created_at).toLocaleDateString()}</td>
+        <td><button class="btn secondary" onclick="convertTeaserLead('${l.name.replace(/'/g, "\\'")}', '${l.email}', '${(l.phone || '').replace(/'/g, "\\'")}')">+ Convert to Lead</button></td>
+      </tr>
+    `).join('') || `<tr><td colspan="7" class="muted">No free-test attempts yet.</td></tr>`;
+  } catch (e) { console.error(e); }
+}
+
+function convertTeaserLead(name, email, phone) {
+  openAddLeadForm();
+  document.getElementById('newLeadName').value = name;
+  document.getElementById('newLeadEmail').value = email;
+  document.getElementById('newLeadPhone').value = phone;
+  document.getElementById('addLeadForm').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function loadLeads() {
+  try {
+    const search = document.getElementById('leadSearch').value;
+    const [data] = await Promise.all([api(`/admin/leads?search=${encodeURIComponent(search)}`), loadCounsellors()]);
+    loadSsbTeaserLeads();
+    window._leadsCache = data.leads;
+    document.getElementById('leadsBody').innerHTML = data.leads.map(l => {
+      const deleted = !!l.deleted_at;
+      return `
+      <tr class="${deleted ? 'deletedLeadRow' : ''}">
+        <td>${l.lead_number ?? '—'}</td>
+        <td>${l.full_name}${l.wants_career_counselling ? ' <span class="roleBadge" style="background:#FDE68A; color:#92400E; font-size:0.65rem;" title="Opted in via the free SSB test">🎯 Wants Counselling</span>' : ''}</td>
+        <td>${l.email}</td>
+        <td>${l.phone_number || '—'}</td>
+        <td>${[l.city, l.state].filter(Boolean).join(', ') || '—'}</td>
+        <td>${l.client_type}${l.latest_track === 'ssb' ? ' <span class="roleBadge counsellor" style="font-size:0.65rem;">SSB</span>' : ''}</td>
+        <td>${l.institution || '—'}</td>
+        <td>${l.plan || '—'}</td>
+        <td>${assignedCellHtml(l)}</td>
+        <td>
+          ${deleted
+            ? `<span class="pill junked">Deleted</span>`
+            : `<select class="statusSelect" onchange="updateLeadStatus('${l.id}', this.value, this)">${statusOptionsHtml(l.lead_status)}</select>`}
+        </td>
+        <td>
+          <button class="btn secondary" onclick="openLeadDetail('${l.id}')">Details</button>
+          ${deleted
+            ? (currentAdmin && currentAdmin.role === 'platform_admin' ? `<button class="btn secondary" onclick="restoreLead('${l.id}')">Restore</button>` : '')
+            : `<button class="btn secondary danger" onclick="deleteLeadPrompt('${l.id}')">Delete</button>`}
+        </td>
+      </tr>${deleted && l.delete_reason ? `<tr class="${deleted ? '' : ''}"><td></td><td colspan="10" class="muted" style="font-style:italic;">Reason: ${l.delete_reason}</td></tr>` : ''}`;
+    }).join('');
+    document.querySelectorAll('#leadsBody select.statusSelect').forEach((sel) => {
+      const lead = data.leads.find(l => sel.getAttribute('onchange').includes(l.id));
+      if (lead) styleStatusSelect(sel, lead.lead_status);
+    });
+  } catch (e) { console.error(e); }
+}
+
+async function reassignLead(userId, counsellorId) {
+  try {
+    await api(`/admin/leads/${userId}/assign`, { method: 'PUT', body: JSON.stringify({ counsellorId: counsellorId || null }) });
+    loadLeads();
+  } catch (e) { alert(e.message); loadLeads(); }
+}
+
+async function refreshAfterLeadChange(userId) {
+  loadLeads();
+  const detailCard = document.getElementById('leadDetailCard');
+  if (detailCard.style.display !== 'none' && detailCard.dataset.userId === userId) {
+    const data = await api(`/admin/leads/${userId}`);
+    window._currentLead = data;
+    renderLeadOverview();
+  }
+}
+
+async function deleteLeadPrompt(userId) {
+  const reason = prompt('Reason for deleting this lead (required):');
+  if (reason === null) return;
+  if (!reason.trim()) return alert('A reason is required to delete a lead.');
+  try {
+    await api(`/admin/leads/${userId}/delete`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+    refreshAfterLeadChange(userId);
+  } catch (e) { alert(e.message); throw e; }
+}
+
+async function restoreLead(userId) {
+  try {
+    await api(`/admin/leads/${userId}/restore`, { method: 'POST' });
+    refreshAfterLeadChange(userId);
+  } catch (e) { alert(e.message); }
+}
+
+async function blockLead(userId) {
+  if (!confirm('Block this user? They will not be able to log in to either the SSB or wellness app until you unblock them.')) return;
+  try {
+    await api(`/admin/leads/${userId}/block`, { method: 'PUT' });
+    refreshAfterLeadChange(userId);
+  } catch (e) { alert(e.message); }
+}
+
+async function unblockLead(userId) {
+  try {
+    await api(`/admin/leads/${userId}/unblock`, { method: 'PUT' });
+    refreshAfterLeadChange(userId);
+  } catch (e) { alert(e.message); }
+}
+
+async function resetLeadPassword(userId) {
+  if (!confirm('Reset this user\'s password? Their old password will stop working immediately.')) return;
+  try {
+    const result = await api(`/admin/leads/${userId}/reset-password`, { method: 'POST' });
+    alert(`New temporary password for ${result.email}:\n\n${result.temporaryPassword}\n\nShare this with the candidate directly — it won't be shown again.`);
+  } catch (e) { alert(e.message); }
+}
+
+function openAddLeadForm() {
+  document.getElementById('addLeadForm').style.display = 'block';
+  document.getElementById('addLeadError').textContent = '';
+  loadCounsellors().then(counsellors => {
+    const sel = document.getElementById('newLeadCounsellor');
+    sel.innerHTML = `<option value="">Unassigned</option>` + counsellors.map(c => `<option value="${c.id}">${c.full_name}</option>`).join('');
+  });
+}
+
+function closeAddLeadForm() {
+  document.getElementById('addLeadForm').style.display = 'none';
+  ['newLeadName', 'newLeadEmail', 'newLeadPhone', 'newLeadInstitution'].forEach(id => document.getElementById(id).value = '');
+}
+
+async function submitAddLead() {
+  const fullName = document.getElementById('newLeadName').value.trim();
+  const email = document.getElementById('newLeadEmail').value.trim();
+  const errEl = document.getElementById('addLeadError');
+  errEl.textContent = '';
+  if (!fullName || !email) { errEl.textContent = 'Name and email are required'; return; }
+  try {
+    await api('/admin/leads', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName,
+        email,
+        phoneNumber: document.getElementById('newLeadPhone').value.trim() || null,
+        institution: document.getElementById('newLeadInstitution').value.trim() || null,
+        counsellorId: document.getElementById('newLeadCounsellor') ? (document.getElementById('newLeadCounsellor').value || null) : null
+      })
+    });
+    closeAddLeadForm();
+    loadLeads();
+  } catch (e) { errEl.textContent = e.message; }
+}
+
+async function updateLeadStatus(userId, status, selectEl) {
+  try {
+    await api(`/admin/leads/${userId}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+    const lead = (window._leadsCache || []).find(l => l.id === userId);
+    if (lead) lead.lead_status = status;
+    if (selectEl) styleStatusSelect(selectEl, status);
+  } catch (e) { alert(e.message); loadLeads(); }
+}
+
+async function openLeadDetail(userId) {
+  try {
+    const [data] = await Promise.all([api(`/admin/leads/${userId}`), loadCounsellors()]);
+    window._currentLead = data;
+    document.getElementById('tab-leads').querySelector('.card').style.display = 'none';
+    const detailCard = document.getElementById('leadDetailCard');
+    detailCard.style.display = 'block';
+    detailCard.dataset.userId = userId;
+    document.getElementById('leadDetailTitle').textContent = `Lead #${data.user.lead_number ?? '—'} — ${data.user.full_name}`;
+
+    renderLeadOverview();
+    renderLeadReports();
+    showLeadTab('overview');
+    loadLeadActivity(userId);
+    loadLeadAppointments(userId);
+  } catch (e) { alert(e.message); }
+}
+
+function showLeadTab(name) {
+  document.querySelectorAll('.leadTabBtn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.leadTabPane').forEach(p => p.style.display = 'none');
+  const idx = ['overview', 'reports', 'activity', 'appointments'].indexOf(name);
+  document.querySelectorAll('.leadTabBtn')[idx].classList.add('active');
+  document.getElementById(`leadTab-${name}`).style.display = 'block';
+}
+
+function renderLeadOverview() {
+  const { user: u, demographics } = window._currentLead;
+  const isAdmin = currentAdmin && currentAdmin.role === 'platform_admin';
+  const deleted = !!u.deleted_at;
+  const counsellors = _counsellorsCache || [];
+  const assignHtml = isAdmin
+    ? `<select onchange="reassignLead('${u.id}', this.value)">
+        <option value="">Unassigned</option>
+        ${counsellors.map(c => `<option value="${c.id}" ${c.id === u.assigned_to ? 'selected' : ''}>${c.full_name}</option>`).join('')}
+      </select>`
+    : (u.assigned_to_name || '—');
+
+  document.getElementById('leadTab-overview').innerHTML = `
+    <p><strong>Email:</strong> ${u.email} &nbsp; <strong>Mobile:</strong> ${u.phone_number || '—'}</p>
+    <p><strong>Location:</strong> ${[u.city, u.state].filter(Boolean).join(', ') || '—'}${u.pincode ? ` (PIN ${u.pincode})` : ''}</p>
+    <p><strong>Type:</strong> ${u.client_type}${window._currentLead.assessments && window._currentLead.assessments.some(a => a.track === 'ssb') ? ' <span class="roleBadge counsellor" style="font-size:0.65rem;">SSB</span>' : ''} &nbsp; <strong>Institution:</strong> ${(demographics && demographics.institution) || '—'}</p>
+    <p><strong>Registered:</strong> ${new Date(u.created_at).toLocaleDateString()} &nbsp; <strong>Last login:</strong> ${u.last_login ? new Date(u.last_login).toLocaleString() : 'never'}</p>
+    ${u.wants_career_counselling ? `<p><span class="roleBadge" style="background:#FDE68A; color:#92400E;">🎯 Opted in for a career counselling call</span> — flagged via the free SSB test, separate from any SSB report's bundled sessions.</p>` : ''}
+    <p><strong>Assigned To:</strong> ${assignHtml}</p>
+    ${deleted
+      ? `<p><span class="pill junked">Deleted</span> &nbsp; <span class="muted">Reason: ${u.delete_reason || '—'}</span>
+          ${isAdmin ? ` &nbsp; <button class="btn secondary" onclick="restoreLead('${u.id}')">Restore</button>` : ''}</p>`
+      : `<p><strong>Status:</strong>
+          <select class="statusSelect" id="leadDetailStatus" onchange="updateLeadStatus('${u.id}', this.value, this)">
+            ${statusOptionsHtml(u.lead_status)}
+          </select>
+          &nbsp; <button class="btn secondary danger" onclick="deleteLeadPrompt('${u.id}')">Delete Lead</button>
+        </p>`}
+    ${isAdmin ? `
+      <p><strong>Login Access:</strong>
+        ${u.status === 'inactive'
+          ? `<span class="pill junked">Blocked</span> &nbsp; <button class="btn secondary" onclick="unblockLead('${u.id}')">Unblock</button>`
+          : `<span class="pill ok">Active</span> &nbsp; <button class="btn secondary danger" onclick="blockLead('${u.id}')">Block Access</button>`}
+        &nbsp; <button class="btn secondary" onclick="resetLeadPassword('${u.id}')">Reset Password</button>
+      </p>` : ''}
+  `;
+  if (!deleted) styleStatusSelect(document.getElementById('leadDetailStatus'), u.lead_status);
+}
+
+function renderLeadReports() {
+  const { reports, assessments } = window._currentLead;
+  const reportsHtml = reports.length
+    ? reports.map(r => `
+        <tr>
+          <td>${r.plan_type}${r.is_test ? ' <span class="pill" style="background:#DC2626;color:#fff;">TEST</span>' : ''}</td>
+          <td>${new Date(r.created_at).toLocaleDateString()}</td>
+          <td><span class="pill ${r.payment_status === 'paid' || r.payment_status === 'free' ? 'ok' : 'pending'}">${r.payment_status}</span></td>
+          <td><button class="btn secondary" onclick="viewLeadReport('${r.id}')">View / Download</button>
+            ${currentAdmin && currentAdmin.role === 'platform_admin' && r.payment_status === 'pending' ? `<button class="btn" style="background:#15803D;" onclick="setReportLock('${r.id}', false)">Unlock (payment received)</button>` : ''}
+            ${currentAdmin && currentAdmin.role === 'platform_admin' && (r.payment_status === 'admin_released' || r.payment_status === 'paid') ? `<button class="btn secondary" onclick="setReportLock('${r.id}', true)">Lock again</button>` : ''}</td>
+        </tr>`).join('')
+    : '<tr><td colspan="4" class="muted">No reports yet.</td></tr>';
+
+  const assessmentsHtml = assessments.length
+    ? assessments.map(a => `
+        <tr>
+          <td>${a.status}${a.is_test ? ' <span class="pill" style="background:#DC2626;color:#fff;">TEST</span>' : ''}</td>
+          <td>${a.submitted_at ? new Date(a.submitted_at).toLocaleDateString() : '—'}</td>
+          <td><button class="btn secondary" onclick="viewLeadResponses('${a.id}')">View / Download Responses</button></td>
+        </tr>`).join('')
+    : '<tr><td colspan="3" class="muted">No assessment attempts yet.</td></tr>';
+
+  document.getElementById('leadTab-reports').innerHTML = `
+    <h3>Assessment Responses</h3>
+    <table>
+      <thead><tr><th>Status</th><th>Submitted</th><th></th></tr></thead>
+      <tbody>${assessmentsHtml}</tbody>
+    </table>
+    <h3>Reports</h3>
+    <table>
+      <thead><tr><th>Plan</th><th>Date</th><th>Payment</th><th></th></tr></thead>
+      <tbody>${reportsHtml}</tbody>
+    </table>
+  `;
+}
+
+async function loadLeadActivity(userId) {
+  const pane = document.getElementById('leadTab-activity');
+  pane.innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const data = await api(`/admin/leads/${userId}/activity`);
+    const itemsHtml = data.activity.length
+      ? data.activity.map(a => `
+          <div class="activityItem">
+            <span class="type-badge ${a.type}">${a.type}</span>
+            <span class="muted">${new Date(a.created_at).toLocaleString()}</span>
+            ${a.created_by_name ? `<span class="muted"> · by ${a.created_by_name}</span>` : ''}
+            ${a.subject ? `<div style="font-weight:600; margin-top:0.3rem;">${a.subject}</div>` : ''}
+            <div style="white-space:pre-wrap; margin-top:0.2rem; font-size:0.9rem;">${a.body || ''}</div>
+          </div>`).join('')
+      : '<p class="muted">No activity yet.</p>';
+    pane.innerHTML = `
+      <h3>Add a Note</h3>
+      <textarea id="newNoteBody" rows="2" placeholder="Logged a call, left a voicemail, etc."></textarea>
+      <button class="btn" onclick="addLeadNote('${userId}')">Add Note</button>
+      <h3 style="margin-top:1.5rem;">History</h3>
+      ${itemsHtml}
+    `;
+  } catch (e) { pane.innerHTML = `<p class="muted">${e.message}</p>`; }
+}
+
+async function addLeadNote(userId) {
+  const body = document.getElementById('newNoteBody').value.trim();
+  if (!body) return;
+  try {
+    await api(`/admin/leads/${userId}/notes`, { method: 'POST', body: JSON.stringify({ body }) });
+    loadLeadActivity(userId);
+  } catch (e) { alert(e.message); }
+}
+
+async function loadLeadAppointments(userId) {
+  const pane = document.getElementById('leadTab-appointments');
+  pane.innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const data = await api(`/admin/leads/${userId}/appointments`);
+    const rowsHtml = data.appointments.length
+      ? data.appointments.map(ap => `
+          <tr>
+            <td>${ap.consultant_name || '—'}</td>
+            <td>${ap.scheduled_at ? new Date(ap.scheduled_at).toLocaleString() : (ap.preferred_slot ? new Date(ap.preferred_slot).toLocaleString() + ' (preferred)' : '—')}</td>
+            <td>
+              <select onchange="updateAppointment('${ap.id}', this.value, '${userId}')">
+                ${['requested', 'scheduled', 'completed', 'cancelled'].map(s => `<option value="${s}" ${s === ap.status ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </td>
+            <td>${ap.notes || '—'}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="4" class="muted">No appointments logged yet.</td></tr>';
+
+    pane.innerHTML = `
+      <h3>Log a Booking</h3>
+      <label>Consultant Name</label><input id="apConsultant" placeholder="e.g. Dr. Meera Rao">
+      <label>Date &amp; Time</label><input id="apScheduledAt" type="datetime-local">
+      <label>Notes</label><textarea id="apNotes" rows="2"></textarea>
+      <button class="btn" onclick="createAppointment('${userId}')">Save Appointment</button>
+      <h3 style="margin-top:1.5rem;">Appointments</h3>
+      <table>
+        <thead><tr><th>Consultant</th><th>When</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+  } catch (e) { pane.innerHTML = `<p class="muted">${e.message}</p>`; }
+}
+
+async function createAppointment(userId) {
+  const consultantName = document.getElementById('apConsultant').value.trim();
+  const scheduledAtRaw = document.getElementById('apScheduledAt').value;
+  const notes = document.getElementById('apNotes').value.trim();
+  try {
+    await api(`/admin/leads/${userId}/appointments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        consultantName: consultantName || null,
+        scheduledAt: scheduledAtRaw ? new Date(scheduledAtRaw).toISOString() : null,
+        notes: notes || null
+      })
+    });
+    loadLeadAppointments(userId);
+    // The appointment may have moved the lead's CRM stage — refresh Overview.
+    const data = await api(`/admin/leads/${userId}`);
+    window._currentLead = data;
+    renderLeadOverview();
+  } catch (e) { alert(e.message); }
+}
+
+async function updateAppointment(appointmentId, status, userId) {
+  try {
+    await api(`/admin/appointments/${appointmentId}`, { method: 'PUT', body: JSON.stringify({ status }) });
+    loadLeadAppointments(userId);
+    if (status === 'completed') {
+      const data = await api(`/admin/leads/${userId}`);
+      window._currentLead = data;
+      renderLeadOverview();
+    }
+  } catch (e) { alert(e.message); }
+}
+
+async function viewLeadResponses(assessmentId) {
+  try {
+    const data = await api(`/admin/assessments/${assessmentId}/responses`);
+    const rows = data.items.map((it, idx) => `
+      <div style="padding:0.6rem 0; border-bottom:1px solid #E5E7EB;">
+        <div style="font-size:0.9rem;">${idx + 1}. ${it.text}</div>
+        <div style="font-size:0.9rem; font-weight:600; color:#D4A017; margin-top:0.2rem;">${it.answerText ?? '(not answered)'}</div>
+      </div>`).join('');
+    const win = window.open('', '_blank');
+    win.document.write(`<!DOCTYPE html><html><head><title>Assessment Responses</title>
+      <style>body{font-family:Inter,Arial,sans-serif;padding:2rem;} @media print { body{padding:1cm;} } @page{size:auto;margin:0;}</style>
+      </head><body><h2>Assessment Responses</h2><p style="color:#6B7280;">Status: ${data.status} ${data.submittedAt ? '· Submitted ' + new Date(data.submittedAt).toLocaleDateString() : ''}</p>${rows}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+    win.document.close();
+  } catch (e) { alert(e.message); }
+}
+
+function closeLeadDetail() {
+  document.getElementById('leadDetailCard').style.display = 'none';
+  document.getElementById('tab-leads').querySelector('.card').style.display = 'block';
+}
+
+// Unlock a paid report after payment is received, or put it back behind the lock.
+async function setReportLock(reportId, lock) {
+  if (!confirm(lock ? 'Lock this report again? The candidate will not be able to open it until you unlock it.' : 'Confirm payment has been received. Unlock this report for the candidate?')) return;
+  try {
+    await api(`/reports/${reportId}/${lock ? 'admin-lock' : 'admin-release'}`, { method: 'POST', body: '{}' });
+    const id = document.getElementById('leadDetailCard').dataset.userId;
+    if (id) await openLeadDetail(id);
+  } catch (e) { alert(e.message); }
+}
+
+async function viewLeadReport(reportId) {
+  try {
+    const report = await api(`/admin/reports/${reportId}`);
+    const win = window.open('', '_blank');
+    win.document.write(`<!DOCTYPE html><html><head><title>Report</title>
+      <style>body{font-family:Inter,Arial,sans-serif;padding:2rem;} @media print { body{padding:1cm;} } @page{size:auto;margin:0;}</style>
+      </head><body>${report.html_content}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+    win.document.close();
+  } catch (e) { alert(e.message); }
+}
+
+async function createSchool() {
+  try {
+    await api('/schools', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: document.getElementById('schoolName').value,
+        district: document.getElementById('schoolDistrict').value,
+        state: document.getElementById('schoolState').value,
+        contactName: document.getElementById('schoolContactName').value,
+        contactPhone: document.getElementById('schoolContactPhone').value,
+        contactEmail: document.getElementById('schoolContactEmail').value,
+        contactDesignation: document.getElementById('schoolContactDesignation').value
+      })
+    });
+    ['schoolName', 'schoolDistrict', 'schoolState', 'schoolContactName', 'schoolContactPhone', 'schoolContactEmail', 'schoolContactDesignation']
+      .forEach(id => document.getElementById(id).value = '');
+    loadSchools();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadSchools() {
+  try {
+    const data = await api('/schools');
+    window._schoolsCache = data.schools;
+    document.getElementById('schoolsBody').innerHTML = data.schools.map(s => `
+      <tr>
+        <td>${s.name}</td>
+        <td>${s.state || '—'}</td>
+        <td style="font-family:monospace;">${s.school_code || '—'}</td>
+        <td>${s.total_teachers}</td>
+        <td>${s.completed_teachers}</td>
+        <td><button class="btn secondary" onclick="openSchool('${s.id}')">Manage</button></td>
+      </tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function openSchool(id) {
+  currentSchoolId = id;
+  document.getElementById('schoolListView').style.display = 'none';
+  document.getElementById('schoolListTableCard').style.display = 'none';
+  document.getElementById('schoolManagePage').style.display = 'block';
+  document.getElementById('projectReport').innerHTML = '';
+  document.getElementById('schoolSaveResult').textContent = '';
+
+  const s = await api(`/schools/${id}`);
+  window._currentSchool = s;
+  document.getElementById('schoolDetailName').textContent = s.name;
+  document.getElementById('schoolDetailCode').textContent = s.school_code || '—';
+  document.getElementById('mgSchoolName').value = s.name || '';
+  document.getElementById('mgSchoolDistrict').value = s.district || '';
+  document.getElementById('mgSchoolState').value = s.state || '';
+  document.getElementById('mgContactName').value = s.contact_name || '';
+  document.getElementById('mgContactPhone').value = s.contact_phone || '';
+  document.getElementById('mgContactEmail').value = s.contact_email || '';
+  document.getElementById('mgContactDesignation').value = s.contact_designation || '';
+
+  loadTeachers();
+}
+
+function closeSchoolManage() {
+  document.getElementById('schoolManagePage').style.display = 'none';
+  document.getElementById('schoolListView').style.display = 'block';
+  document.getElementById('schoolListTableCard').style.display = 'block';
+  loadSchools();
+}
+
+async function saveSchoolDetails() {
+  try {
+    const result = await api(`/schools/${currentSchoolId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: document.getElementById('mgSchoolName').value,
+        district: document.getElementById('mgSchoolDistrict').value,
+        state: document.getElementById('mgSchoolState').value,
+        contactName: document.getElementById('mgContactName').value,
+        contactPhone: document.getElementById('mgContactPhone').value,
+        contactEmail: document.getElementById('mgContactEmail').value,
+        contactDesignation: document.getElementById('mgContactDesignation').value
+      })
+    });
+    window._currentSchool = result.school;
+    document.getElementById('schoolDetailName').textContent = result.school.name;
+    document.getElementById('schoolSaveResult').textContent = 'Saved.';
+    setTimeout(() => document.getElementById('schoolSaveResult').textContent = '', 2000);
+  } catch (e) { alert(e.message); }
+}
+
+async function regenerateCode() {
+  if (!currentSchoolId) return;
+  try {
+    const result = await api(`/schools/${currentSchoolId}/regenerate-code`, { method: 'POST' });
+    document.getElementById('schoolDetailCode').textContent = result.school.school_code;
+  } catch (e) { alert(e.message); }
+}
+
+function teacherStatusPillClass(status) {
+  if (status === 'completed') return 'ok';
+  if (status === 'in_progress') return 'booked';
+  return 'pending';
+}
+
+async function loadTeachers() {
+  const data = await api(`/schools/${currentSchoolId}/teachers`);
+  window._currentTeachers = data.teachers;
+  document.getElementById('teachersBody').innerHTML = data.teachers.map(t => `
+    <tr>
+      <td>${t.employee_id || '—'}</td>
+      <td>${t.user_id ? `<a href="#" onclick="jumpToLead('${t.user_id}'); return false;">${t.full_name}</a>` : t.full_name}</td>
+      <td>${t.email}</td>
+      <td>${t.phone_number || '—'}</td>
+      <td>${t.subject || '—'}</td>
+      <td>
+        <select onchange="updateTeacherStatus('${t.id}', this.value)">
+          ${['invited', 'in_progress', 'completed'].map(s => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('');
+}
+
+async function updateTeacherStatus(teacherId, status) {
+  try {
+    await api(`/schools/${currentSchoolId}/teachers/${teacherId}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
+  } catch (e) { alert(e.message); loadTeachers(); }
+}
+
+async function addTeacherManual() {
+  const fullName = document.getElementById('addFullName').value.trim();
+  const email = document.getElementById('addEmail').value.trim();
+  if (!fullName || !email) return alert('Name and email are required');
+  try {
+    const result = await api(`/schools/${currentSchoolId}/teachers/upload`, {
+      method: 'POST',
+      body: JSON.stringify({
+        teachers: [{
+          employeeId: document.getElementById('addEmployeeId').value.trim() || null,
+          fullName,
+          email,
+          phoneNumber: document.getElementById('addPhone').value.trim() || null,
+          subject: document.getElementById('addSubject').value.trim() || null
+        }]
+      })
+    });
+    if (result.imported === 0) throw new Error('Could not add that row — check the email is valid.');
+    ['addEmployeeId', 'addFullName', 'addEmail', 'addPhone', 'addSubject'].forEach(id => document.getElementById(id).value = '');
+    loadTeachers();
+  } catch (e) { alert(e.message); }
+}
+
+// Reads an uploaded .xlsx/.xls/.csv file entirely client-side (SheetJS),
+// expecting the same column headers as the downloadable template, then
+// posts the parsed rows to the same upload endpoint the manual-add form uses.
+async function uploadRosterFile() {
+  const fileInput = document.getElementById('rosterFile');
+  const file = fileInput.files[0];
+  const resultEl = document.getElementById('rosterUploadResult');
+  if (!file) return alert('Choose a file first');
+  try {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    const teachers = rows.map(r => ({
+      employeeId: String(r['Employee ID'] ?? r['employee id'] ?? '').trim() || null,
+      fullName: String(r['Full Name'] ?? r['Name'] ?? r['name'] ?? '').trim(),
+      email: String(r['Email'] ?? r['email'] ?? '').trim(),
+      phoneNumber: String(r['Mobile Number'] ?? r['Mobile No'] ?? r['mobile'] ?? '').trim() || null,
+      subject: String(r['Subject (Optional)'] ?? r['Subject'] ?? r['subject'] ?? '').trim() || null
+    })).filter(t => t.email);
+
+    if (teachers.length === 0) throw new Error('No valid rows found — check the file matches the template columns.');
+
+    const result = await api(`/schools/${currentSchoolId}/teachers/upload`, {
+      method: 'POST',
+      body: JSON.stringify({ teachers })
+    });
+    resultEl.textContent = `Imported ${result.imported} of ${result.total} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`;
+    fileInput.value = '';
+    loadTeachers();
+    loadSchools();
+  } catch (e) { resultEl.textContent = e.message; }
+}
+
+async function downloadRosterTemplate() {
+  try {
+    const res = await fetch(`${API}/schools/roster-template.xlsx`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error('Failed to download template');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'navasetu-teacher-roster-template.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) { alert(e.message); throw e; }
+}
+
+async function emailRosterTemplate() {
+  const resultEl = document.getElementById('templateEmailResult');
+  resultEl.textContent = 'Sending…';
+  try {
+    const result = await api(`/schools/${currentSchoolId}/send-template`, { method: 'POST' });
+    resultEl.textContent = result.configured
+      ? (result.sent ? `Sent to ${window._currentSchool.contact_email}.` : `Failed to send: ${result.error}`)
+      : result.message;
+  } catch (e) { resultEl.textContent = e.message; }
+}
+
+async function sendInvites() {
+  try {
+    const link = `${window.location.origin}/?school=${currentSchoolId}`;
+    const result = await api(`/schools/${currentSchoolId}/invite`, {
+      method: 'POST',
+      body: JSON.stringify({ message: document.getElementById('inviteMessage').value, assessmentUrl: link })
+    });
+    const code = document.getElementById('schoolDetailCode').textContent;
+    document.getElementById('inviteResult').textContent = result.configured
+      ? `Sent ${result.sentCount} of ${result.total} invites.`
+      : `Email isn't configured yet — ${result.drafts.length} invites were drafted instead of sent. Share this link manually, or just the school code (${code}): ${link}`;
+  } catch (e) { alert(e.message); }
+}
+
+async function loadProjectReport() {
+  try {
+    const data = await api(`/schools/${currentSchoolId}/project-report`);
+    document.getElementById('projectReport').innerHTML = `
+      <div style="margin: 1rem 0;"><button class="btn secondary" onclick="printProjectReport()">🖨️ Print / Save as PDF</button></div>
+      <div id="projectReportBody">${data.html}</div>
+    `;
+  } catch (e) { alert(e.message); }
+}
+
+function printProjectReport() {
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>Project Report</title>
+    <style>body{font-family:Inter,Arial,sans-serif;padding:2rem;} @media print { body{padding:1cm;} } @page{size:auto;margin:0;}</style>
+    </head><body>${document.getElementById('projectReportBody').innerHTML}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+  win.document.close();
+}
+
+async function loadOrders() {
+  const data = await api('/payments/orders');
+  document.getElementById('ordersBody').innerHTML = data.orders.map(o => `
+    <tr>
+      <td>${o.full_name} (${o.email})</td>
+      <td>${o.plan_type}</td>
+      <td>₹${o.amount}</td>
+      <td><span class="pill ${o.status === 'pending' ? 'pending' : 'ok'}">${o.status}</span></td>
+      <td>${o.status === 'pending' ? `<button class="btn secondary" onclick="markPaid('${o.id}')">Mark Paid</button>` : ''}</td>
+    </tr>`).join('');
+}
+
+async function markPaid(orderId) {
+  try {
+    await api(`/payments/orders/${orderId}/mark-paid`, { method: 'POST', body: JSON.stringify({ notes: 'Marked paid via admin panel' }) });
+    loadOrders();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadAdmins() {
+  try {
+    const data = await api('/admin/admins');
+    _counsellorsCache = data.admins.filter(a => a.role === 'counsellor'); // keep the assign-dropdown cache fresh
+    document.getElementById('adminsBody').innerHTML = data.admins.map(a => `
+      <tr>
+        <td>${a.full_name}</td>
+        <td>${a.email}</td>
+        <td><span class="roleBadge ${a.role}">${a.role === 'counsellor' ? 'Counsellor' : 'Admin'}</span></td>
+        <td>${a.last_login ? new Date(a.last_login).toLocaleString() : 'never'}</td>
+        <td>
+          <button class="btn secondary" onclick='editAdmin(${JSON.stringify(a).replace(/'/g, "&#39;")})'>Edit</button>
+          <button class="btn secondary danger" onclick="deleteAdmin('${a.id}', '${a.full_name.replace(/'/g, "\\'")}')">Remove</button>
+        </td>
+      </tr>`).join('');
+  } catch (e) { console.error(e); }
+}
+
+function editAdmin(admin) {
+  document.getElementById('adminFormId').value = admin.id;
+  document.getElementById('adminFormName').value = admin.full_name;
+  document.getElementById('adminFormEmail').value = admin.email;
+  document.getElementById('adminFormRole').value = admin.role;
+  document.getElementById('adminFormPassword').value = '';
+  document.getElementById('adminFormTitle').textContent = `Edit Staff Member — ${admin.full_name}`;
+  document.getElementById('adminFormSubmit').textContent = 'Save Changes';
+  document.getElementById('adminFormPwHint').textContent = '(leave blank to keep current password)';
+  document.getElementById('adminFormError').textContent = '';
+}
+
+function resetAdminForm() {
+  document.getElementById('adminFormId').value = '';
+  document.getElementById('adminFormName').value = '';
+  document.getElementById('adminFormEmail').value = '';
+  document.getElementById('adminFormRole').value = 'platform_admin';
+  document.getElementById('adminFormPassword').value = '';
+  document.getElementById('adminFormTitle').textContent = 'Add Staff Member';
+  document.getElementById('adminFormSubmit').textContent = 'Create Staff Member';
+  document.getElementById('adminFormPwHint').textContent = '(min 8 characters)';
+  document.getElementById('adminFormError').textContent = '';
+}
+
+async function saveAdmin() {
+  const id = document.getElementById('adminFormId').value;
+  const fullName = document.getElementById('adminFormName').value.trim();
+  const email = document.getElementById('adminFormEmail').value.trim();
+  const role = document.getElementById('adminFormRole').value;
+  const password = document.getElementById('adminFormPassword').value;
+  const errEl = document.getElementById('adminFormError');
+  errEl.textContent = '';
+  try {
+    if (id) {
+      await api(`/admin/admins/${id}`, { method: 'PUT', body: JSON.stringify({ fullName, email, role, password: password || undefined }) });
+    } else {
+      if (!fullName || !email || !password) throw new Error('Name, email and password are all required');
+      const result = await api('/admin/admins', { method: 'POST', body: JSON.stringify({ fullName, email, password, role }) });
+      if (result.promoted) alert(`${fullName} already had an account (as a teacher/individual) — it's been promoted to staff instead of creating a duplicate.`);
+    }
+    resetAdminForm();
+    loadAdmins();
+  } catch (e) { errEl.textContent = e.message; }
+}
+
+async function deleteAdmin(id, name) {
+  if (!confirm(`Remove admin "${name}"? They will no longer be able to log in.`)) return;
+  try {
+    await api(`/admin/admins/${id}`, { method: 'DELETE' });
+    loadAdmins();
+  } catch (e) { alert(e.message); }
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadLogo() {
+  const file = document.getElementById('logoFile').files[0];
+  if (!file) return alert('Choose an image file first');
+  try {
+    const dataUrl = await fileToDataUrl(file);
+    await api('/settings/logo', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+    alert('Logo updated.');
+    document.getElementById('headerLogo').src = `/api/settings/logo?t=${Date.now()}`;
+  } catch (e) { alert(e.message); }
+}
+
+async function removeLogo() {
+  try {
+    await api('/settings/logo', { method: 'DELETE' });
+    document.getElementById('headerLogo').style.display = 'none';
+  } catch (e) { alert(e.message); }
+}
+
+// --- Settings: My Account / Org Profile / Backup / Clear Data -----------
+
+async function changeMyPassword() {
+  const currentPassword = document.getElementById('myCurrentPassword').value;
+  const newPassword = document.getElementById('myNewPassword').value;
+  const resultEl = document.getElementById('changePasswordResult');
+  resultEl.textContent = '';
+  try {
+    await api('/settings/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+    document.getElementById('myCurrentPassword').value = '';
+    document.getElementById('myNewPassword').value = '';
+    resultEl.textContent = 'Password updated.';
+  } catch (e) { resultEl.textContent = e.message; }
+}
+
+async function loadOrgSettings() {
+  try {
+    const data = await api('/settings/org');
+    document.getElementById('orgName').value = data.org_name || '';
+    document.getElementById('orgAddress').value = data.address || '';
+    document.getElementById('orgGst').value = data.gst_number || '';
+  } catch (e) { console.error(e); }
+}
+
+async function saveOrgSettings() {
+  const resultEl = document.getElementById('orgSaveResult');
+  resultEl.textContent = '';
+  try {
+    await api('/settings/org', {
+      method: 'PUT',
+      body: JSON.stringify({
+        orgName: document.getElementById('orgName').value.trim(),
+        address: document.getElementById('orgAddress').value.trim(),
+        gstNumber: document.getElementById('orgGst').value.trim()
+      })
+    });
+    resultEl.textContent = 'Saved.';
+    setTimeout(() => resultEl.textContent = '', 2000);
+  } catch (e) { resultEl.textContent = e.message; }
+}
+
+async function downloadBackup() {
+  try {
+    const res = await fetch(`${API}/settings/backup`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error('Failed to build backup');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `navasetu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) { alert(e.message); }
+}
+
+async function restoreBackup() {
+  const fileInput = document.getElementById('restoreFile');
+  const file = fileInput.files[0];
+  const resultEl = document.getElementById('backupResult');
+  if (!file) return alert('Choose a backup .json file first');
+  if (!confirm('This REPLACES all current leads, schools, assessments, reports, orders and appointments with the contents of this file. Staff accounts and org settings are kept. Continue?')) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const result = await api('/settings/backup/restore', {
+      method: 'POST',
+      body: JSON.stringify({ confirm: 'RESTORE', data: parsed.data || parsed })
+    });
+    resultEl.textContent = `Restored: ${Object.entries(result.restored).map(([k, v]) => `${k} (${v})`).join(', ')}.`;
+    fileInput.value = '';
+    loadLeads();
+  } catch (e) { resultEl.textContent = e.message; }
+}
+
+async function clearTestOnly() {
+  const el = document.getElementById('clearTestResult'), c = document.getElementById('clearTestConfirm').value; el.textContent = '';
+  if (c !== 'DELETE TEST DATA') return el.textContent = 'Type DELETE TEST DATA exactly to confirm.';
+  if (!confirm('Delete all test attempts and their reports? Real data is kept.')) return;
+  try {
+    await downloadBackup();
+    const r = await api('/settings/clear-test-data', { method: 'POST', body: JSON.stringify({ confirm: c }) });
+    el.textContent = `Done: ${r.attemptsDeleted} test attempt(s) and ${r.reportsDeleted} report(s) removed.`;
+    document.getElementById('clearTestConfirm').value = '';
+  } catch (e) { el.textContent = e.message; }
+}
+
+async function clearTrialData() {
+  const confirmText = document.getElementById('clearDataConfirm').value;
+  const resultEl = document.getElementById('clearDataResult');
+  resultEl.textContent = '';
+  if (confirmText !== 'DELETE ALL DATA') return resultEl.textContent = 'Type DELETE ALL DATA exactly to confirm.';
+  if (!confirm('This permanently erases all leads, schools, assessments, reports, orders and appointments. Staff accounts and org settings are kept. This cannot be undone. Continue?')) return;
+  try {
+    await downloadBackup();
+    const result = await api('/settings/clear-trial-data', { method: 'POST', body: JSON.stringify({ confirm: confirmText }) });
+    resultEl.textContent = `Done — ${result.leadsDeleted} lead(s) removed.`;
+    document.getElementById('clearDataConfirm').value = '';
+    loadLeads();
+  } catch (e) { resultEl.textContent = e.message; }
+}
+</script>
+</body>
+</html>
