@@ -2,7 +2,7 @@
 import { itemsFor, missing, score, bandOfClass, STREAM_KEYS, pathInfo, fromFree, freeStatus } from '../utils/detailed.js';
 import { requireAuth } from '../middleware/auth.js';
 import { warm, libFor } from '../utils/careerLibrary.js';
-import { PLANS, planOf, plansForClass, journey, deliverables, validUntil } from '../utils/plans.js';
+import { PLANS, planOf, plansForClass, journey, deliverables, validUntil, SESSION_SLOTS, MAX_RESCHEDULES } from '../utils/plans.js';
 
 export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s }) {
   const J = v => JSON.stringify(v);
@@ -177,10 +177,15 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const k = String(b.key || ''), st = String(b.status || '');
     if (!plan.stages.includes(k) || ['assess', 'report'].includes(k)) return fail(res, 400, 'That stage is not part of this plan.');
     if (!['pending', 'scheduled', 'done'].includes(st)) return fail(res, 400, 'Bad status.');
-    const at = /^\d{4}-\d{2}-\d{2}$/.test(String(b.at || '')) ? String(b.at) : null, marks = { ...(r.stages || {}) };
-    if (st === 'pending') delete marks[k]; else marks[k] = { status: st, at };
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(String(b.at || '')) ? String(b.at) : null, slot = SESSION_SLOTS.includes(String(b.slot || '')) ? String(b.slot) : null, marks = { ...(r.stages || {}) }, prev = marks[k] || {};
+    if (st === 'scheduled' && (!at || !slot)) return fail(res, 400, 'Choose both the date and the time slot to confirm a session.');
+    let resched = prev.resched || 0;
+    if (b.reschedule && prev.status === 'scheduled') { if (resched >= MAX_RESCHEDULES) return fail(res, 400, 'This session has already been rescheduled ' + MAX_RESCHEDULES + ' times, which is the limit.'); resched++; }
+    if (st === 'pending') { if (resched) marks[k] = { status: 'pending', resched }; else delete marks[k]; } else marks[k] = { status: st, at, slot: slot || prev.slot || null, resched };
     await pool.query('UPDATE cd_detailed SET stages=$2 WHERE id=$1', [r.id, J(marks)]);
-    res.json({ ok: true, journey: journey(plan, r.status, marks) });
+    // keep the master lead sheet in step: a booked or finished session moves a lead on from New / Contacted
+    if (r.lead_id && ['scheduled', 'done'].includes(st)) try { await pool.query("UPDATE cd_leads SET status=$2 WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted')", [r.lead_id, st === 'done' ? 'counselled' : 'counselling_booked']); } catch (e) { /* best effort */ }
+    res.json({ ok: true, journey: journey(plan, r.status, marks), slots: SESSION_SLOTS });
   }));
   router.get('/eduwatch/edition', wrap(async (req, res) => res.json(await eduwatch())));
   router.post('/admin/eduwatch/edition', staff, wrap(async (req, res) => {

@@ -8,7 +8,7 @@ await pool.query(`CREATE TABLE users (id uuid PRIMARY KEY, email text, full_name
 await pool.query(`CREATE TABLE schools (id uuid PRIMARY KEY, name text, district text, state text, contact_name text, contact_phone text, contact_email text, status text DEFAULT 'active', assigned_to uuid, lead_status text DEFAULT 'fresh_lead', created_at timestamp DEFAULT now())`);
 await pool.query(`CREATE TABLE school_teachers (id uuid PRIMARY KEY, school_id uuid, user_id uuid)`);
 for (const st of sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS cd_schools')).split(';').filter(x => x.trim())) { try { await pool.query(st); } catch (e) { /* ALTERs on stub tables */ } }
-for (const q of ['cd_schools_id_seq', 'cd_submissions_id_seq', 'cd_leads_id_seq']) { try { await pool.query(`CREATE SEQUENCE ${q}`); } catch (e) {} }
+for (const q of ['cd_schools_id_seq', 'cd_submissions_id_seq', 'cd_leads_id_seq', 'lead_comms_id_seq', 'lead_events_id_seq']) { try { await pool.query(`CREATE SEQUENCE ${q}`); } catch (e) {} }
 const uid = () => crypto.randomUUID(), ph = await bcrypt.hash('adminpw', 4);
 const A = uid(), C1 = uid(), C2 = uid(), I1 = uid();
 for (const [id, role, n, photo] of [[A, 'platform_admin', 'Boss', 'data:image/jpeg;base64,xx'], [C1, 'counsellor', 'Asha', null], [C2, 'counsellor', 'Ravi', null]]) await pool.query('INSERT INTO users (id,email,full_name,role,password_hash,profile_photo) VALUES ($1,$2,$3,$4,$5,$6)', [id, n + '@x.com', n, role, ph, photo]);
@@ -65,4 +65,28 @@ ok((await call('DELETE', '/leads/' + kidA.key, null, DP)).s === 200 && (await ca
 ok((await call('DELETE', '/leads/u:' + I1, null, DP)).s === 200 && !(await pool.query('SELECT 1 FROM users WHERE id=$1', [I1])).rows.length, 'individual lead (user) permanently deleted');
 ok((await call('DELETE', '/teacher-schools/' + sch, null, DP)).s === 200 && !(await pool.query('SELECT 1 FROM schools')).rows.length, 'teacher wellness school deleted');
 ok((await pool.query("SELECT 1 FROM users WHERE role='platform_admin'")).rows.length === 1, 'staff untouched by lead deletes');
+
+// ---- lead page: detail, communication log, events, plan, email ----
+const kidB = (await call('GET', '/leads?q=kid b', null, TA)).j.leads[0];
+let d = await call('GET', '/leads/' + kidB.key + '/detail', null, T2);
+ok(d.s === 200 && d.j.name === 'Kid B' && d.j.category === 'school_programme' && d.j.fields.some(f => f[0] === 'Class'), 'counsellor opens own lead page');
+ok((await call('GET', '/leads/' + kidB.key + '/detail', null, T1)).s === 404, 'another counsellor cannot open it');
+ok((await call('POST', '/leads/' + kidB.key + '/comms', { type: 'call', direction: 'out', summary: 'Spoke to parent', body: 'Parent wants Navigate plan; call back Friday.' }, T2)).j.ok, 'communication logged');
+ok((await call('POST', '/leads/' + kidB.key + '/comms', { type: 'call', summary: '' }, T2)).s === 400, 'summary is required');
+d = await call('GET', '/leads/' + kidB.key + '/detail', null, T2);
+ok(d.j.comms.length === 1 && d.j.comms[0].body.includes('Friday') && d.j.comms[0].created_by_name === 'Ravi', 'log shows details and who wrote it');
+ok((await call('POST', '/leads/' + kidB.key + '/events', { title: 'Counselling call', startsAt: '2027-01-20T17:00', notes: 'Zoom' }, T2)).j.ok, 'event added');
+ok((await call('GET', '/events', null, T2)).j.events.some(e => e.title === 'Counselling call' && e.leadName === 'Kid B') && !(await call('GET', '/events', null, T1)).j.events.length, 'calendar events respect ownership');
+ok((await call('PUT', '/leads/' + kidB.key + '/plan', { planKey: 'CC-EXPLORE' }, T2)).j.ok && (await call('GET', '/leads/' + kidB.key + '/detail', null, T2)).j.plan.key === 'CC-EXPLORE', 'plan recorded on the lead');
+ok((await call('PUT', '/leads/' + kidB.key + '/plan', { planKey: 'NOPE' }, T2)).s === 400, 'unknown plan rejected');
+ok((await call('PUT', '/leads/' + kidB.key + '/note', { note: 'Prefers evenings' }, T2)).j.ok && (await call('GET', '/leads/' + kidB.key + '/detail', null, T2)).j.note === 'Prefers evenings', 'internal note saved');
+let em = await call('POST', '/leads/' + kidB.key + '/email', { to: 'p@x.com', subject: 'Hello', body: 'Hi' }, T2);
+ok(em.s === 503 && /not set up/.test(em.j.error), 'email says clearly when sending is not configured');
+process.env.RESEND_API_KEY = 'k'; process.env.MAIL_FROM = 'NavaSetu <a@b.c>';
+const realFetch = globalThis.fetch; let sent = null; globalThis.fetch = async (u, o) => { if (String(u).startsWith('https://api.resend.com')) { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ id: 'x' }) }; } return realFetch(u, o); };
+em = await call('POST', '/leads/' + kidB.key + '/email', { to: 'p@x.com', subject: 'Hello', body: 'Your session is confirmed' }, T2);
+globalThis.fetch = realFetch;
+ok(em.j.ok && sent.to[0] === 'p@x.com' && sent.from.includes('NavaSetu') && sent.text.includes('Your session is confirmed') && sent.text.includes('8448835109'), 'email goes out from NavaSetu with a signature');
+d = await call('GET', '/leads/' + kidB.key + '/detail', null, T2);
+ok(d.j.comms.some(c => c.type === 'email' && c.body.includes('To: p@x.com')), 'sent email is saved in the communication log');
 console.log('\nMASTER ALL PASSED'); srv.close(); process.exit(0);

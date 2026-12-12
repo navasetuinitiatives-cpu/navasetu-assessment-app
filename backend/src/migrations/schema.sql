@@ -343,3 +343,8 @@ ALTER TABLE schools ADD COLUMN IF NOT EXISTS assigned_to UUID;
 ALTER TABLE schools ADD COLUMN IF NOT EXISTS lead_status TEXT DEFAULT 'fresh_lead';
 
 CREATE TABLE IF NOT EXISTS cd_files (key TEXT PRIMARY KEY, name TEXT, mime TEXT, data TEXT, updated_at TIMESTAMP DEFAULT now());
+CREATE TABLE IF NOT EXISTS lead_comms (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, type TEXT NOT NULL, direction TEXT, summary TEXT, body TEXT, created_by UUID, created_by_name TEXT, created_at TIMESTAMP DEFAULT now());
+CREATE TABLE IF NOT EXISTS lead_events (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, title TEXT NOT NULL, starts_at TIMESTAMP NOT NULL, notes TEXT, created_by UUID, created_by_name TEXT, created_at TIMESTAMP DEFAULT now());
+CREATE TABLE IF NOT EXISTS lead_meta (lead_key TEXT PRIMARY KEY, plan_key TEXT, note TEXT, updated_at TIMESTAMP DEFAULT now());
+CREATE INDEX IF NOT EXISTS idx_lead_comms_key ON lead_comms (lead_key);
+CREATE INDEX IF NOT EXISTS idx_lead_events_key ON lead_events (lead_key);

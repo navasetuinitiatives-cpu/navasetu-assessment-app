@@ -43,11 +43,11 @@ export function stageLabel(plan, k) {
 export function journey(plan, detailedStatus, marks) {
   const m = marks || {};
   const items = plan.stages.map(k => {
-    let status = 'pending', at = null;
+    let status = 'pending', at = null, slot = null;
     if (k === 'assess') status = ['submitted', 'approved'].includes(detailedStatus) ? 'done' : 'pending';
     else if (k === 'report') status = detailedStatus === 'approved' ? 'done' : 'pending';
-    else if (m[k] && ['scheduled', 'done'].includes(m[k].status)) { status = m[k].status; at = m[k].at || null; }
-    return { key: k, label: stageLabel(plan, k), status, at, manual: !['assess', 'report'].includes(k) };
+    else if (m[k] && ['scheduled', 'done'].includes(m[k].status)) { status = m[k].status; at = m[k].at || null; slot = m[k].slot || null; }
+    return { key: k, label: stageLabel(plan, k), status, at, slot, resched: (m[k] && m[k].resched) || 0, manual: !['assess', 'report'].includes(k) };
   });
   return items;
 }
@@ -59,3 +59,7 @@ export const validUntil = (plan, fromDate) => {
   if (!plan.months || !fromDate) return null;
   const d = new Date(fromDate); d.setMonth(d.getMonth() + plan.months); return d.toISOString().slice(0, 10);
 };
+
+// Time slots a counsellor can confirm for a session, and how many times a student may reschedule one confirmed session.
+export const SESSION_SLOTS = ['9:00 am - 10:00 am', '10:00 am - 11:00 am', '11:00 am - 12:00 noon', '12:00 noon - 1:00 pm', '2:00 pm - 3:00 pm', '3:00 pm - 4:00 pm', '4:00 pm - 5:00 pm', '5:00 pm - 6:00 pm', '6:00 pm - 7:00 pm', '7:00 pm - 8:00 pm'];
+export const MAX_RESCHEDULES = 2;

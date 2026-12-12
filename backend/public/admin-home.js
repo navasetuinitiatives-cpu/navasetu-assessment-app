@@ -71,24 +71,14 @@
       sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); } catch (e) { alert(e.message); reload(); } };
     });
     scope.querySelectorAll('.mxfer').forEach(sel => sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/assign', J('PUT', { counsellorId: sel.value || null })); reload(); } catch (e) { alert(e.message); reload(); } });
+    scope.querySelectorAll('tbody tr td:first-child').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => openLead(rows.find(r => r.key === td.closest('tr').dataset.k)); });
     scope.querySelectorAll('.mopen').forEach(b => b.onclick = () => openLead(rows.find(r => r.key === b.closest('tr').dataset.k)));
     scope.querySelectorAll('.mdel').forEach(b => b.onclick = async () => {
       const l = rows.find(r => r.key === b.closest('tr').dataset.k);
       try { if (await permDelete('/master/leads/' + l.key, `Permanently delete "${l.name}" (${catLabel(l.category)}) and everything attached to it?`)) reload(); } catch (e) { alert(e.message); }
     });
   }
-  function openLead(l) {
-    if (!l) return;
-    if (l.key[0] === 'u') { showTab('leads'); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.id === 'navLeads')); return openLeadDetail(l.key.slice(2)); }
-    if (l.key[0] === 's') { showTab('schools'); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.id === 'navSchools')); return openSchool(l.key.slice(2)); }
-    const m = document.createElement('div'); m.className = 'mdl';
-    const row = (a, b) => b ? `<tr><td class="muted" style="width:38%">${a}</td><td>${esc(b)}</td></tr>` : '';
-    m.innerHTML = `<div><h2 style="margin-top:0">${esc(l.name)}</h2><table style="margin:0">${row('Category', catLabel(l.category))}${row('Class', l.classLabel)}${row('School', l.school)}${row('Parent / contact', l.parent)}${row('Mobile', l.contact)}${row('Email', l.email)}${row('Counsellor', l.assignedName || 'Unassigned')}${row('Stage', stageLabel(l.stage))}${row('Added', l.createdAt ? new Date(l.createdAt).toLocaleDateString('en-IN') : '')}</table>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem"><button class="btn" id="mdlRes" style="margin:0">View career result</button>${l.contact ? `<a class="btn secondary" style="text-decoration:none;margin:0" href="https://wa.me/91${String(l.contact).replace(/\D/g, '').slice(-10)}" target="_blank">WhatsApp</a>` : ''}<button class="btn secondary" id="mdlX" style="margin:0 0 0 auto">Close</button></div></div>`;
-    document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); };
-    m.querySelector('#mdlX').onclick = () => m.remove();
-    m.querySelector('#mdlRes').onclick = () => window.open('/career.html?review=lead:' + l.key.slice(2), '_blank');
-  }
+  function openLead(l) { if (l) openLeadPage(l.key); }
 
   /* ---------------- Leads tab: the master sheet ---------------- */
   const F = { category: '', counsellor: '', stage: '', q: '' };
@@ -148,4 +138,92 @@
     await api('/career/admin/counsellor-profiles/' + id, J('PUT', body));
   };
   document.addEventListener('change', e => { if (e.target && e.target.id === 'adminFormPhoto' && e.target.files[0]) { const pv = document.getElementById('adminFormPhotoPrev'); pv.src = URL.createObjectURL(e.target.files[0]); pv.style.display = ''; } });
+
+  /* ---------------- The lead page (all four categories) ---------------- */
+  const ICON = { call: '📞', whatsapp: '💬', email: '✉️', sms: '📱', meeting: '🤝', note: '📝' };
+  const SLOTS = ['9:00 am - 10:00 am', '10:00 am - 11:00 am', '11:00 am - 12:00 noon', '12:00 noon - 1:00 pm', '2:00 pm - 3:00 pm', '3:00 pm - 4:00 pm', '4:00 pm - 5:00 pm', '5:00 pm - 6:00 pm', '6:00 pm - 7:00 pm', '7:00 pm - 8:00 pm'];
+  let plansCache = null;
+  const when = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const day = s => { const d = new Date(String(s).length === 10 ? s + 'T00:00:00' : s); return isNaN(d) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  const tel = v => String(v || '').replace(/\D/g, '').slice(-10);
+  const modal = html => { const m = document.createElement('div'); m.className = 'mdl'; m.innerHTML = '<div>' + html + '</div>'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; return m; };
+
+  window.openLeadPage = async function (key) {
+    const nav = document.getElementById('navLeads'); if (nav) { document.querySelectorAll('nav button').forEach(b => b.classList.remove('active')); nav.classList.add('active'); }
+    document.querySelectorAll('main section').forEach(s => s.classList.remove('active')); document.getElementById('tab-leads').classList.add('active');
+    const tab = document.getElementById('tab-leads'); let host = document.getElementById('leadPage');
+    if (!host) { host = document.createElement('div'); host.id = 'leadPage'; tab.prepend(host); }
+    [...tab.children].forEach(c => { if (c !== host) c.style.display = 'none'; });
+    host.style.display = ''; host.innerHTML = css + '<div class="card muted">Loading…</div>';
+    try {
+      if (!meta) meta = await M('/summary');
+      if (!plansCache) plansCache = await M('/plans');
+      if (!staff.length && isAdm()) staff = (await M('/staff')).staff;
+      const d = await M('/leads/' + key + '/detail'); renderLeadPage(host, d);
+    } catch (e) { host.innerHTML = `<div class="card"><button class="btn secondary" id="lpBack">← Back</button><p class="muted">${esc(e.message)}</p></div>`; host.querySelector('#lpBack').onclick = closeLeadPage; }
+  };
+  function closeLeadPage() {
+    const tab = document.getElementById('tab-leads'), host = document.getElementById('leadPage'); if (host) host.style.display = 'none';
+    [...tab.children].forEach(c => { if (c !== host && c.id !== 'leadDetailCard') c.style.display = ''; });
+    masterLoad(); if (document.getElementById('tab-home').classList.contains('active')) homeLoad();
+  }
+  window.closeLeadPage = closeLeadPage;
+
+  function renderLeadPage(host, d) {
+    const reload = () => openLeadPage(d.key), c = d.comms || [];
+    const stSel = stageSel(d.stage, 'id="lpStage" class="statusSelect"');
+    const coSel = d.canTransfer ? `<select id="lpCo" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === d.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : `<span class="muted">${esc(d.assignedName || 'You')}</span>`;
+    const wa = tel(d.contact) ? `https://wa.me/91${tel(d.contact)}` : '';
+    const planLocked = d.plan && !d.plan.manual;
+    const rep = d.reports || {};
+    host.innerHTML = css + `<div class="card"><button class="btn secondary" id="lpBack" style="margin:0 0 .75rem">← Back to leads</button>
+      <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(d.category))}</span>${stSel}<span class="muted">Counsellor:</span> ${coSel}
+      <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start"><div>
+      <div class="card"><h3 style="margin-top:0">Contact and details</h3><table style="margin:0"><tr><td class="muted" style="width:34%">Mobile</td><td>${esc(d.contact || '—')}</td></tr><tr><td class="muted">Email</td><td>${esc(d.email || '—')}</td></tr>${d.fields.map(f => `<tr><td class="muted">${esc(f[0])}</td><td>${esc(f[1])}</td></tr>`).join('')}<tr><td class="muted">Added</td><td>${d.createdAt ? day(d.createdAt) : '—'}</td></tr></table>
+        ${d.classicUserId ? `<button class="btn secondary" id="lpClassic" style="margin-top:.75rem">Open full client record (reports, appointments)</button>` : ''}${d.schoolId ? `<button class="btn secondary" id="lpSchool" style="margin-top:.75rem">Open school roster and reports</button>` : ''}</div>
+      <div class="card"><h3 style="margin-top:0">Plan and notes</h3>
+        <label>Plan taken</label><select id="lpPlan" ${planLocked ? 'disabled' : ''}><option value="">No plan noted</option>${plansCache.plans.map(p => `<option value="${p.key}" ${d.plan && d.plan.key === p.key ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+        ${planLocked ? '<div class="muted">Set from the access code this client used.</div>' : '<button class="btn secondary" id="lpPlanSave" style="margin-top:.5rem">Save plan</button>'}
+        <label>Internal note <span class="muted">(only staff see this)</span></label><textarea id="lpNote" rows="3">${esc(d.note)}</textarea><button class="btn secondary" id="lpNoteSave" style="margin-top:.5rem">Save note</button> <span class="muted" id="lpMsg"></span></div>
+      <div class="card"><h3 style="margin-top:0">Reports</h3>${rep.free || rep.detailed ? `<div style="display:flex;gap:.5rem;flex-wrap:wrap">${rep.free ? `<a class="btn secondary" style="margin:0;text-decoration:none" target="_blank" href="${rep.free}">Free career report</a>` : ''}${rep.detailed && rep.detailed.preview ? `<a class="btn secondary" style="margin:0;text-decoration:none" target="_blank" href="${rep.detailed.preview}">Detailed report and dashboard (as the student sees it)</a>` : ''}</div>${rep.detailed ? `<p class="muted" style="margin:.5rem 0 0">Detailed report status: <b>${esc(rep.detailed.status)}</b>${rep.detailed.status === 'submitted' ? '. Review it under Career Discovery > Reports to review.' : ''}</p>` : ''}` : '<p class="muted" style="margin:0">No career reports for this lead yet.</p>'}</div>
+      ${d.sessions ? sessionsCard(d.sessions) : ''}</div><div>
+      <div class="card"><h3 style="margin-top:0">Log a communication</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem"><select id="cmT">${Object.keys(ICON).map(k => `<option value="${k}">${ICON[k]} ${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select><select id="cmD"><option value="out">We contacted them</option><option value="in">They contacted us</option></select></div>
+        <label>What was it about? <span class="muted">(short)</span></label><input id="cmS" maxlength="200"><label>Details</label><textarea id="cmB" rows="3" placeholder="What was said, what was agreed, next step…"></textarea><button class="btn" id="cmGo" style="margin-top:.5rem">Save to log</button> <span class="muted" id="cmMsg"></span></div>
+      <div class="card"><h3 style="margin-top:0">Communication history <span class="muted" style="font-weight:400">(${c.length})</span></h3>${c.length ? c.map(x => `<div class="cmi" data-id="${x.id}" style="border-bottom:1px solid var(--border);padding:.55rem 0;cursor:pointer"><div style="display:flex;gap:.5rem;align-items:center"><span>${ICON[x.type] || '📝'}</span><b style="flex:1">${esc(x.summary)}</b><span class="muted" style="font-size:.75rem">${when(x.created_at)}</span></div><div class="muted" style="font-size:.78rem">${x.direction === 'in' ? 'They contacted us' : 'We contacted them'} · ${esc(x.created_by_name || '')} · tap for details</div></div>`).join('') : '<p class="muted" style="margin:0">Nothing logged yet.</p>'}</div>
+      <div class="card"><h3 style="margin-top:0">Calendar events</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem"><input id="evT" placeholder="e.g. Counselling call" maxlength="160"><input id="evW" type="datetime-local"></div><input id="evN" placeholder="Notes (optional)" style="margin-top:.5rem"><button class="btn secondary" id="evGo" style="margin-top:.5rem">Add to calendar</button> <span class="muted" id="evMsg"></span>
+        ${(d.events || []).map(e => `<div style="border-top:1px solid var(--border);margin-top:.6rem;padding-top:.5rem;display:flex;gap:.5rem;align-items:center"><div style="flex:1"><b>${esc(e.title)}</b><div class="muted" style="font-size:.78rem">${when(e.starts_at)}${e.notes ? ' · ' + esc(e.notes) : ''}</div></div><button class="btn secondary evdel" data-id="${e.id}" style="margin:0;padding:.2rem .5rem">Remove</button></div>`).join('')}</div></div></div>`;
+    const $ = s => host.querySelector(s), msg = (id, t, ok) => { const e = $(id); e.style.color = ok ? '#1f7a55' : '#b91c1c'; e.textContent = t; };
+    $('#lpBack').onclick = closeLeadPage;
+    const st = $('#lpStage'); paint(st); st.onchange = async () => { try { await M('/leads/' + d.key + '/status', J('PUT', { stage: st.value })); paint(st); } catch (e) { alert(e.message); reload(); } };
+    const co = $('#lpCo'); if (co) co.onchange = async () => { try { await M('/leads/' + d.key + '/assign', J('PUT', { counsellorId: co.value || null })); reload(); } catch (e) { alert(e.message); reload(); } };
+    if ($('#lpClassic')) $('#lpClassic').onclick = () => { closeLeadPage(); openLeadDetail(d.classicUserId); };
+    if ($('#lpSchool')) $('#lpSchool').onclick = () => { showTab('schools'); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.id === 'navSchools')); openSchool(d.schoolId); };
+    if ($('#lpDel')) $('#lpDel').onclick = async () => { try { if (await permDelete('/master/leads/' + d.key, `Permanently delete "${d.name}" and everything attached to it?`)) closeLeadPage(); } catch (e) { alert(e.message); } };
+    if ($('#lpPlanSave')) $('#lpPlanSave').onclick = async () => { try { await M('/leads/' + d.key + '/plan', J('PUT', { planKey: $('#lpPlan').value || null })); msg('#lpMsg', 'Plan saved.', 1); } catch (e) { msg('#lpMsg', e.message); } };
+    $('#lpNoteSave').onclick = async () => { try { await M('/leads/' + d.key + '/note', J('PUT', { note: $('#lpNote').value })); msg('#lpMsg', 'Note saved.', 1); } catch (e) { msg('#lpMsg', e.message); } };
+    $('#cmGo').onclick = async () => { try { await M('/leads/' + d.key + '/comms', J('POST', { type: $('#cmT').value, direction: $('#cmD').value, summary: $('#cmS').value, body: $('#cmB').value })); reload(); } catch (e) { msg('#cmMsg', e.message); } };
+    host.querySelectorAll('.cmi').forEach(r => r.onclick = () => { const x = c.find(y => String(y.id) === r.dataset.id); const m = modal(`<h2 style="margin-top:0">${ICON[x.type] || ''} ${esc(x.summary)}</h2><div class="muted" style="margin-bottom:.6rem">${esc(x.type)} · ${x.direction === 'in' ? 'they contacted us' : 'we contacted them'} · ${esc(x.created_by_name || '')} · ${when(x.created_at)}</div><div style="white-space:pre-wrap;background:#F9FAFB;border:1px solid var(--border);border-radius:8px;padding:.7rem;min-height:3rem">${esc(x.body || 'No details were written.')}</div><div style="display:flex;gap:.5rem;margin-top:1rem">${isAdm() ? '<button class="btn secondary danger" id="mdD" style="margin:0">Delete entry</button>' : ''}<button class="btn secondary" id="mdX" style="margin:0 0 0 auto">Close</button></div>`);
+      m.querySelector('#mdX').onclick = () => m.remove(); const dd = m.querySelector('#mdD'); if (dd) dd.onclick = async () => { try { if (await permDelete(`/master/leads/${d.key}/comms/${x.id}`, 'Delete this log entry?')) { m.remove(); reload(); } } catch (e) { alert(e.message); } }; });
+    $('#evGo').onclick = async () => { try { await M('/leads/' + d.key + '/events', J('POST', { title: $('#evT').value, startsAt: $('#evW').value, notes: $('#evN').value })); reload(); } catch (e) { msg('#evMsg', e.message); } };
+    host.querySelectorAll('.evdel').forEach(b => b.onclick = async () => { try { await M(`/leads/${d.key}/events/${b.dataset.id}`, { method: 'DELETE' }); reload(); } catch (e) { alert(e.message); } });
+    $('#lpMail').onclick = () => mailModal(d, reload);
+    host.querySelectorAll('.sesRow').forEach(row => {
+      const b = row.querySelector('.sesSave'); b.onclick = async () => { const e = host.querySelector('#sesE'); e.textContent = '';
+        try { await api('/career/admin/detailed/' + d.sessions.detailedId + '/stage', J('POST', { key: row.dataset.k, status: row.querySelector('.sesS').value, at: row.querySelector('.sesD').value, slot: row.querySelector('.sesT').value, reschedule: !!(row.querySelector('.sesR') && row.querySelector('.sesR').checked) })); reload(); }
+        catch (x) { e.textContent = x.message; } }; });
+  }
+  function sessionsCard(s) {
+    return `<div class="card"><h3 style="margin-top:0">Counselling sessions</h3><p class="muted" style="margin-top:0">Confirm a date and time slot. The student sees it on their dashboard and can ask to reschedule twice per session.</p>${s.journey.map(j => j.manual ? `<div class="sesRow" data-k="${j.key}" style="border-top:1px solid var(--border);padding:.6rem 0"><b>${esc(j.label)}</b><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4rem;margin-top:.35rem"><select class="sesS"><option value="pending" ${j.status === 'pending' ? 'selected' : ''}>Not yet</option><option value="scheduled" ${j.status === 'scheduled' ? 'selected' : ''}>Confirmed</option><option value="done" ${j.status === 'done' ? 'selected' : ''}>Done</option></select><input type="date" class="sesD" value="${esc(j.at || '')}"><select class="sesT"><option value="">Time slot</option>${SLOTS.map(x => `<option ${x === j.slot ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div style="display:flex;gap:.6rem;align-items:center;margin-top:.4rem;flex-wrap:wrap">${j.status === 'scheduled' ? `<label style="margin:0;font-weight:400"><input type="checkbox" class="sesR" style="width:auto"> Student asked to reschedule</label><span class="muted">${j.resched || 0} of 2 used</span>` : ''}<button class="btn secondary sesSave" style="margin:0 0 0 auto">Save</button></div></div>` : `<div style="border-top:1px solid var(--border);padding:.45rem 0;display:flex"><span style="flex:1">${esc(j.label)}</span><span class="muted">${j.status === 'done' ? 'done' : 'waiting'}</span></div>`).join('')}<div class="muted" id="sesE" style="color:#b91c1c"></div></div>`;
+  }
+  function mailModal(d, reload) {
+    const first = String(d.name || '').split(/\s+/)[0], me = (currentAdmin && (currentAdmin.fullName || currentAdmin.full_name)) || 'NavaSetu team';
+    const m = modal(`<h2 style="margin-top:0">Email ${esc(d.name)}</h2>${d.mail ? '' : '<div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:.6rem;font-size:.85rem;margin-bottom:.5rem">Email sending is not set up yet. Ask your admin to add <b>RESEND_API_KEY</b> and <b>MAIL_FROM</b> to this app in Railway. You can still log the email below.</div>'}
+      <label>To</label><input id="emTo" value="${esc(d.email)}"><label>Subject</label><input id="emS" maxlength="200"><label>Message</label><textarea id="emB" rows="9">Dear ${esc(first)},\n\n\n\nWarm regards,\n${esc(me)}\nNavaSetu Initiatives</textarea>
+      <div class="muted" id="emE" style="color:#b91c1c;margin-top:.4rem"></div><div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap"><button class="btn" id="emGo" style="margin:0">Send from NavaSetu</button><button class="btn secondary" id="emLog" style="margin:0">Only log it</button><button class="btn secondary" id="emX" style="margin:0 0 0 auto">Cancel</button></div>`);
+    const $ = s => m.querySelector(s); $('#emX').onclick = () => m.remove();
+    $('#emGo').onclick = async () => { $('#emE').textContent = ''; $('#emGo').disabled = true; try { await M('/leads/' + d.key + '/email', J('POST', { to: $('#emTo').value, subject: $('#emS').value, body: $('#emB').value })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; $('#emGo').disabled = false; } };
+    $('#emLog').onclick = async () => { try { await M('/leads/' + d.key + '/comms', J('POST', { type: 'email', direction: 'out', summary: 'Email: ' + ($('#emS').value || '(no subject)'), body: 'To: ' + $('#emTo').value + '\n\n' + $('#emB').value })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; } };
+  }
 })();

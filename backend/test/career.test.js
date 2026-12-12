@@ -237,7 +237,17 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
     await pool.query("UPDATE cd_detailed SET status='approved', reviewed_at=CURRENT_TIMESTAMP WHERE id=$1", [drow]);
     nm = (await call('GET', '/career/detailed/me', null, NH)).j;
     ok(nm.plan.journey.slice(0, 2).every(j => j.status === 'done') && nm.plan.journey[2].status === 'pending' && /^\d{4}-\d\d-\d\d$/.test(nm.plan.validUntil) && nm.plan.deliverables.find(x => /60-minute expert career interpretation/.test(x.text)).status === 'pending' && nm.plan.deliverables.find(x => /dashboard access, 12 months/.test(x.text)).status === 'done', 'assessment and report tick themselves once released; sessions wait for the counsellor');
-    ok((await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'scheduled', at: '2027-01-05' }, TA)).j.journey[2].status === 'scheduled' && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 'assess', status: 'done' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's2', status: 'done' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done' }, H)).s === 401, 'counsellor can schedule a session; automatic stages and stages outside the plan are refused');
+    ok((await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'scheduled', at: '2027-01-05', slot: '5:00 pm - 6:00 pm' }, TA)).j.journey[2].status === 'scheduled' && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 'assess', status: 'done' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's2', status: 'done' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done' }, H)).s === 401, 'counsellor can schedule a session; automatic stages and stages outside the plan are refused');
+    { // slot confirmation, student view, and the two-reschedule limit
+      const S1 = b => call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', ...b }, TA);
+      await S1({ status: 'scheduled', at: '2027-01-05', slot: '5:00 pm - 6:00 pm' });
+      ok((await S1({ status: 'scheduled', at: '2027-01-06' })).s === 400, 'a session cannot be confirmed without a time slot');
+      let j = (await call('GET', '/career/detailed/me', null, NH)).j.plan.journey[2]; ok(j.status === 'scheduled' && j.slot === '5:00 pm - 6:00 pm' && j.resched === 0, 'student sees the confirmed date, slot and reschedules used');
+      ok((await S1({ status: 'scheduled', at: '2027-01-09', slot: '10:00 am - 11:00 am', reschedule: true })).j.journey[2].resched === 1, 'first reschedule counted');
+      ok((await S1({ status: 'scheduled', at: '2027-01-10', slot: '10:00 am - 11:00 am', reschedule: true })).j.journey[2].resched === 2, 'second reschedule counted');
+      ok((await S1({ status: 'scheduled', at: '2027-01-11', slot: '10:00 am - 11:00 am', reschedule: true })).s === 400, 'a third reschedule is refused');
+      j = (await call('GET', '/career/detailed/me', null, NH)).j.plan.journey[2]; ok(j.at === '2027-01-10' && j.resched === 2, 'student view shows the latest slot and that the limit is reached');
+    }
     await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done', at: '2027-01-05' }, TA);
     nm = (await call('GET', '/career/detailed/me', null, NH)).j;
     ok(nm.plan.journey[2].status === 'done' && nm.plan.journey[2].at === '2027-01-05' && nm.plan.deliverables.filter(x => x.status === 'done').length === 10, 'a marked session shows as done with its date, and its deliverables tick');

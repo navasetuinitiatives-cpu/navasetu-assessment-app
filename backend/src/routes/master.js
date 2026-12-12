@@ -5,6 +5,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware/auth.js';
 import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
+import { sendLeadMail, mailConfigured } from '../utils/leadMail.js';
+import { PLANS, planOf, journey, SESSION_SLOTS } from '../utils/plans.js';
 
 export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
 export const STAGE_KEYS = STAGES.map(s => s[0]);
@@ -102,6 +104,110 @@ export function createMasterRouter(pool) {
     res.json({ ok: true });
   }));
 
+  /* ---------- the lead page: details, reports, communication log, email, events, plan ---------- */
+  const wall = d => { if (!(d instanceof Date)) return String(d || ''); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':00'; };
+  const EMAILRE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/, COMM_TYPES = ['call', 'whatsapp', 'email', 'sms', 'meeting', 'note'];
+  const myName = async req => ((await pool.query('SELECT full_name FROM users WHERE id=$1', [req.user.userId])).rows[0] || {}).full_name || '';
+  // Loads the lead and refuses (404) when a counsellor asks for someone else's lead
+  async function guard(req, res) {
+    const k = parseKey(req.params.key); if (!k) { res.status(400).json({ error: 'Bad lead.' }); return null; }
+    const o = await owner(k);
+    if (o === undefined || (isC(req) && o !== req.user.userId)) { res.status(404).json({ error: 'Lead not found.' }); return null; }
+    return k;
+  }
+  router.get('/plans', wrap(async (req, res) => res.json({ plans: Object.values(PLANS).map(p => ({ key: p.key, name: p.name })), slots: SESSION_SLOTS, mail: mailConfigured() })));
+
+  router.get('/leads/:key/detail', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const key = req.params.key, meta = (await pool.query('SELECT plan_key, note FROM lead_meta WHERE lead_key=$1', [key])).rows[0] || {};
+    const out = { key, category: '', name: '', stage: 'fresh_lead', fields: [], contact: '', email: '', assignedTo: null, plan: null, note: meta.note || '', reports: {}, sessions: null };
+    if (k.t === 'u') {
+      const u = (await pool.query('SELECT id, full_name, email, phone_number, city, state, lead_status, assigned_to, created_at FROM users WHERE id=$1', [k.id])).rows[0];
+      Object.assign(out, { category: 'individual', name: u.full_name || u.email, stage: normStage(u.lead_status), contact: u.phone_number || '', email: u.email || '', assignedTo: u.assigned_to, createdAt: u.created_at, classicUserId: u.id });
+      out.fields = [['Location', [u.city, u.state].filter(Boolean).join(', ')]];
+    } else if (k.t === 's') {
+      const s = (await pool.query('SELECT * FROM schools WHERE id=$1', [k.id])).rows[0];
+      Object.assign(out, { category: 'teacher_wellness', name: s.name, stage: normStage(s.lead_status), contact: s.contact_phone || '', email: s.contact_email || '', assignedTo: s.assigned_to, createdAt: s.created_at, schoolId: s.id });
+      out.fields = [['District / State', [s.district, s.state].filter(Boolean).join(', ')], ['Contact person', s.contact_name], ['School code', s.school_code]];
+    } else {
+      const l = (await pool.query('SELECT l.*, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id=l.school_id WHERE l.id=$1', [Number(k.id)])).rows[0];
+      Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: normStage(l.status), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id });
+      out.fields = [['Class', l.class_label], ['School', l.school_label || l.school_name], ['Parent / contact', l.contact_name], ['Stream', l.stream], ['Source', l.source === 'school' ? 'School link' : l.source === 'manual' ? 'Added by staff' : 'Free career app']];
+      if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
+      const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1 ORDER BY id DESC LIMIT 1', [l.id])).rows[0];
+      if (d) {
+        const plan = planOf(d.plan_key); out.reports.detailed = { id: d.id, status: d.status, preview: ['approved', 'submitted'].includes(d.status) ? '/premium.html?preview=' + d.id : '' };
+        if (plan) { out.plan = { key: plan.key, name: plan.name }; out.sessions = { detailedId: d.id, journey: journey(plan, d.status, d.stages || {}) }; }
+      }
+    }
+    if (!out.plan && meta.plan_key && planOf(meta.plan_key)) out.plan = { key: meta.plan_key, name: planOf(meta.plan_key).name, manual: true };
+    out.fields = out.fields.filter(f => f[1]);
+    out.assignedName = out.assignedTo ? ((await staffList()).find(s => s.id === out.assignedTo) || {}).full_name || '' : '';
+    out.comms = (await pool.query('SELECT id, type, direction, summary, body, created_by_name, created_at FROM lead_comms WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
+    out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
+    out.mail = mailConfigured(); out.canTransfer = !isC(req);
+    res.json(out);
+  }));
+
+  router.post('/leads/:key/comms', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const b = req.body || {}, type = COMM_TYPES.includes(b.type) ? b.type : 'note', dir = b.direction === 'in' ? 'in' : 'out', summary = cut(b.summary, 200).trim();
+    if (!summary) return res.status(400).json({ error: 'Add a short summary of what was communicated.' });
+    const r = (await pool.query('INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id', [req.params.key, type, dir, summary, cut(b.body, 5000), req.user.userId, await myName(req)])).rows[0];
+    res.json({ ok: true, id: r.id });
+  }));
+  router.delete('/leads/:key/comms/:id', adminOnly, wrap(async (req, res) => {
+    if (!(await gate(req, res))) return;
+    await pool.query('DELETE FROM lead_comms WHERE id=$1 AND lead_key=$2', [Number(req.params.id), req.params.key]); res.json({ ok: true });
+  }));
+
+  // Email the lead from NavaSetu's address; the message is saved in the communication log
+  router.post('/leads/:key/email', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const b = req.body || {}, to = cut(b.to, 200).trim(), subject = cut(b.subject, 200).trim(), body = cut(b.body, 8000).trim();
+    if (!EMAILRE.test(to)) return res.status(400).json({ error: 'That email address does not look right.' });
+    if (!subject || !body) return res.status(400).json({ error: 'Add a subject and a message.' });
+    try { await sendLeadMail({ to, subject, text: body }); }
+    catch (e) { return res.status(e.code === 'not_configured' ? 503 : 502).json({ error: e.message }); }
+    await pool.query('INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,\'email\',\'out\',$2,$3,$4,$5)', [req.params.key, 'Email: ' + subject, 'To: ' + to + '\nSubject: ' + subject + '\n\n' + body, req.user.userId, await myName(req)]);
+    res.json({ ok: true });
+  }));
+
+  router.post('/leads/:key/events', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const b = req.body || {}, title = cut(b.title, 160).trim(), when = String(b.startsAt || '');
+    if (!title || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(when) || isNaN(new Date(when))) return res.status(400).json({ error: 'Add a title and a date and time.' });
+    await pool.query('INSERT INTO lead_events (lead_key,title,starts_at,notes,created_by,created_by_name) VALUES ($1,$2,$3,$4,$5,$6)', [req.params.key, title, when.slice(0, 16).replace('T', ' '), cut(b.notes, 1000), req.user.userId, await myName(req)]);
+    res.json({ ok: true });
+  }));
+  router.delete('/leads/:key/events/:id', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    await pool.query('DELETE FROM lead_events WHERE id=$1 AND lead_key=$2', [Number(req.params.id), req.params.key]); res.json({ ok: true });
+  }));
+  // Upcoming events for the Calendar tab (a counsellor sees only events on their own leads)
+  router.get('/events', wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT id, lead_key, title, starts_at, notes FROM lead_events ORDER BY starts_at DESC LIMIT 500')).rows;
+    const leads = await allLeads(req), mine = isC(req) ? new Set(leads.map(l => l.key)) : null, names = new Map(leads.map(l => [l.key, l.name]));
+    const out = rows.filter(r => !mine || mine.has(r.lead_key)).map(r => ({ ...r, starts_at: wall(r.starts_at), leadName: names.get(r.lead_key) || '' }));
+    // confirmed counselling sessions show on the calendar too
+    const ds = (await pool.query("SELECT d.lead_id, d.plan_key, d.stages FROM cd_detailed d WHERE d.stages IS NOT NULL")).rows;
+    for (const d of ds) { const key = 'c:' + d.lead_id, plan = planOf(d.plan_key); if (!plan || !names.has(key)) continue;
+      for (const j of journey(plan, 'approved', d.stages || {})) if (j.manual && j.status === 'scheduled' && j.at) {
+        const m = /^(\d+):\d+ (am|pm|noon)/.exec(j.slot || ''); let h = m ? Number(m[1]) : 10; if (m && m[2] === 'pm' && h < 12) h += 12;
+        out.push({ id: 's' + d.lead_id + j.key, lead_key: key, title: j.label, starts_at: j.at + 'T' + String(h).padStart(2, '0') + ':00:00', notes: j.slot || '', leadName: names.get(key), session: true }); } }
+    res.json({ events: out });
+  }));
+
+  router.put('/leads/:key/plan', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const pk = (req.body || {}).planKey || null; if (pk && !planOf(pk)) return res.status(400).json({ error: 'Unknown plan.' });
+    await pool.query('INSERT INTO lead_meta (lead_key,plan_key,updated_at) VALUES ($1,$2,now()) ON CONFLICT (lead_key) DO UPDATE SET plan_key=EXCLUDED.plan_key, updated_at=now()', [req.params.key, pk]); res.json({ ok: true });
+  }));
+  router.put('/leads/:key/note', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    await pool.query('INSERT INTO lead_meta (lead_key,note,updated_at) VALUES ($1,$2,now()) ON CONFLICT (lead_key) DO UPDATE SET note=EXCLUDED.note, updated_at=now()', [req.params.key, cut((req.body || {}).note, 4000)]); res.json({ ok: true });
+  }));
+
   /* ---------- delete password ---------- */
   router.get('/delete-password', adminOnly, wrap(async (req, res) => res.json({ set: await deletePwIsSet(pool) })));
   router.put('/delete-password', adminOnly, wrap(async (req, res) => {
@@ -138,6 +244,7 @@ export function createMasterRouter(pool) {
     if (k.t === 'u') await purgeUser(k.id);
     else if (k.t === 'c') await purgeCdLead(Number(k.id));
     else await purgeTeacherSchool(k.id);
+    for (const q of ['lead_comms', 'lead_events', 'lead_meta']) await attempt([`DELETE FROM ${q} WHERE lead_key=$1`, [req.params.key]]);
     res.json({ ok: true });
   }));
 

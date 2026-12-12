@@ -504,6 +504,7 @@ async function loadCalendar() {
   try {
     const data = await api('/admin/appointments');
     window._allAppointments = data.appointments;
+    try { const ev = await api('/master/events'); window._allAppointments = window._allAppointments.concat(ev.events.map(e => ({ scheduled_at: /Z|[+-]\d\d:?\d\d$/.test(String(e.starts_at)) ? e.starts_at : String(e.starts_at).replace(' ', 'T'), lead_name: e.leadName || 'Lead', lead_key: e.lead_key, user_id: null, status: e.session ? 'session' : 'scheduled', notes: e.title + (e.notes ? ' · ' + e.notes : ''), consultant_name: null }))); } catch (x) { /* events are optional */ }
     renderCalendar();
   } catch (e) { document.getElementById('calendarGrid').innerHTML = `<p class="muted">${e.message}</p>`; }
 }
@@ -554,7 +555,7 @@ function showCalendarDay(dateStr) {
     ? items.map(ap => `
         <div class="activityItem">
           <strong>${new Date(ap.scheduled_at || ap.preferred_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong>
-          &nbsp; <a href="#" onclick="jumpToLead('${ap.user_id}'); return false;">${ap.lead_name}</a>
+          &nbsp; <a href="#" onclick="${ap.lead_key ? `openLeadPage('${ap.lead_key}')` : `jumpToLead('${ap.user_id}')`}; return false;">${ap.lead_name}</a>
           (#${ap.lead_number ?? '—'}) &nbsp;
           <span class="pill ${ap.status === 'completed' ? 'ok' : ap.status === 'cancelled' ? 'junked' : 'booked'}">${ap.status}</span>
           ${ap.consultant_name ? `<div class="muted">with ${ap.consultant_name}</div>` : ''}

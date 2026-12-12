@@ -75,6 +75,13 @@ const adminFlow = async (tok, isAdm) => {
   ok(home.includes('leads assigned') || home.includes('My leads'), 'Home shows the counsellor blobs: ' + home.slice(0, 200));
   ad.getElementById('navLeads').click(); await wait(900);
   ok(ad.getElementById('masterRoot').textContent.includes('Career Discovery students') || ad.getElementById('masterRoot').textContent.includes('All'), 'Leads tab shows the master sheet');
+  const nameCell = ad.querySelector('#masterRoot tbody tr td:first-child'); if (nameCell) {
+  nameCell.click(); await wait(1200);
+  const lp = ad.getElementById('leadPage'); ok(lp && lp.textContent.includes('Communication history') && lp.textContent.includes('Log a communication') && lp.textContent.includes('Email from NavaSetu') && lp.textContent.includes('Calendar events') && lp.textContent.includes('Plan taken'), 'clicking a lead opens its full page: ' + (lp ? lp.textContent.slice(0, 160) : 'none'));
+  lp.querySelector('#cmS').value = 'Called parent'; lp.querySelector('#cmB').value = 'Wants evening slot'; lp.querySelector('#cmGo').click(); await wait(1200);
+  ok(ad.getElementById('leadPage').textContent.includes('Called parent'), 'logged communication appears in the history');
+  ad.getElementById('leadPage').querySelector('.cmi').click(); await wait(100); ok(ad.querySelector('.mdl') && ad.querySelector('.mdl').textContent.includes('Wants evening slot'), 'clicking a communication opens a pop-up with its details'); ad.querySelector('.mdl').remove();
+  ad.getElementById('lpBack').click(); await wait(300); }
   return { aw, ad, txt };
 };
 let { ad, txt, aw } = await adminFlow(TA, true);
