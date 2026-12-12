@@ -66,6 +66,13 @@ const STRENGTH = [
   ['peo', 'People skills', 'Understanding people and working in a team'],
   ['org', 'Planning', 'Planning your time and finishing what you start']
 ];
+// Four quick checks (individual students only; optional for the server). They anchor the self-rated strengths in real performance.
+const OBJ = [
+  ['num', 'A shop gives 20% off a bag marked Rs 500. What do you pay?', ['Rs 380', 'Rs 400', 'Rs 420', 'Rs 450'], 1],
+  ['log', 'Find the next number: 3, 6, 11, 18, 27, …', ['36', '38', '40', '42'], 1],
+  ['ver', 'Choose the word closest in meaning to "RELUCTANT".', ['Unwilling', 'Eager', 'Tired', 'Careless'], 0],
+  ['spa', 'A square paper is folded in half once and one hole is punched through the middle of the folded paper. How many holes show when it is opened?', ['1', '2', '3', '4'], 1]
+];
 const OPT = {
   int: [['Love it', 3], ['Like it', 2], ['Not really', 1], ['No way', 0]],
   imp: [['Very important', 3], ['Important', 2], ['A little', 1], ['Not important', 0]],
@@ -167,6 +174,7 @@ function compute(A, b, stream) {
   const lc = { V: 0, A: 0, R: 0, K: 0 }; LEARN.forEach(([id]) => { if (A['l_' + id]) lc[A['l_' + id]]++; });
   const lmax = Math.max(...Object.values(lc)), lead = Object.keys(lc).filter(k => lc[k] === lmax);
   const str = Object.fromEntries(STRENGTH.map(([id]) => [id, pct(A['s_' + id] || 0, 3)]));
+  OBJ.forEach(([id, , , k]) => { if (Number.isInteger(A['o_' + id])) str[id] = Math.round(.65 * str[id] + .35 * (A['o_' + id] === k ? 100 : 0)); }); // a quick check, when taken, shares the weight with the self-rating
   const asked = new Set(FIELDS[b === '810' ? '810' : stream]);
   const rows = AREAS.map(a => {
     const tw = Object.entries(a.themes), tsum = tw.reduce((n, [, w]) => n + w, 0);
@@ -205,6 +213,7 @@ function expectedIds(b, stream) {
 }
 function validAnswers(answers, b, stream) {
   if (!answers || typeof answers !== 'object') return false;
+  if (OBJ.some(([id]) => answers['o_' + id] !== undefined && !(Number.isInteger(answers['o_' + id]) && answers['o_' + id] >= 0 && answers['o_' + id] <= 3))) return false;
   return expectedIds(b, stream).every(id => {
     const v = answers[id];
     return id.startsWith('l_') ? ['V', 'A', 'R', 'K'].includes(v) : Number.isInteger(v) && v >= 0 && v <= 3;
@@ -232,6 +241,6 @@ function summarize(answers, cls, stream, durationSec) {
   };
 }
 
-return { THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES,
+return { OBJ, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES,
   pct, openFor, compute, bandOf, expectedIds, validAnswers, qualityFlags, summarize };
 });

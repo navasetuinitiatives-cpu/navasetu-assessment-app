@@ -1,0 +1,213 @@
+// Scoring for the detailed career report. Pure functions: answers in, result JSON out.
+import * as I from './detailedItems.js';
+import { CLUSTERS, PATHS, SCENARIO_TXT, STREAM_SUBJECTS } from './detailedPaths.js';
+import E from './careerEngine.js'; // the free questionnaire's engine: its answers are Part A of the detailed report
+
+const r0 = x => Math.round(x);
+const clamp = x => Math.max(0, Math.min(100, x));
+export const bandOfClass = c => (['VIII', 'IX', 'X'].includes(c) ? '810' : ['XI', 'XII'].includes(c) ? '1112' : null);
+export const STREAM_KEYS = ['PCM', 'PCB', 'PCMB', 'COMM', 'COM', 'ARTS'];
+const OPEN = { ANY: () => true, PCM: s => ['PCM', 'PCMB'].includes(s), PCB: s => ['PCB', 'PCMB'].includes(s), PCMorB: s => ['PCM', 'PCB', 'PCMB'].includes(s), M: s => ['PCM', 'PCMB', 'COMM'].includes(s) };
+const level = v => (v >= 75 ? 'Very High' : v >= 60 ? 'High' : v >= 40 ? 'Average' : 'Low');
+const lvNum = l => ({ 'Very High': 3, High: 2, Average: 1, Low: 0 }[l]);
+
+// ---- Two-part design -------------------------------------------------------------------------------------------------
+// Part A = the free Career Discovery questionnaire (every student answers it first). Part B = the extra questions below.
+// The detailed report scores A + B together, so nothing is asked twice and each scale still rests on the same number of items
+// as a fresh long questionnaire would (8 interest items per theme for XI-XII, 6 for VIII-X; 4 per work value; 3 per skill; 12 learning).
+export const FREE_MOT = { creativity: 'creativity', helping: 'social', independence: 'independence', stability: 'structure', challenge: 'pace' }; // free id -> detailed id
+export const FREE_STR = { num: 'num', log: 'log', ver: 'ver', spa: 'spa', peo: 'soc', org: 'org' };                                           // free id -> detailed id
+const B_INT = { R: ['r5', 'r7', 'r8', 'r3', 'r6'], I: ['i4', 'i5', 'i7', 'i6', 'i8'], A: ['a3', 'a7', 'a8', 'a4', 'a5'], S: ['s5', 's6', 's7', 's8', 's4'], E: ['e4', 'e5', 'e6', 'e7', 'e8'], C: ['c4', 'c5', 'c6', 'c7', 'c8'] }; // not repeats of the free items
+const B_SKIP_SELF = ['sn1', 'sl1', 'sv1', 'so1', 'sp1', 'sc1']; // covered by the free "strengths" ratings
+const FREE_LEARN = ['l1', 'l2', 'l3', 'l4'];                     // the free questionnaire already asks these four
+
+// Free answers -> the detailed scale (1-5). Only used to feed the detailed score; free answers themselves are never altered.
+export function fromFree(free) {
+  const f = free || {}, up = v => 1 + (v * 4) / 3, o = {};
+  for (const [id] of E.INTEREST) o['fi_' + id] = up(f['i_' + id]);
+  for (const [fid, did] of Object.entries(FREE_MOT)) o['fm_' + did] = up(f['m_' + fid]);
+  for (const [fid, did] of Object.entries(FREE_STR)) o['fs_' + did] = up(f['s_' + fid]);
+  for (const [id, , , k] of E.OBJ) if (Number.isInteger(f['o_' + id])) o['fo_' + id] = f['o_' + id] === k ? 1 : 0; // free quick check: counts as one more objective item
+  FREE_LEARN.forEach(k => { o['l_' + k] = f['l_' + k.toUpperCase()]; });
+  return o;
+}
+// Is the stored free questionnaire complete and valid for this student? Returns { ok, band, stream, answers }.
+export function freeStatus(lead) {
+  const cls = String((lead && lead.class_label) || '').split('-')[0], band = bandOfClass(cls), stream = band === '1112' ? (lead.stream || '') : '';
+  const ok = !!band && (band === '810' || STREAM_KEYS.includes(stream)) && !!lead.answers && E.validAnswers(lead.answers, E.bandOf(cls), stream);
+  return { ok, band, stream, answers: ok ? lead.answers : null };
+}
+
+// Part B: the questions still to be asked. (Class is VIII-X -> '810', XI-XII -> '1112'.)
+export function itemsFor(band, stream) {
+  const n = band === '810' ? 3 : 5;
+  return {
+    plan: I.PLAN, big: I.BIG,
+    int: I.INT.filter(x => B_INT[x[1]].slice(0, n).includes(x[0])),
+    mot: I.MOT.map(([id, name, qs]) => ({ id, name, qs: Object.values(FREE_MOT).includes(id) ? qs.slice(1) : qs })),
+    learn: I.LEARN.filter(x => !FREE_LEARN.includes(x[0])).map(([id, q, o]) => ({ id, q, o })),
+    ablSelf: I.ABL_SELF.filter(x => !B_SKIP_SELF.includes(x[0])),
+    ablObj: I.ABL_OBJ.filter(q => band === '1112' || q.lv === 1).map(({ id, a, q, o }) => ({ id, a, q, o })),
+    subj: band === '810' ? I.SUBJ.b810 : (I.SUBJ[stream] || [])
+  };
+}
+
+// Every required answer present and in range? Returns '' if fine, else a message.
+export function validate(band, stream, A) {
+  if (!A || typeof A !== 'object') return 'No answers received.';
+  const it = itemsFor(band, stream);
+  const lik = v => Number.isInteger(v) && v >= 1 && v <= 5;
+  for (const [id] of it.plan) if (!lik(A['p_' + id])) return 'Please answer every question in the planning section.';
+  for (const x of it.big) if (!lik(A['b_' + x[0]])) return 'Please answer every personality question.';
+  for (const x of it.int) if (!lik(A['i_' + x[0]])) return 'Please answer every interest question.';
+  for (const m of it.mot) m.qs.forEach((_, k) => { if (!lik(A['m_' + m.id + k])) throw new Error('mot'); });
+  return '';
+}
+export function missing(band, stream, A) {
+  try { const m = validate(band, stream, A); if (m) return m; } catch (e) { return 'Please answer every question about work values.'; }
+  const it = itemsFor(band, stream), lik = v => Number.isInteger(v) && v >= 1 && v <= 5;
+  for (const x of it.learn) if (!['V', 'A', 'R', 'K'].includes(A['l_' + x.id])) return 'Please answer every learning-style question.';
+  for (const x of it.ablSelf) if (!lik(A['a_' + x[0]])) return 'Please answer every skills question.';
+  for (const x of it.ablObj) if (!Number.isInteger(A['o_' + x.id]) || A['o_' + x.id] < 0 || A['o_' + x.id] > 3) return 'Please answer every quick-check question.';
+  for (const [id] of it.subj) if (!lik(A['u_' + id])) return 'Please rate every subject.';
+  return '';
+}
+
+const avgPct = (arr) => clamp(((arr.reduce((a, b) => a + b, 0) / arr.length) - 1) / 4 * 100);
+
+export function score(band, stream, A, meta = {}) {
+  const it = itemsFor(band, stream);
+  // Planning stage
+  const planPct = r0(avgPct(it.plan.map(([id]) => A['p_' + id])));
+  const stage = planPct >= 75 ? 'Planned' : planPct >= 55 ? 'Aware' : planPct >= 35 ? 'Exploring' : 'Unaware';
+  // Personality: Big Five. Reverse-keyed items flipped; trait N reported as Emotional Steadiness (100 - Neuroticism)
+  const rawB = it.big.map(x => A['b_' + x[0]]);
+  const big = {};
+  for (const tr of I.TRAITS) {
+    const v = it.big.filter(x => x[1] === tr).map(x => (x[3] ? 6 - A['b_' + x[0]] : A['b_' + x[0]]));
+    big[tr] = r0(avgPct(v));
+  }
+  big.N = 100 - big.N; // steadiness
+  const pers = { O: big.O, C: big.C, E: big.E, A: big.A, S: big.N };
+  const type = '';
+  // Interests
+  const theme = {};
+  const themeB = {};
+  for (const t of I.THEME_ORDER) {
+    const b = it.int.filter(x => x[1] === t).map(x => A['i_' + x[0]]), f = E.INTEREST.filter(x => x[1] === t).map(x => A['fi_' + x[0]]).filter(v => v != null);
+    theme[t] = r0(avgPct(b.concat(f))); if (b.length && f.length) themeB[t] = [r0(avgPct(f)), r0(avgPct(b))];
+  }
+  // Motivators
+  const mot = {};
+  for (const m of it.mot) mot[m.id] = r0(avgPct(m.qs.map((_, k) => A['m_' + m.id + k]).concat(A['fm_' + m.id] != null ? [A['fm_' + m.id]] : [])));
+  // Learning style
+  const lc = { V: 0, A: 0, R: 0, K: 0 }, lids = I.LEARN.map(x => x[0]).filter(id => lc[A['l_' + id]] !== undefined);
+  lids.forEach(id => lc[A['l_' + id]]++);
+  const learn = Object.fromEntries(Object.keys(lc).map(k => [k, r0(lc[k] / lids.length * 100)]));
+  // Abilities: self-rating (all) blended 50:50 with objective check where one exists
+  const abl = {};
+  for (const [id, name, desc] of I.ABL) {
+    const self = avgPct(it.ablSelf.filter(x => x[1] === id).map(x => A['a_' + x[0]]).concat(A['fs_' + id] != null ? [A['fs_' + id]] : []));
+    const objItems = I.ABL_OBJ.filter(q => q.a === id && it.ablObj.some(o => o.id === q.id));
+    let val = self, objPct = null;
+    if (objItems.length) {
+      const nF = A['fo_' + id] != null ? 1 : 0;
+      objPct = (objItems.filter(q => A['o_' + q.id] === q.k).length + (nF ? A['fo_' + id] : 0)) / (objItems.length + nF) * 100;
+      val = 0.5 * self + 0.5 * objPct;
+    }
+    abl[id] = { name, desc, self: r0(self), objective: objPct == null ? null : r0(objPct), score: r0(val), level: level(val) };
+  }
+  // Subject confidence (0-100)
+  const sub = {};
+  for (const [id, name] of it.subj) sub[id] = { name, score: r0((A['u_' + id] - 1) / 4 * 100) };
+  const subOf = k => {
+    if (sub[k]) return sub[k].score;
+    const fb = { phy: 'sci', chem: 'sci', bio: 'sci', his: 'soc', pol: 'soc', geo: 'soc', eco: 'soc', acc: 'math', bst: 'soc', psy: 'soc' }[k];
+    return fb && sub[fb] ? sub[fb].score : null;
+  };
+  const motAvg = Object.values(mot).reduce((a, b) => a + b, 0) / 7;
+
+  const themeFit = th => { const e = Object.entries(th), w = e.reduce((n, [, x]) => n + x, 0); return e.reduce((n, [t, x]) => n + x * theme[t], 0) / w; };
+  const ablFit = list => list.reduce((n, k) => n + abl[k].score, 0) / list.length;
+  const TH_TRAIT = { R: { S: .5, C: .5 }, I: { O: .6, C: .4 }, A: { O: 1 }, S: { A: .5, E: .5 }, E: { E: .6, C: .2, S: .2 }, C: { C: 1 } };
+  const persFit = th => { let n = 0, w = 0; for (const [k, x] of Object.entries(th)) for (const [tr, y] of Object.entries(TH_TRAIT[k])) { n += x * y * pers[tr]; w += x * y; } return n / w; };
+  const personalityBoost = () => 0;
+
+  // Clusters
+  const clusters = CLUSTERS.map(c => {
+    const psy = 0.75 * themeFit(c.themes) + 0.25 * (c.mot.reduce((n, k) => n + mot[k], 0) / c.mot.length);
+    const sk = ablFit(c.abl);
+    return { id: c.id, name: c.name, desc: c.desc, score: r0(clamp(0.65 * psy + 0.35 * sk + personalityBoost(c))) };
+  }).sort((a, b) => b.score - a.score);
+  const cl = Object.fromEntries(clusters.map(c => [c.id, c]));
+  const top4 = clusters.slice(0, 4).map(c => c.id);
+
+  // Career paths
+  const evalPath = (p, stm) => {
+    const clusterMot = CLUSTERS.find(c => c.id === p.cluster).mot;
+    const psyRaw = 0.62 * themeFit(p.themes) + 0.1 * persFit(p.themes) + 0.13 * (clusterMot.reduce((n, k) => n + mot[k], 0) / clusterMot.length) + 0.15 * (0.5 * cl[p.cluster].score + 0.5 * motAvg);
+    let skRaw = ablFit(p.abl);
+    const ss = p.subj.map(subOf).filter(v => v != null);
+    if (ss.length) skRaw = 0.8 * skRaw + 0.2 * (ss.reduce((a, b) => a + b, 0) / ss.length);
+    const psy = r0(clamp(psyRaw)), sk = r0(clamp(skRaw)), pl = level(psy), sl = level(sk), a = lvNum(pl), b = lvNum(sl);
+    let scen = a >= 2 && b >= 2 ? 'Top Choice' : a >= 2 && b === 1 ? 'Good Choice' : a >= 2 ? 'Develop' : a === 1 && b >= 1 ? 'Optional' : a === 1 ? 'Explore' : b >= 2 ? 'Explore' : b === 1 ? 'Optional' : 'Avoid';
+    if (a === 0 && b <= 1) scen = 'Avoid';
+    const open = band === '810' ? true : OPEN[p.need](stm);
+    return { id: p.id, name: p.name, cluster: p.cluster, clusterName: cl[p.cluster].name, psy, psyLevel: pl, skills: sk, skillsLevel: sl, scenario: open ? scen : 'Not open', comment: open ? SCENARIO_TXT[scen] : SCENARIO_TXT['Not open'], need: p.need, occ: p.occ, rank: 0.55 * psy + 0.45 * sk,
+      duties: p.duties, road: p.road, sal: p.sal, skillsPay: p.skillsPay, req: p.abl.map(k => ({ id: k, name: abl[k].name, score: abl[k].score, level: abl[k].level })) };
+  };
+  const paths = PATHS.map(p => evalPath(p, stream)).sort((a, b) => (a.scenario === 'Not open') - (b.scenario === 'Not open') || b.rank - a.rank);
+  // "Top Choice" is kept for the few best matches (at most 5), so it keeps its meaning; the rest of the strong matches read "Good Choice"
+  let topSeen = 0;
+  for (const p of paths) if (p.scenario === 'Top Choice') { if (++topSeen > 5) { p.scenario = 'Good Choice'; p.comment = SCENARIO_TXT['Good Choice']; } }
+
+  // Optional-subject appeal: a blend of interest themes, skills and the student's own subject ratings (0-100)
+  const OPT = {
+    Psychology: [() => theme.S, () => abl.soc.score, () => theme.I], Sociology: [() => theme.S, () => abl.ver.score, () => theme.I],
+    Economics: [() => abl.num.score, () => abl.log.score, () => theme.C], Languages: [() => abl.ver.score, () => theme.A, () => subOf('lang')],
+    'Fine Arts': [() => theme.A, () => abl.spa.score, () => subOf('art')], Mathematics: [() => abl.num.score, () => abl.log.score, () => subOf('math')],
+    'Computer Science': [() => abl.log.score, () => theme.I, () => subOf('comp')], 'Informatics Practices': [() => abl.log.score, () => theme.I, () => subOf('comp')],
+    Entrepreneurship: [() => theme.E, () => abl.lead.score, () => mot.independence], 'Physical Education': [() => theme.R, () => subOf('pe'), () => abl.lead.score]
+  };
+  const optScore = nm => { const v = (OPT[nm] || []).map(f => f()).filter(x => x != null && !isNaN(x)); return v.length ? r0(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+
+  // Class VIII-X: which senior-secondary stream suits best (score = mean of the top 6 paths open to that stream)
+  let streamAdvice = null;
+  if (band === '810') {
+    const map = { Humanities: 'ARTS', Commerce: 'COMM', 'Science-Maths': 'PCM', 'Science-Bio': 'PCB' };
+    const PROF = { Humanities: { th: ['S', 'A', 'E'], ab: ['ver', 'soc'] }, Commerce: { th: ['C', 'E'], ab: ['num', 'org', 'lead'] }, 'Science-Maths': { th: ['I', 'R'], ab: ['num', 'log', 'spa'] }, 'Science-Bio': { th: ['I', 'S'], ab: ['log', 'ver', 'num'] } };
+    const mean = l => l.reduce((a, b) => a + b, 0) / l.length;
+    streamAdvice = Object.entries(map).map(([name, s]) => {
+      const pr = PROF[name], open = PATHS.filter(p => OPEN[p.need](s)).map(p => ({ ...evalPath(p, s), _th: p.themes }));
+      const match = x => { const tot = Object.values(x._th).reduce((a, b) => a + b, 0) || 1; return pr.th.reduce((n, t) => n + (x._th[t] || 0), 0) / tot; };
+      const ranked = open.slice().sort((a, b) => (b.rank + 25 * match(b)) - (a.rank + 25 * match(a)));
+      const base = mean(ranked.slice(0, 6).map(p => p.rank));
+      const fit = 0.5 * mean(pr.th.map(t => theme[t])) + 0.5 * mean(pr.ab.map(k => abl[k].score));
+      const key = { Humanities: ['soc', 'eng', 'lang'], Commerce: ['math', 'soc', 'eng'], 'Science-Maths': ['math', 'sci', 'comp'], 'Science-Bio': ['sci', 'math', 'pe'] }[name];
+      const sj = key.map(subOf).filter(v => v != null), subj = sj.length ? mean(sj) : fit;
+      return { stream: name, score: r0(clamp(0.5 * fit + 0.25 * base + 0.25 * subj)), ...STREAM_SUBJECTS[name], optScores: STREAM_SUBJECTS[name].opt.map(n => ({ name: n, score: optScore(n) })).filter(x => x.score != null).sort((a, b) => b.score - a.score), topPaths: ranked.slice(0, 3).map(p => p.name) };
+    }).sort((a, b) => b.score - a.score);
+  }
+
+  // Quality / consistency flags (shown to the counsellor only)
+  const flags = [];
+  const lik = Object.keys(A).filter(k => /^(i_|a_|m_|u_)/.test(k)).map(k => A[k]);
+  const sd = Math.sqrt(lik.reduce((n, v) => n + Math.pow(v - lik.reduce((a, b) => a + b, 0) / lik.length, 2), 0) / lik.length);
+  if (lik.length && sd < 0.5) flags.push('Almost every rating is the same, so answers may not be thoughtful.');
+  if (meta.durationSec != null && meta.durationSec < (band === '810' ? 480 : 600)) flags.push('Completed unusually fast (' + Math.round(meta.durationSec / 60) + ' min).');
+  const selfHigh = Object.values(abl).filter(a => a.objective != null && a.self - a.objective >= 40).map(a => a.name);
+  if (selfHigh.length) flags.push('Self-rating is much higher than the quick-check score for: ' + selfHigh.join(', ') + '.');
+  const all5 = lik.filter(v => v === 5).length / lik.length;
+  if (all5 > 0.6) flags.push('More than 60% of ratings are the highest value.');
+
+  const THN = { R: 'Doer', I: 'Thinker', A: 'Creator', S: 'Helper', E: 'Leader', C: 'Organiser' };
+  const clash = Object.entries(themeB).filter(([, [f, b]]) => Math.abs(f - b) >= 45).map(([k]) => THN[k]);
+  if (clash.length >= 2) flags.push('The free and detailed interest answers disagree strongly for: ' + clash.join(', ') + '.');
+  const accq = rawB.reduce((a, b) => a + b, 0) / rawB.length;
+  if (accq > 4.2) flags.push('Agreed with almost every personality statement, including opposite ones.');
+  // Favourite path = best open path with Top Choice/Good Choice; counsellor can override
+  const fav = paths.find(p => p.scenario !== 'Not open') || paths[0];
+  return { band, stream, stage: { name: stage, pct: planPct }, personality: { model: 'big5', traits: pers }, interests: theme, motivators: mot, learning: learn, abilities: abl, subjects: sub, clusters, top4, paths, streamAdvice, favourite: fav.id, flags };
+}
+export const pathInfo = id => PATHS.find(p => p.id === id);
+export const clusterInfo = id => CLUSTERS.find(c => c.id === id);

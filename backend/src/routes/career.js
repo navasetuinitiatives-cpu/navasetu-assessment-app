@@ -8,6 +8,7 @@ import E from '../utils/careerEngine.js'; // same file the browser loads, so cli
 import { requireAuth, requireAdmin, requireStaff, optionalAuth } from '../middleware/auth.js';
 import { buildReport } from '../utils/careerReport.js';
 import { reportToXlsx } from '../utils/careerXlsx.js';
+import { registerDetailed } from './careerDetailed.js';
 
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: children copy these by hand
@@ -265,11 +266,15 @@ export function createCareerRouter(pool) {
     await pool.query('DELETE FROM cd_updates WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true });
   }));
 
+  registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s });
+
   // A signed-in student gets their own saved result back (login id + password, same as the other two apps)
   router.get('/me', requireAuth, wrap(async (req, res) => {
     const r = (await pool.query('SELECT l.*, a.full_name AS c_name, a.display_title AS c_title, a.profile_photo AS c_photo FROM cd_leads l LEFT JOIN users a ON a.id = l.assigned_to WHERE l.user_id=$1 ORDER BY l.id DESC LIMIT 1', [req.user.userId])).rows[0];
-    if (!r) return res.json({ lead: null, counsellor: null });
+    if (!r) return res.json({ lead: null, counsellor: null, detailed: 'none' });
+    const dd = (await pool.query('SELECT status FROM cd_detailed WHERE lead_id=$1', [r.id])).rows[0];
     res.json({
+      detailed: dd ? dd.status : 'none',
       lead: { studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
       counsellor: r.c_name ? { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo || '' } : null
     });
@@ -314,7 +319,12 @@ export function createCareerRouter(pool) {
     if (t) rows = rows.filter(r => [r.contact_name, r.mobile, r.email, r.student_name].some(x => String(x || '').toLowerCase().includes(t)));
     return rows;
   };
-  router.get('/admin/leads', staff, wrap(async (req, res) => { const rows = await leadRows(req.query, req); res.json({ total: rows.length, leads: rows.map(leadOut) }); }));
+  router.get('/admin/leads', staff, wrap(async (req, res) => {
+    const rows = await leadRows(req.query, req);
+    const ids = rows.map(r => Number(r.id));
+    const dm = new Map(ids.length ? (await pool.query('SELECT id, lead_id, status FROM cd_detailed WHERE lead_id IN (' + ids.map((_, i) => '$' + (i + 1)).join(',') + ')', ids)).rows.map(x => [String(x.lead_id), x]) : []);
+    res.json({ total: rows.length, leads: rows.map(r => { const o = leadOut(r), d = dm.get(String(r.id)); return d ? { ...o, detailed: { id: d.id, status: d.status } } : o; }) });
+  }));
   router.get('/admin/leads/:id', staff, wrap(async (req, res) => { // one lead with the answers, so staff can open the student's report
     const r = (await pool.query('SELECT * FROM cd_leads WHERE id=$1', [Number(req.params.id)])).rows[0];
     if (!r || (isCouns(req) && r.assigned_to !== req.user.userId)) return fail(res, 404, 'Not found');

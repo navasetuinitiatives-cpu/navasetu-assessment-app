@@ -21,7 +21,7 @@
 
   window.loadCareer = async function () {
     if (!E) { document.getElementById('tab-career').innerHTML = '<div class="card">Career engine failed to load.</div>'; return; }
-    const tabs = [['schools', 'Schools'], ['review', 'Review & approve'], ['report', 'School report'], ['leads', 'Student leads']].concat(isAdmin() ? [['counsellors', 'Counsellor photos'], ['updates', 'eduWatch']] : []);
+    const tabs = [['schools', 'Schools'], ['review', 'Review & approve'], ['report', 'School report'], ['leads', 'Student leads'], ['detailed', 'Detailed reports']].concat(isAdmin() ? [['counsellors', 'Counsellor photos'], ['updates', 'eduWatch']] : []);
     root().innerHTML = `<style>
       .cd input,.cd select{width:auto}.cd .cdw{min-width:200px}.cd .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end}.cd .row label{margin-top:0}
       .cd .tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}.cd .tabs button{border:1px solid var(--border);background:#fff;border-radius:99px;padding:.35rem .9rem;cursor:pointer;font-size:.85rem;margin:0}.cd .tabs button.on{background:var(--primary);color:#fff}
@@ -33,7 +33,7 @@
       .cd .rep h3{margin:16px 0 6px;font-size:1rem}.cd .note{background:#f1f3fb;border:1px solid #dde1f3;border-radius:8px;padding:8px 10px;font-size:.82rem}
     </style><div class="cd"><div class="tabs">${tabs.map(([k, l]) => `<button data-cdt="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cdBody"></div></div>`;
     $$('[data-cdt]').forEach(b => b.onclick = () => { st.tab = b.dataset.cdt; window.loadCareer(); });
-    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, review: vReview, report: vReport, leads: vLeads, counsellors: vCounsellors, updates: vUpdates })[st.tab](); }
+    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, review: vReview, report: vReport, leads: vLeads, detailed: vDetailed, counsellors: vCounsellors, updates: vUpdates })[st.tab](); }
     catch (e) { $('#cdBody').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
   };
 
@@ -43,6 +43,62 @@
     fr.onload = () => { img.onload = () => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); ok(c.toDataURL('image/jpeg', 0.82)); }; img.onerror = () => no(new Error('Could not read that image.')); img.src = fr.result; };
     fr.onerror = () => no(new Error('Could not read that file.')); fr.readAsDataURL(file);
   });
+  
+  /* ---------- Detailed (paid) reports: access codes + approval ---------- */
+  async function showDetailed(id) {
+    let d; try { d = await A('/detailed/' + id); } catch (e) { return alert(e.message); }
+    const old = document.getElementById('cdDM'); if (old) old.remove();
+    const m = document.createElement('div'); m.id = 'cdDM';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;overflow:auto;padding:20px';
+    const R = d.result, favOpts = R ? R.paths.filter(p => p.scenario !== 'Not open').map(p => `<option value="${p.id}"${p.id === (d.favourite || R.favourite) ? ' selected' : ''}>${esc(p.name)} (${esc(p.scenario)})</option>`).join('') : '';
+    m.innerHTML = `<div style="background:#fff;max-width:980px;margin:0 auto;border-radius:12px;padding:16px">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(d.student.name)} · Class ${esc(d.student.classLabel)} <span class="tag">${esc(d.status)}</span></h2><div><a class="btn secondary" style="text-decoration:none" target="_blank" href="/premium.html?preview=${id}">Open student's dashboard</a> <button class="btn secondary" id="cdDX">Close</button></div></div>
+      ${R ? `${(R.flags || []).length ? `<div class="card" style="border-color:#c26a00"><b>Check before approving:</b><ul>${R.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+      ${['submitted', 'approved'].includes(d.status) ? `<div class="card"><div class="row"><div><label>Favourite career path (shown in the report)</label><select id="cdDF" class="cdw" style="min-width:320px">${favOpts}</select></div><div style="flex:1"><label>Note for the student (optional if approving; required if returning)</label><input id="cdDN" style="width:100%" value="${esc(d.note || '')}"></div></div>
+        <div class="err" id="cdDE"></div><button class="btn" id="cdDA">${d.status === 'approved' ? 'Save changes' : 'Approve and open dashboard'}</button> ${d.status === 'submitted' ? '<button class="btn danger" id="cdDR">Return to student</button>' : ''}</div>` : ''}
+      <style>${window.DView.CSS}</style>${window.DView.report(R, d.student, { favourite: d.favourite, lib: d.lib, counsellor: d.counsellor, logo: d.logo || '/api/settings/logo' })}` : '<p class="muted">The student has not submitted yet.</p>'}</div>`;
+    document.body.appendChild(m); document.getElementById('cdDX').onclick = () => m.remove();
+    const act = async (action) => {
+      const e = document.getElementById('cdDE'); e.textContent = '';
+      try { await A('/detailed/' + id + '/review', J({ action, favourite: document.getElementById('cdDF').value, note: document.getElementById('cdDN').value })); m.remove(); window.loadCareer(); }
+      catch (x) { e.textContent = x.message; }
+    };
+    if (document.getElementById('cdDA')) document.getElementById('cdDA').onclick = () => act('approve');
+    if (document.getElementById('cdDR')) document.getElementById('cdDR').onclick = () => act('return');
+  }
+  async function vDetailed() {
+    const [q, c] = await Promise.all([A('/detailed' + (st.dq ? '?status=' + st.dq : '')), A('/detailed/codes')]);
+    $('#cdBody').innerHTML = `
+    <div class="card"><h2>Create access codes</h2><p class="muted">Give a code to a student after payment, or create a batch for a school section. A code opens the detailed questionnaire once. Clean answers open the student's dashboard automatically; flagged ones wait here for you.</p>
+      <div class="row"><div><label>Type</label><select id="dcM"><option value="unique">Separate single-use codes</option><option value="shared">One shared code (limited uses)</option></select></div>
+      <div><label id="dcCl">How many codes</label><input id="dcN" type="number" min="1" value="1" style="width:90px"></div>
+      <div><label>School (optional)</label><select id="dcS"><option value="">Individual student</option>${st.schools.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+      <div><label>Class</label><select id="dcC"><option value="">Any</option>${['VIII', 'IX', 'X', 'XI', 'XII'].map(x => `<option>${x}</option>`).join('')}</select></div>
+      <div><label>Section</label><input id="dcSe" style="width:70px" maxlength="5"></div>
+      <div><label>Note</label><input id="dcNo" style="width:180px" placeholder="e.g. paid Rs ..., receipt no."></div>
+      <button class="btn" id="dcGo" style="margin:0">Generate</button></div><div class="err" id="dcE"></div><div id="dcOut"></div></div>
+    <div class="card"><h2>Reports to review</h2><div class="row"><div><label>Status</label><select id="dqS"><option value="">All</option>${['submitted', 'approved', 'returned', 'draft'].map(x => `<option${st.dq === x ? ' selected' : ''}>${x}</option>`).join('')}</select></div></div>
+      <div class="scroll"><table><thead><tr><th>Submitted</th><th>Student</th><th>Class</th><th>School</th><th>Status</th><th>Checks</th><th></th></tr></thead><tbody>
+      ${q.items.map(i => `<tr><td>${i.submittedAt ? fmtD(i.submittedAt) : '-'}</td><td><b>${esc(i.student)}</b><div class="muted">${esc(i.parent)} ${esc(i.mobile)}</div></td><td>${esc(i.classLabel)}</td><td>${esc(i.school)}</td><td><span class="tag ${i.status}">${i.status === 'approved' && !i.reviewed ? 'auto-released' : i.status}</span></td><td>${i.flags.length ? '<span style="color:#c26a00">' + i.flags.length + ' flag(s)</span>' : ''}</td><td><button class="btn secondary dcOpen" data-id="${i.id}" style="margin:0;padding:.25rem .6rem">${i.status === 'submitted' || (i.status === 'approved' && !i.reviewed) ? 'Review' : 'Open'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nothing yet.</td></tr>'}</tbody></table></div></div>
+    <div class="card"><h2>Codes issued</h2><div class="scroll"><table><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Status</th><th>Created</th><th>Note</th><th></th></tr></thead><tbody>
+      ${c.codes.map(x => `<tr><td><code>${esc(x.code)}</code></td><td>${esc(x.school)} ${esc(x.classLabel)} ${esc(x.section)}</td><td>${x.uses}/${x.maxUses}</td><td><span class="tag">${x.status}</span></td><td>${fmtD(x.createdAt)}</td><td>${esc(x.note)}</td><td><button class="btn secondary dcRev" data-id="${x.id}" data-s="${x.status === 'revoked' ? 'issued' : 'revoked'}" style="margin:0;padding:.2rem .5rem">${x.status === 'revoked' ? 'Restore' : 'Revoke'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No codes yet.</td></tr>'}</tbody></table></div></div>`;
+    const sync = () => { const sh = $('#dcM').value === 'shared'; $('#dcCl').textContent = sh ? 'Max students' : 'How many codes'; }; $('#dcM').onchange = sync;
+    $('#dqS').onchange = () => { st.dq = $('#dqS').value; vDetailed(); };
+    $$('.dcOpen').forEach(b => b.onclick = () => showDetailed(Number(b.dataset.id)));
+    $$('.dcRev').forEach(b => b.onclick = async () => { try { await api('/career/admin/detailed/codes/' + b.dataset.id, { method: 'PATCH', body: JSON.stringify({ status: b.dataset.s }) }); vDetailed(); } catch (e) { alert(e.message); } });
+    $('#dcGo').onclick = async () => {
+      $('#dcE').textContent = '';
+      const shared = $('#dcM').value === 'shared', n = Number($('#dcN').value) || 1;
+      try {
+        const r = await A('/detailed/codes', J({ mode: $('#dcM').value, count: shared ? 1 : n, maxUses: shared ? n : 1, schoolId: $('#dcS').value, classLabel: $('#dcC').value, section: $('#dcSe').value, note: $('#dcNo').value }));
+        const txt = r.codes.join('\n');
+        $('#dcOut').innerHTML = `<p><b>${r.codes.length} code(s) created.</b> ${shared ? 'This one code works for up to ' + r.maxUses + ' students.' : ''}</p><textarea readonly rows="${Math.min(10, r.codes.length + 1)}" style="width:100%;font-family:monospace">${esc(txt)}</textarea><button class="btn secondary" id="dcCp">Copy</button> <button class="btn secondary" id="dcCsv">Download CSV</button>`;
+        $('#dcCp').onclick = () => navigator.clipboard.writeText(txt);
+        $('#dcCsv').onclick = () => { const b = new Blob(['Code\n' + txt], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'navasetu-codes.csv'; a.click(); };
+      } catch (e) { $('#dcE').textContent = e.message; }
+    };
+  }
+
   async function vCounsellors() {
     const d = await A('/counsellor-profiles');
     $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Counsellor photos</h2><p class="muted" style="margin:0 0 10px">A student sees the photo, name and title of the counsellor assigned to them (set in Student leads). Students with no counsellor assigned see Dr Vibhuti Jasrotia.</p>
@@ -133,6 +189,7 @@
     $('#cdhold').onclick = () => run(async () => { if (!st.sel.size) return; await A('/hold', J({ ids: [...st.sel] })); st.sel.clear(); again(); });
     $('#cdcodes').onclick = () => dl('/codes.csv?schoolId=' + st.schoolId, 'result-codes.csv'); $('#cdfup').onclick = () => dl('/followup.csv?schoolId=' + st.schoolId, 'followup.csv');
     $$('.cdview').forEach(b => b.onclick = () => window.open('/career.html?review=' + b.dataset.ref, '_blank'));
+    $$('.cddash').forEach(b => b.onclick = () => showDetailed(Number(b.dataset.id)));
     $$('.cddel').forEach(b => b.onclick = () => run(async () => { if (!confirm("Permanently delete this student's record?")) return; await A('/submissions/' + b.dataset.id, { method: 'DELETE' }); again(); }));
   }
 
@@ -183,7 +240,7 @@
     <div class="card" id="cdaddbox" style="display:none"><h2>Add a lead</h2><div class="row"><div><label>Name</label><input id="cdan" style="width:190px"></div><div><label>Mobile</label><input id="cdam" maxlength="10" style="width:130px"></div><div><label>Email</label><input id="cdae" style="width:210px"></div>
       <div><label>Student name</label><input id="cdas" style="width:160px"></div><div><label>Class</label><input id="cdac" style="width:70px"></div></div><label>Note</label><input id="cdano" style="width:100%"><div class="err" id="cdaerr"></div><button class="btn" id="cdasave">Save lead</button></div>
     <div class="card"><div class="scroll"><table><thead><tr><th>Date</th><th>Student name</th><th>Class</th><th>Parent / contact</th><th>Mobile</th><th>Email / login ID</th><th>Source</th><th>Status</th>${isAdmin() ? '<th>Assigned</th>' : ''}<th>Note</th><th></th></tr></thead><tbody>
-    ${d.leads.map(l => `<tr><td>${fmtD(l.createdAt)}</td><td><b>${esc(l.studentName) || '<span class="muted">not given</span>'}</b><div class="muted">${(l.topAreas || []).map(a => esc(a.name || a.area)).join(', ')}${l.schoolName ? ' · ' + esc(l.schoolName) : ''}</div>${l.hasAnswers ? `<button class="btn secondary cdview" data-ref="lead:${l.id}" style="margin:4px 0 0;padding:.2rem .55rem">View report</button>` : ''}</td>
+    ${d.leads.map(l => `<tr><td>${fmtD(l.createdAt)}</td><td><b>${esc(l.studentName) || '<span class="muted">not given</span>'}</b><div class="muted">${(l.topAreas || []).map(a => esc(a.name || a.area)).join(', ')}${l.schoolName ? ' · ' + esc(l.schoolName) : ''}</div>${l.hasAnswers ? `<button class="btn secondary cdview" data-ref="lead:${l.id}" style="margin:4px 0 0;padding:.2rem .55rem">View report</button>` : ''}${l.detailed ? ` <button class="btn secondary cddash" data-id="${l.detailed.id}" style="margin:4px 0 0;padding:.2rem .55rem">Dashboard &amp; detailed report (${esc(l.detailed.status)})</button>` : ''}</td>
       <td>${esc(l.classLabel)} ${esc(l.stream)}</td><td>${esc(l.contactName)}</td><td>${esc(l.mobile)}</td><td>${esc(l.email)}${l.hasAccount ? `<div class="muted">Login: ${esc(l.loginEmail)}</div><button class="btn secondary cdpw" data-id="${l.id}" style="margin:4px 0 0;padding:.2rem .55rem">Reset password</button>` : ''}</td>
       <td><span class="tag">${SRC[l.source] || l.source}</span></td>
       <td><select class="cdlstat" data-id="${l.id}">${LSTAT.map(x => `<option${l.status === x ? ' selected' : ''}>${x}</option>`).join('')}</select></td>

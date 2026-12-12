@@ -138,7 +138,7 @@ const CONFIG = {
 };
 
 /* ====================== CONTENT (shared with the server: engine.js) ====================== */
-const { THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES, pct, openFor } = Engine;
+const { OBJ, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES, pct, openFor } = Engine;
 
 /* ====================== STATE ====================== */
 // In-memory only (no localStorage): works from file:// and inside WhatsApp / in-app browsers.
@@ -158,6 +158,7 @@ function buildPages() {
   pages.push({ title: 'What matters to you?', intro: 'When you think of your future work, how important is each of these?', items: MOTIV.map(([id, t]) => ({ id: 'm_' + id, t, o: OPT.imp })) });
   pages.push({ title: 'How do you learn?', intro: 'Pick the one that sounds most like you.', items: LEARN.map(([id, t, o]) => ({ id: 'l_' + id, t, o: o.map(([k, l]) => [l, k]), stack: true })) });
   pages.push({ title: 'Your strengths', intro: 'How comfortable are you with…  (This is how you see yourself today. It is not a test, and it can grow.)', items: STRENGTH.map(([id, , t]) => ({ id: 's_' + id, t, o: OPT.comf })) });
+  if (S.mode !== 'school') pages.push({ title: 'Four quick checks', intro: 'Short questions, no marks and no pressure. They help us read your strengths more accurately. Rough work on paper is fine.', items: OBJ.map(([id, q, o]) => ({ id: 'o_' + id, t: q, o: o.map((x, i) => [x, i]), stack: true })) });
   const key = band() === '810' ? '810' : S.stream;
   pages.push({ title: 'Careers you are curious about', intro: 'How curious are you about careers in…', items: FIELDS[key].map(id => ({ id: 'f_' + id, t: AREA[id].fq, o: OPT.cur })) });
   return pages;
@@ -208,6 +209,9 @@ function viewIntro() {
       ${S.authed ? '' : `<div><label for="email">Login ID (email)</label><input id="email" type="email" maxlength="100" autocomplete="username" value="${esc(S.email)}"></div>`}
     </div>
     ${S.authed ? '' : `<label for="pw">Choose a password <span class="muted">(at least 8 characters)</span></label><input id="pw" type="password" maxlength="100" autocomplete="new-password">`}
+    <label for="acode">NavaSetu access code <span class="muted">(optional)</span></label>
+    <input id="acode" type="text" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="NS-XXXX-XXXX" value="${esc(S.code || '')}" style="max-width:260px">
+    <p class="small muted" style="margin:4px 0 0">Got a code from NavaSetu or your school? Enter it to take the detailed career assessment straight away. No code? Leave this blank and take the free snapshot first; you can add a code later.</p>
     ${consent}
     <div class="err" id="err">${esc(S.err)}</div>
     <div class="actions"><button class="btn" id="go">${S.authed ? 'Start the assessment' : 'Register and start'}</button></div>` : `
@@ -352,7 +356,12 @@ function dashPromoCard() {
       <a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${CONFIG.BOOK_URL}">Book a free 15-minute call</a>
       <a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.WHATSAPP}?text=${wa}">WhatsApp us: 8556840001</a>
       <a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://navasetu.edumilestones.com">See the platform</a>
-    </div></div>`;
+    </div>
+    ${S.authed ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+      <h3 style="margin:0 0 4px">Already have an access code?</h3>
+      <p class="small muted" style="margin:0 0 8px">Call or WhatsApp us on 8556840001, and we will guide you and issue a code. Enter it here: you only answer the extra questions (about 25–30 minutes, and your free answers are reused), and your detailed report and dashboard open as soon as you finish.</p>
+      <div class="row" style="grid-template-columns:minmax(0,260px) auto;align-items:center"><input id="ucode" type="text" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="NS-XXXX-XXXX"><button class="btn" id="ubtn">Unlock</button></div>
+      <div class="err" id="uerr"></div></div>` : ''}</div>`;
 }
 
 const DEFAULT_COUNSELLOR = { name: 'Dr Vibhuti Jasrotia', title: 'Career Counsellor, NavaSetu', photo: '' };
@@ -372,7 +381,7 @@ function viewDash() {
   const colors = ['#e8c36a', '#3ddc97', '#9a8cff'], done = planState().concat([0]);
   const ups = S.updates || [];
   return `<div class="dsh">
-    <div class="tabs"><a class="on" data-nav="dash">Dashboard</a><a data-nav="report">Career analysis</a>${ext('india', 'India colleges')}${ext('abroad', 'Abroad colleges')}${ext('applications', 'Abroad applications')}${ext('library', 'Career library')}${ext('boosters', 'Career boosters')}</div>
+    <div class="tabs"><a class="on" data-nav="dash">Dashboard</a><a data-nav="report">Career analysis</a><a href="/premium.html" style="color:var(--gold)">★ Detailed report</a>${ext('india', 'India colleges')}${ext('abroad', 'Abroad colleges')}${ext('applications', 'Abroad applications')}${ext('library', 'Career library')}${ext('boosters', 'Career boosters')}</div>
     <div class="pnl hero"><div>
       <div class="eyebrow">Welcome back</div>
       <h2>${first}, your future has a <em>direction</em> now</h2>
@@ -426,6 +435,7 @@ function viewResult() {
   ];
 
   return `
+  ${S.info && S.authed && !S.review ? `<div class="card noprint" style="border-color:#e8c36a;background:#fffbea"><p style="margin:0">${esc(S.info)}</p></div>` : ''}
   <div class="card hero">
     <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Career Discovery snapshot · ${S.review ? 'staff view' : S.mode === 'school' ? esc(S.schoolName) : 'free demo'}</p>
     <h1>${esc(S.name)}</h1>
@@ -570,6 +580,14 @@ async function startQuiz() {
     if (!pw || pw.length < 8) return fail('Please choose a password of at least 8 characters.');
   }
   if (!S.consent) return fail('A parent or guardian needs to tick the consent box to continue.');
+  S.code = ($('#acode') ? $('#acode').value : S.code || '').trim().toUpperCase();
+  if (S.code) {
+    try {
+      const r = await fetch('/api/career/code/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: S.code }) }), j = await r.json().catch(() => ({}));
+      if (!r.ok) return fail(j.error || 'This code could not be checked. Please try again.');
+      if (j.classLabel && j.classLabel !== S.cls) return fail('This code was issued for Class ' + j.classLabel + '. Please check the class you selected.');
+    } catch (e) { return fail('Could not check the code. Please check your internet connection.'); }
+  }
   if (!S.authed) {
     try {
       const j = await authCall('register', { email: S.email, password: pw, fullName: S.name, phoneNumber: S.phone });
@@ -596,6 +614,7 @@ async function doLogin() {
 async function loadMine(tok, fullName) {
   const r = await fetch('/api/career/me', { headers: { Authorization: 'Bearer ' + tok } }); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(r.status === 401 ? 'Please log in again.' : (j.error || 'Could not load your report.'));
+  if (['draft', 'returned', 'submitted', 'approved'].includes(j.detailed)) { location.replace('/premium.html'); return; } // paid students go straight to the detailed questions / their premium dashboard
   const l = j.lead; S.counsellor = j.counsellor || null;
   try { S.updates = (await (await fetch('/api/career/updates')).json()).updates || []; } catch (e) { S.updates = []; }
   if (l && l.answers) { Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], stream: l.stream || '', ans: l.answers, step: 'dash' }); return render(); }
@@ -604,13 +623,38 @@ async function loadMine(tok, fullName) {
   S.auth = 'register'; render();
 }
 
+// A student who came in with a code: save the free answers (Part A), use the code, and carry straight on to the detailed questions (Part B).
+async function finishWithCode() {
+  S.busy = true; const g = $('#go'); if (g) { g.disabled = true; g.textContent = 'Saving your answers…'; }
+  await sendLead();
+  const tk = (function () { try { return localStorage.getItem(TOK); } catch (e) { return null; } })();
+  try {
+    const r = await fetch('/api/career/detailed/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ code: S.code }) }), j = await r.json().catch(() => ({}));
+    if (r.ok) { location.replace('/premium.html'); return; }
+    S.info = (j.error || 'The code could not be used.') + ' Your free snapshot is below; you can enter a code again from this page.';
+  } catch (e) { S.info = 'Could not use the code just now. Your free snapshot is below; you can enter the code again from this page.'; }
+  S.busy = false; S.code = ''; S.step = 'result'; render();
+}
+// The "Have a code?" box on the free dashboard and report
+async function useCode() {
+  const code = ($('#ucode') ? $('#ucode').value : '').trim(), e = $('#uerr');
+  if (!code) { if (e) e.textContent = 'Please enter your access code.'; return; }
+  const b = $('#ubtn'); if (b) { b.disabled = true; b.textContent = 'Checking…'; }
+  const tk = (function () { try { return localStorage.getItem(TOK); } catch (x) { return null; } })();
+  try {
+    const r = await fetch('/api/career/detailed/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ code }) }), j = await r.json().catch(() => ({}));
+    if (r.ok) { location.replace('/premium.html'); return; }
+    if (e) e.textContent = j.error || 'This code could not be used.';
+  } catch (x) { if (e) e.textContent = 'Could not reach the server. Please try again.'; }
+  if (b) { b.disabled = false; b.textContent = 'Unlock'; }
+}
 function sendLead() {
-  if (!CONFIG.LEAD_ENDPOINT) return;
+  if (!CONFIG.LEAD_ENDPOINT) return Promise.resolve();
   const R = compute();
   const body = { studentName: S.name, schoolName: S.school, classLabel: S.cls, stream: band() === '1112' ? S.stream : '', parentName: S.parent, parentPhone: S.phone, parentEmail: S.email, consentAt: S.consentAt,
     topAreas: R.rows.filter(r => r.open).slice(0, 3).map(r => ({ area: r.a.name, score: r.score })),
     scores: { themes: R.theme, motivators: R.mot, strengths: R.str, learning: R.lc }, answers: S.ans };
-  try { fetch(CONFIG.LEAD_ENDPOINT, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, (function () { try { const k = localStorage.getItem(TOK); return k ? { Authorization: 'Bearer ' + k } : {}; } catch (e) { return {}; } })()), body: JSON.stringify(body) }).catch(() => {}); } catch (e) { /* ignore */ }
+  try { return fetch(CONFIG.LEAD_ENDPOINT, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, (function () { try { const k = localStorage.getItem(TOK); return k ? { Authorization: 'Bearer ' + k } : {}; } catch (e) { return {}; } })()), body: JSON.stringify(body) }).catch(() => {}); } catch (e) { /* ignore */ }
 }
 
 document.addEventListener('click', e => {
@@ -631,6 +675,7 @@ document.addEventListener('click', e => {
       const pages = buildPages(); if (!pages[S.page].items.every(i => S.ans[i.id] !== undefined)) return fail('Please answer every question on this page.');
       if (S.page < pages.length - 1) { S.page++; return render(); }
       if (S.mode === 'school') return submitSchool();
+      if (S.code && S.authed) return finishWithCode();
       S.step = 'result'; sendLead(); return render();
     }
   }
@@ -646,6 +691,7 @@ document.addEventListener('click', e => {
   if (t.id === 'tabreg') { S.auth = 'register'; S.err = ''; return render(); }
   if (t.id === 'tablogin') { S.auth = 'login'; S.err = ''; return render(); }
   if (t.id === 'dologin') return doLogin();
+  if (t.id === 'ubtn') return useCode();
   if (t.id === 'print') return window.print();
   if (t.id === 'restart') { Object.assign(S, { step: 'intro', page: 0, ans: {}, name: '', cls: '', parent: '', phone: '', email: '', consent: false, consentAt: null, stream: '', err: '', section: '', roll: '', startedAt: null, resultCode: '', info: '', busy: false, contactSent: false, lname: '', lmob: '', lemail: '' }); render(); }
 });

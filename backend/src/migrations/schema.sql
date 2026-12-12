@@ -321,3 +321,17 @@ ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS user_id UUID;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_title TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo TEXT;
 CREATE TABLE IF NOT EXISTS cd_updates (id SERIAL PRIMARY KEY, category TEXT NOT NULL DEFAULT 'Career', title TEXT NOT NULL, link TEXT, published BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+
+-- Detailed (paid) career report layer
+CREATE TABLE IF NOT EXISTS cd_codes (
+  id SERIAL PRIMARY KEY, code TEXT UNIQUE NOT NULL, school_id INTEGER, school_name TEXT, class_label TEXT, section TEXT,
+  batch TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'issued', issued_by UUID, used_by_lead BIGINT, redeemed_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_detailed (
+  id SERIAL PRIMARY KEY, lead_id BIGINT NOT NULL, user_id UUID, code_id INTEGER, band TEXT NOT NULL, stream TEXT,
+  answers JSONB, result JSONB, status TEXT NOT NULL DEFAULT 'draft', counsellor_note TEXT, favourite TEXT,
+  submitted_at TIMESTAMP, reviewed_by UUID, reviewed_at TIMESTAMP, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX IF NOT EXISTS cd_detailed_lead_uq ON cd_detailed(lead_id);
+ALTER TABLE cd_codes ADD COLUMN IF NOT EXISTS max_uses INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE cd_codes ADD COLUMN IF NOT EXISTS uses INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS cd_career_cache (name TEXT PRIMARY KEY, data JSONB NOT NULL, fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
