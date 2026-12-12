@@ -320,4 +320,13 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   ok(sr.num > sw.num && sr.spa > sw.spa && E2.validAnswers(right, '810', '') && !E2.validAnswers({ ...base, o_num: 9 }, '810', ''), 'free quick checks lift or lower the strengths score; bad values rejected');
   ok(D2.fromFree(right).fo_num === 1 && D2.fromFree(wrong).fo_num === 0 && D2.fromFree(base).fo_num === undefined, 'free quick checks carry into the detailed report');
 }
+{ // EduWatch PDF upload from the admin panel
+  const pdf = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF').toString('base64');
+  ok((await call('POST', '/career/admin/eduwatch/upload', { name: 'e9.pdf', data: 'data:text/plain;base64,aGk=' }, TA)).s === 400, 'EduWatch upload rejects non-PDF');
+  ok((await call('POST', '/career/admin/eduwatch/edition', { link: '/Users/me/Desktop/x.pdf' }, TA)).s === 400, 'a local file path is refused with a clear message');
+  const up = await call('POST', '/career/admin/eduwatch/upload', { name: 'e9.pdf', data: pdf, title: 'EduWatch 9' }, TA);
+  ok(up.s === 200 && up.j.link.startsWith('/api/career/eduwatch/file') && up.j.title === 'EduWatch 9', 'EduWatch PDF uploaded and published');
+  const f = await fetch(base + '/career/eduwatch/file'); ok(f.status === 200 && f.headers.get('content-type') === 'application/pdf' && (await f.text()).startsWith('%PDF'), 'students can download the uploaded PDF');
+  ok((await call('POST', '/career/admin/eduwatch/upload', { name: 'e9.pdf', data: pdf }, TC)).s === 403, 'counsellor cannot upload');
+}
 console.log('\nALL PASSED'); srv.close(); process.exit(0);

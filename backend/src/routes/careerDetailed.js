@@ -186,11 +186,30 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   router.post('/admin/eduwatch/edition', staff, wrap(async (req, res) => {
     if (isCouns(req)) return fail(res, 403, 'Only an administrator can change this.');
     const b = req.body || {}, title = s(b.title, 120), link = s(b.link, 500).trim(), channel = s(b.channel, 300).trim();
-    if (link && !/^https:\/\//i.test(link)) return fail(res, 400, 'The PDF link must start with https://');
+    if (link && !/^https:\/\//i.test(link) && !link.startsWith('/api/career/eduwatch/file')) return fail(res, 400, 'That is a file path on your computer, which students cannot open. Use "Upload PDF" above, or paste a Google Drive share link starting with https://');
     if (channel && !/^https:\/\//i.test(channel)) return fail(res, 400, 'The WhatsApp channel link must start with https://');
     const put = (k, v) => pool.query('INSERT INTO cd_settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
     await put('eduwatch_title', title); await put('eduwatch_link', link ? driveDirect(link) : ''); await put('eduwatch_channel', channel); await put('eduwatch_at', link ? new Date().toISOString() : '');
     res.json(await eduwatch());
+  }));
+  // Upload the monthly EduWatch PDF straight from the admin panel (stored in the database, served to every student)
+  router.post('/admin/eduwatch/upload', staff, wrap(async (req, res) => {
+    if (isCouns(req)) return fail(res, 403, 'Only an administrator can change this.');
+    const b = req.body || {}, m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
+    if (!m) return fail(res, 400, 'Please choose a PDF file.');
+    if (m[1].length > 7.2e6) return fail(res, 400, 'That PDF is over 5 MB. Compress it (for example at ilovepdf.com) or use a Google Drive link instead.');
+    if (Buffer.from(m[1].slice(0, 12), 'base64').toString('latin1').slice(0, 4) !== '%PDF') return fail(res, 400, 'That file is not a PDF.');
+    const put = (k, v) => pool.query('INSERT INTO cd_settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
+    await pool.query("INSERT INTO cd_files (key,name,mime,data,updated_at) VALUES ('eduwatch',$1,'application/pdf',$2,now()) ON CONFLICT (key) DO UPDATE SET name=EXCLUDED.name, data=EXCLUDED.data, updated_at=now()", [s(b.name, 120) || 'EduWatch.pdf', m[1]]);
+    await put('eduwatch_link', '/api/career/eduwatch/file?v=' + Date.now()); await put('eduwatch_at', new Date().toISOString());
+    if (b.title !== undefined) await put('eduwatch_title', s(b.title, 120));
+    res.json(await eduwatch());
+  }));
+  router.get('/eduwatch/file', wrap(async (req, res) => {
+    const f = (await pool.query("SELECT name, data FROM cd_files WHERE key='eduwatch'")).rows[0];
+    if (!f) return fail(res, 404, 'No edition has been published yet.');
+    const nm = String(f.name || 'EduWatch.pdf').replace(/[^\w. -]/g, '_');
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="' + nm + '"', 'Cache-Control': 'public, max-age=300' }).send(Buffer.from(f.data, 'base64'));
   }));
   router.get('/admin/leads/:leadId/detailed', staff, wrap(async (req, res) => {
     const r = (await pool.query(`${queueSql} WHERE d.lead_id=$1`, [Number(req.params.leadId)])).rows[0];
