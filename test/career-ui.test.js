@@ -1,0 +1,94 @@
+// Browser-level test (jsdom) of career.html and the Career Discovery tab inside admin.html, against the real routers.
+process.env.JWT_SECRET = 'test-secret'; process.env.NODE_ENV = 'test';
+import express from 'express'; import assert from 'assert'; import fs from 'fs'; import jwt from 'jsonwebtoken'; import crypto from 'crypto';
+import { newDb } from 'pg-mem'; import { JSDOM } from 'jsdom';
+const { createCareerRouter } = await import('../src/routes/career.js'); const { pool: realPool } = await import('../src/config/database.js'); const settingsRouter = (await import('../src/routes/settings.js')).default;
+const db = newDb(); const { Pool } = db.adapters.createPg(); const pool = new Pool();
+const sql = fs.readFileSync(new URL('../src/migrations/schema.sql', import.meta.url), 'utf8');
+await pool.query(`CREATE TABLE users (id uuid PRIMARY KEY, email text, full_name text, role text, status text DEFAULT 'active', password_hash text, phone_number text, display_title text, profile_photo text)`);
+await pool.query(`CREATE TABLE platform_settings (id int PRIMARY KEY, org_name text, logo_data text, logo_mime text, updated_by uuid, updated_at timestamp)`); await pool.query(`INSERT INTO platform_settings (id, org_name) VALUES (1,'NavaSetu Initiatives')`);
+for (const st of sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS cd_schools')).split(';').filter(x => x.trim())) await pool.query(st);
+const admin = crypto.randomUUID(), couns = crypto.randomUUID();
+await pool.query("INSERT INTO users (id,email,full_name,role) VALUES ($1,'a@x.in','Boss','platform_admin'),($2,'c@x.in','Asha','counsellor')", [admin, couns]);
+realPool.query = pool.query.bind(pool);
+const app = express(); app.use(express.json()); app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false })); app.use('/api/career', createCareerRouter(pool)); app.use('/api/settings', settingsRouter);
+app.get('/api/leads-stub', (q, r) => r.json({ leads: [] }));
+const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
+const sign = (id, role) => jwt.sign({ userId: id, email: 'x', role }, 'test-secret', { expiresIn: '1h' });
+const H = t => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }), TA = sign(admin, 'platform_admin'), TC = sign(couns, 'counsellor');
+const post = (p, b, t) => fetch(base + '/api/career' + p, { method: 'POST', headers: H(t || ''), body: JSON.stringify(b) }).then(r => r.json());
+const sc = (await post('/admin/schools', { name: 'Demo School', code: 'DEMO', headcount: { IX: 10 } }, TA)).school;
+await fetch(base + '/api/career/admin/schools/' + sc.id, { method: 'PATCH', headers: H(TA), body: JSON.stringify({ consent: { by: 'Principal' }, isOpen: true }) });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const open = async (path, pre) => {
+  let html = await (await fetch(base + path.split('?')[0])).text(); html = html.replace(/<link[^>]*>/g, '').replace(/<script src="https:[^>]*><\/script>/g, '');
+  const dom = new JSDOM(html, { url: base + path, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.scrollTo = () => {}; w.alert = () => {}; w.confirm = () => true; w.fetch = (u, o) => fetch(new URL(u, base), o); w.errs = []; w.addEventListener('error', e => w.errs.push(e.message)); pre && pre(w); } });
+  await wait(900); return dom.window;
+};
+const ok = (c, m) => { assert(c, m); console.log('  ✓', m); };
+
+// ---- student journey: a school link is the PAID path (register -> free questions -> detailed questions) ----
+const E = (await import('../src/utils/careerEngine.js')).default;
+let w = await open('/career.html?school=demo'), d = w.document;
+ok(d.getElementById('app').textContent.includes('Demo School') && d.getElementById('roll') && d.getElementById('spw') && !d.getElementById('tocheck'), 'school link opens the register/log-in screen for Demo School');
+d.getElementById('go').click(); ok(d.getElementById('err').textContent, 'empty form is blocked');
+d.getElementById('name').value = 'Riya Sharma'; d.getElementById('cls').value = 'IX'; d.getElementById('section').value = 'b'; d.getElementById('roll').value = '18'; d.getElementById('spw').value = 'secret1'; d.getElementById('consent').checked = true; d.getElementById('go').click(); await wait(700);
+let pages = 0; while (d.querySelector('.progress') && pages < 14) { pages++; for (const q of new Set([...d.querySelectorAll('.opt')].map(b => b.dataset.q))) { const bs = [...d.querySelectorAll(`.opt[data-q="${q}"]`)]; bs[(q.length + pages) % bs.length].click(); } d.getElementById('go').click(); await wait(60); }
+await wait(900);
+const kid = (await pool.query("SELECT * FROM cd_leads WHERE student_name='Riya Sharma'")).rows[0], dd = kid && (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1', [kid.id])).rows[0];
+ok(kid && kid.source === 'school' && kid.answers && dd && dd.status === 'draft' && pages >= 6, 'school student registers, answers the free questions and is on the paid path (detailed questions next)');
+ok(pages >= 7 && !!E.OBJ.length, 'the four quick checks are part of the questions');
+
+// seed one anonymous (old-style) submission so the Review/Report tabs and staff views still have data to show
+const rnd0 = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+const seedAns = {}; E.expectedIds('810', '').forEach(id => { seedAns[id] = id.startsWith('l_') ? 'VARK'[Math.floor(rnd0() * 4)] : Math.floor(rnd0() * 4); });
+const seeded = await post('/submit', { schoolCode: 'DEMO', name: 'Riya Sharma', classLabel: 'IX', section: 'B', roll: '17', answers: seedAns, startedAt: Date.now() - 600000, submittedAt: Date.now() });
+const code = seeded.resultCode;
+const subs = (await (await fetch(base + '/api/career/admin/submissions?schoolId=' + sc.id, { headers: H(TC) })).json()).submissions;
+await fetch(base + '/api/career/admin/approve', { method: 'POST', headers: H(TC), body: JSON.stringify({ ids: [subs[0].id] }) });
+await post('/school-lead', { schoolCode: 'DEMO', roll: '17', resultCode: code, contactName: 'Mr Sharma', mobile: '9811122233', email: 'p@x.in', consent: true });
+w = await open('/career.html'); ok(w.document.getElementById('phone'), 'public demo mode still asks for parent phone + consent');
+// logo from the app's existing settings
+await pool.query("UPDATE platform_settings SET logo_data=$1, logo_mime='image/png' WHERE id=1", [Buffer.alloc(300, 7).toString('base64')]);
+w = await open('/career.html?school=DEMO'); ok(w.document.querySelector('header.top img[data-brand-logo]'), 'logo uploaded in HR Panel replaces the crest in the student app');
+await pool.query('UPDATE platform_settings SET logo_data=NULL');
+
+// ---- admin: Career Discovery tab ----
+const adminFlow = async (tok, isAdm) => {
+  const aw = await open('/admin.html', w => { w.localStorage.setItem('navasetu_admin_token', tok); }); const ad = aw.document;
+  ok(ad.getElementById('app').style.display === 'block', (isAdm ? 'admin' : 'counsellor') + ' enters the HR Panel');
+  ad.getElementById('navCareer').click(); await wait(800);
+  const txt = () => ad.getElementById('cdRoot').textContent;
+  ok(txt().includes('Demo School') && txt().includes('/career.html?school=DEMO'), 'Career tab lists the school and its student link');
+  ok(isAdm ? !!ad.getElementById('cdadd') : !ad.getElementById('cdadd'), isAdm ? 'admin sees "Add a school"' : 'counsellor does not see school management');
+  ad.querySelector('[data-cdt="review"]').click(); await wait(800); ok(txt().includes('Riya Sharma') && ad.querySelector('#cdRoot .tag.approved'), 'Review tab lists the student with status');
+  ad.querySelector('[data-cdt="report"]').click(); await wait(800); ok(txt().includes('Key findings') && txt().includes('Participation'), 'Report tab renders the anonymous report');
+  ad.querySelector('[data-cdt="leads"]').click(); await wait(800);
+  return { aw, ad, txt };
+};
+let { ad, txt, aw } = await adminFlow(TA, true);
+ok(txt().includes('Mr Sharma') && txt().includes('School activity'), 'admin sees the parent contact in Student leads');
+ad.getElementById('cdladd').click(); ad.getElementById('cdan').value = 'Walk In'; ad.getElementById('cdas').value = 'Walk Kid'; ad.getElementById('cdam').value = '9822233344'; ad.getElementById('cdasave').click(); await wait(800); ok(txt().includes('Walk In'), 'admin adds a lead from the console');
+ok(ad.querySelector('.cdlasg') && [...ad.querySelectorAll('.cdlasg')[0].options].length >= 1, 'admin gets the assign-to dropdown');
+ok(aw.errs.length === 0, 'no JS errors in the admin tab: ' + aw.errs.join('; '));
+({ ad, txt, aw } = await adminFlow(TC, false)); ok(!txt().includes('Mr Sharma'), 'counsellor sees only leads assigned to them (none yet)');
+ok(!ad.querySelector('.cdlasg'), 'counsellor has no assign dropdown'); ok(aw.errs.length === 0, 'no JS errors for counsellor');
+// staff view of one student's report
+const subRow = (await (await fetch(base + '/api/career/admin/submissions?schoolId=' + sc.id, { headers: H(TC) })).json()).submissions[0];
+const w3 = await open('/career.html?review=sub:' + subRow.id, w0 => w0.localStorage.setItem('navasetu_admin_token', TC)); await wait(500);
+const t3 = w3.document.getElementById('app').textContent; ok(t3.includes('Riya Sharma') && t3.includes('Your interest profile') && t3.includes('staff view') && !t3.includes('Book a free 15-minute call'), 'staff open the student report from the panel');
+const w4 = await open('/career.html?review=sub:' + subRow.id); ok(w4.document.getElementById('app').textContent.includes('sign in'), 'no staff sign-in, no report');
+
+// signed-in student: log in again and land on the dashboard, then open the report from it
+{
+  const sid = crypto.randomUUID(), ST = sign(sid, 'individual');
+  const sd = (await (await fetch(base + '/api/career/admin/submissions/' + subRow.id, { headers: H(TC) })).json()).submission;
+  await fetch(base + '/api/career/lead', { method: 'POST', headers: H(ST), body: JSON.stringify({ studentName: 'Dash Kid', schoolName: 'Hill School', classLabel: 'IX', parentName: 'Parent X', parentPhone: '9811100022', consentAt: new Date().toISOString(), topAreas: [], answers: sd.answers }) });
+  const w5 = await open('/career.html', w0 => w0.localStorage.setItem('ns_career_token', ST)); await wait(500);
+  const t5 = w5.document.getElementById('app').textContent;
+  ok(t5.includes('Your top career matches') && t5.includes('eduWatch') && t5.includes('Your counsellor') && t5.includes('Dr Vibhuti Jasrotia') && !t5.includes('Ask anything') && t5.includes('Career library') && !/Exams/.test(t5) && t5.includes('Dash, your future'), 'logged-in student lands on the dashboard');
+  ok(w5.document.getElementById('logoutLink').style.display !== 'none', 'dashboard shows log out');
+  w5.document.querySelector('.dsh .gbtn[data-nav="report"]').click(); await wait(200);
+  ok(w5.document.getElementById('app').textContent.includes('Your interest profile'), 'dashboard opens the full report');
+}
+console.log('\nUI TESTS PASSED'); srv.close(); process.exit(0);

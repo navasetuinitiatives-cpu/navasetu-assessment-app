@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NavaSetu Career Premium</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#070a1f;--navy2:#12183d;--gold:#E6B800;--gold2:#D4AF37;--ink:#e9ebfa;--mute:#9aa0c8;--card:#171e4a;--line:#2a3269;--serif:"Crimson Text",Georgia,serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#232c6b 0,#070a1f 60%);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:rgba(7,10,31,.8);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+.brand{font:700 1.35rem var(--serif);color:var(--gold);letter-spacing:.06em}.sp{flex:1}a{color:var(--gold)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 20px;border-bottom:1px solid var(--line)}.tabs button{background:none;border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:7px 14px;cursor:pointer;white-space:nowrap;font:500 .85rem Inter}.tabs button.on{background:var(--gold);color:#1a1500;border-color:var(--gold)}
+main{max-width:1000px;margin:0 auto;padding:20px}
+.card{background:linear-gradient(160deg,var(--card),#10163a);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+h1,h2,h3{font-family:var(--serif);margin:.2em 0}h1{font-size:2rem}.gold{color:var(--gold)}.mute{color:var(--mute)}
+.btn{background:var(--gold);color:#1a1500;border:0;border-radius:10px;padding:11px 20px;font:600 .95rem Inter;cursor:pointer}.btn.s{background:transparent;color:var(--gold);border:1px solid var(--gold)}.btn:disabled{opacity:.5}
+input,select{background:#0b1030;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px 13px;font:inherit;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.err{color:#ff8e8e;margin:.5rem 0}
+.lik{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}.lik button,.opt{background:#0b1030;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer;font:.82rem Inter;flex:1;min-width:92px}.lik button.on,.opt.on{background:var(--gold);color:#1a1500;border-color:var(--gold)}
+.opt{display:block;width:100%;text-align:left;margin:5px 0;font-size:.9rem}.q{margin:14px 0;padding-bottom:6px;border-bottom:1px dashed var(--line)}.prog{height:8px;background:#0b1030;border-radius:99px;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.ring{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 1.4rem var(--serif)}
+.pill{display:inline-block;border-radius:99px;padding:2px 11px;font-size:.75rem;font-weight:600;color:#fff}.cc{display:flex;gap:12px;align-items:center}.cc img,.cc .av{width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--gold);color:#1a1500;display:flex;align-items:center;justify-content:center;font-weight:700}
+.rep{background:#fff;color:#14183a;border-radius:16px;padding:22px}
+.prev{background:#a86a00;color:#fff;text-align:center;padding:6px;font-size:.85rem}
+@media print{body{background:#fff}header,.tabs,.noprint,.prev{display:none!important}.rep{padding:0;border-radius:0}}
+</style></head><body>
+<div id="app"></div>
+<script src="/detailed-view.js"></script>
+<script>
+(function(){
+const params=new URLSearchParams(location.search),PREVIEW=params.get('preview');
+const TK=PREVIEW?'navasetu_admin_token':'ns_career_token';
+let token=localStorage.getItem(TK),S={state:'load',tab:'dash',err:'',sec:0,answers:{},t0:Date.now()};
+const $=s=>document.querySelector(s),esc=DView.esc,app=$('#app');
+const LINK='https://navasetu.edumilestones.com',BOOK=LINK+'/career-counsellor/Dr-Vibhuti-Jasrotia';
+async function api(p,o){o=o||{};const h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
+  const r=await fetch(p,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined});let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401){if(PREVIEW){throw new Error('Please sign in to the admin panel first.')}localStorage.removeItem(TK);location.replace('/career.html');throw new Error('signin')}
+  if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+const head=(extra)=>`<header><div class="brand">NavaSetu</div><span class="mute">Career Premium</span><div class="sp"></div>${extra||''}${PREVIEW?'':'<a href="/career.html" class="noprint">Home</a> <a href="#" id="lo" class="noprint">Log out</a>'}</header>`;
+const wire=()=>{const lo=$('#lo');if(lo)lo.onclick=e=>{e.preventDefault();localStorage.removeItem(TK);location.replace('/career.html')}};
+
+/* ---------- questionnaire ---------- */
+const LIK=['Not like me','Not much like me','Somewhat','Quite like me','Very much like me'],ENJ=['Dislike','Not keen','Okay','Like','Love'];
+function sections(it){const s=[];
+ s.push({t:'About your plans',d:'How ready are you with your career plan?',k:'p',items:it.plan.map(x=>({key:'p_'+x[0],q:x[1],type:'lik'}))});
+ s.push({t:'Your personality',d:'There are no right or wrong answers. Rate how much each statement is like you.',k:'b',items:it.big.map(x=>({key:'b_'+x[0],q:x[2],type:'lik'}))});
+ s.push({t:'Activities you enjoy',d:'How much would you enjoy each activity?',k:'i',items:it.int.map(x=>({key:'i_'+x[0],q:x[2],type:'lik',enj:1}))});
+ const m=[];it.mot.forEach(g=>g.qs.forEach((q,k)=>m.push({key:'m_'+g.id+k,q,type:'lik'})));
+ s.push({t:'What matters to you in work',d:'How much does each statement describe you?',k:'m',items:m});
+ s.push({t:'How you learn',d:'Choose the option that fits you best.',k:'l',items:it.learn.map(x=>({key:'l_'+x.id,q:x.q,type:'duo',o:x.o}))});
+ s.push({t:'Your skills',d:'Be honest. Rate how well each statement describes you.',k:'a',items:it.ablSelf.map(x=>({key:'a_'+x[0],q:x[2],type:'lik'}))});
+ s.push({t:'Quick checks',d:'Short questions. Take your time; there is no negative marking. Rough work on paper is fine.',k:'o',items:it.ablObj.map(x=>({key:'o_'+x.id,q:x.q,type:'mcq',o:x.o.map((t,i)=>[i,t])}))});
+ s.push({t:'Your subjects',d:'How much do you enjoy and do well in each subject?',k:'u',items:it.subj.map(x=>({key:'u_'+x[0],q:x[1],type:'lik',enj:1}))});
+ return s}
+function qHtml(x,A){const v=A[x.key];
+ if(x.type==='lik')return `<div class="q"><div>${esc(x.q)}</div><div class="lik">${[1,2,3,4,5].map(n=>`<button data-k="${x.key}" data-v="${n}" class="${v===n?'on':''}">${(x.enj?ENJ:LIK)[n-1]}</button>`).join('')}</div></div>`;
+ return `<div class="q"><div>${esc(x.q)}</div>${x.o.map(([id,t])=>`<button class="opt ${v===id?'on':''}" data-k="${x.key}" data-v="${esc(id)}" data-t="${typeof id}">${esc(t)}</button>`).join('')}</div>`}
+function viewQ(){const D=S.data,secs=sections(D.items),sc=secs[S.sec],A=S.answers;
+ const total=secs.reduce((n,s)=>n+s.items.length,0),done=secs.reduce((n,s)=>n+s.items.filter(i=>A[i.key]!==undefined).length,0);
+ const complete=sc.items.every(i=>A[i.key]!==undefined);
+ app.innerHTML=head()+`<main><div class="card"><div class="mute">Part ${S.sec+1} of ${secs.length} · ${done}/${total} answered</div><div class="prog"><i style="width:${Math.round(done/total*100)}%"></i></div>
+ ${D.status==='returned'?`<div class="err">Your counsellor asked you to revisit: ${esc(D.note)}</div>`:''}${S.sec===0?'<div class="mute" style="margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px">Your answers from the free Career Discovery are already saved and will be used, so we are only asking the <b>extra questions</b> for your detailed report. You can save and continue later.</div>':''}<h2 class="gold">${sc.t}</h2><p class="mute">${sc.d}</p>${sc.items.map(i=>qHtml(i,A)).join('')}
+ <div class="err">${esc(S.err)}</div><div style="display:flex;gap:10px"><button class="btn s" id="bk" ${S.sec?'':'disabled'}>Back</button><div class="sp"></div>
+ <button class="btn" id="nx">${S.sec===secs.length-1?'Submit and see my report':'Save & continue'}</button></div></div></main>`;wire();
+ app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{let v=b.dataset.v;if(b.dataset.t==='number'||/^\d$/.test(v)&&b.closest('.lik')===null&&sc.k==='o')v=Number(v);else if(b.closest('.lik'))v=Number(v);S.answers[b.dataset.k]=v;S.err='';const y=scrollY;viewQ();scrollTo(0,y)});
+ $('#bk').onclick=()=>{S.sec--;viewQ();scrollTo(0,0)};
+ $('#nx').onclick=async()=>{if(!complete){S.err='Please answer every question on this page.';return viewQ()}
+  try{if(S.sec<secs.length-1){await api('/api/career/detailed/draft',{method:'PUT',body:{answers:S.answers}});S.sec++;viewQ();scrollTo(0,0)}
+  else{$('#nx').disabled=true;await api('/api/career/detailed/submit',{method:'POST',body:{answers:S.answers,durationSec:(Date.now()-S.t0)/1000+(S.prevSec||0)}});load()}}catch(e){S.err=e.message;viewQ()}}}
+
+/* ---------- redeem ---------- */
+function viewRedeem(){
+ if(S.data&&S.data.freeDone===false){app.innerHTML=head()+`<main><div class="card"><h1>One step first</h1><p class="mute">The detailed report builds on the free Career Discovery questionnaire, so please complete that first. It takes about 10-12 minutes, and those answers are reused (you will not be asked them again).</p><a class="btn" style="text-decoration:none;display:inline-block" href="/career.html">Start the free questionnaire</a></div></main>`;wire();return}
+ app.innerHTML=head()+`<main><div class="card"><h1>Unlock your <span class="gold">Detailed Career Report</span></h1><p class="mute">A full guidance report with your own premium dashboard: personality, interests, work values, learning style, abilities, career clusters and the best career paths for you.</p>
+ <ol><li>Call or WhatsApp NavaSetu on 8556840001 and we will guide you and issue an access code.</li><li>Enter it below and answer the extra questions (about 25-30 minutes; your free answers are reused, and you can save and continue later).</li><li>Your detailed report and dashboard open as soon as you finish.</li></ol>
+ <label class="mute">Access code</label><input id="cd" placeholder="NS-XXXX-XXXX" autocapitalize="characters" style="margin:6px 0 10px;max-width:320px">
+ <div class="err">${esc(S.err)}</div><button class="btn" id="go">Unlock</button> <a class="noprint" style="margin-left:14px" href="https://wa.me/918556840001" target="_blank">Need a code? WhatsApp 8556840001</a></div></main>`;wire();
+ $('#go').onclick=async()=>{try{await api('/api/career/detailed/redeem',{method:'POST',body:{code:$('#cd').value}});S.err='';load()}catch(e){S.err=e.message;viewRedeem()}}}
+
+function viewWait(){app.innerHTML=head()+`<main><div class="card" style="text-align:center;padding:40px"><h1>Submitted ✓</h1><p>Thank you. A few of your answers need a quick look by your counsellor before your report is released, so that it is as accurate as possible. Your dashboard opens here as soon as that is done.</p><p class="mute">Questions? Call or WhatsApp 8556840001.</p><button class="btn s" id="rf">Check status</button></div></main>`;wire();$('#rf').onclick=load}
+
+/* ---------- dashboard ---------- */
+const TABS=[['dash','Dashboard'],['rep','Detailed report'],['paths','Career analysis'],['in','India colleges'],['ab','Abroad colleges'],['app','Abroad applications'],['lib','Career library'],['boost','Career boosters']];
+const LINKS={in:LINK,ab:LINK,app:LINK,lib:LINK+'/global-career-library/',boost:LINK};
+function viewDash(){const D=S.data,R=D.result,st=D.student,fav=R.paths.find(p=>p.id===(D.favourite||R.favourite))||R.paths[0];
+ const ini=(S.coun&&S.coun.name||'NS').split(/\s+/).map(w=>w[0]).slice(0,2).join('');
+ let body='';
+ if(S.tab==='dash'){const t3=R.paths.filter(p=>p.scenario!=='Not open').slice(0,3);
+  body=`<div class="card" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><div class="ring" style="background:conic-gradient(var(--gold) ${fav.psy}%,#0b1030 0)"><div class="ring" style="width:76px;height:76px;background:#12183d">${fav.psy}%</div></div>
+  <div style="flex:1;min-width:220px"><h1>${esc(st.name.split(' ')[0])}, your future is taking shape</h1><p class="mute">Your best-fit career path right now</p><h2 class="gold">${esc(fav.name)}</h2><span class="pill" style="background:#1f7a55">${esc(fav.scenario)}</span></div></div>
+  <div class="grid"><div class="card"><h3>Top career paths</h3>${t3.map(p=>`<p><b>${esc(p.name)}</b><br><span class="mute">${p.psy}% interest fit · ${p.skills}% skills fit · ${esc(p.scenario)}</span></p>`).join('')}</div>
+  <div class="card"><h3>Top 4 clusters</h3>${R.top4.map(id=>{const c=R.clusters.find(x=>x.id===id);return `<p>${esc(c.name)} <b class="gold">${c.score}%</b></p>`}).join('')}</div>
+  <div class="card"><h3>Your counsellor</h3><div class="cc">${S.coun&&S.coun.photo?`<img src="${esc(S.coun.photo)}">`:`<div class="av">${esc(ini)}</div>`}<div><b>${esc(S.coun?S.coun.name:'Dr Vibhuti Jasrotia')}</b><div class="mute">${esc(S.coun?S.coun.title:'Career Counsellor, NavaSetu')}</div></div></div><p><a class="btn s" style="display:inline-block;text-decoration:none;margin-top:6px" target="_blank" href="${BOOK}">Book 15 min</a> <a href="https://wa.me/918556840001" target="_blank">WhatsApp</a> · <a href="tel:8556840001">Call</a></p>${D.note?`<p class="mute">Counsellor's note: ${esc(D.note)}</p>`:''}</div></div>
+  <div class="card"><h3>Next steps</h3><ul><li>Read your <a href="#" data-go="rep">detailed report</a> with your parents.</li><li>See all matches under <a href="#" data-go="paths">Career analysis</a>.</li><li>Book a counselling session to plan subjects, courses and exams.</li></ul></div>`}
+ else if(S.tab==='rep')body=`<div class="noprint" style="text-align:right;margin-bottom:10px"><button class="btn s" onclick="print()">Print / Save as PDF</button></div><style>${DView.CSS}</style><div class="rep">${DView.report(R,st,{favourite:D.favourite,lib:D.lib,counsellor:S.coun,logo:(window.Brand&&Brand.hasLogo)?Brand.logoUrl:''})}</div>`;
+ else if(S.tab==='paths'){const SCC={'Top Choice':'#1f7a55','Good Choice':'#4c9a2a',Optional:'#c99200',Develop:'#c26a00',Explore:'#3a6ea5',Avoid:'#b04a3a','Not open':'#777'};
+  body=`<div class="card"><h2>All career paths for you</h2>${R.paths.map(p=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${esc(p.name)}</b> <span class="pill" style="background:${SCC[p.scenario]}">${esc(p.scenario)}</span><div class="mute">${esc(p.clusterName)} · Interest ${p.psy}% · Skills ${p.skills}%</div></div>`).join('')}</div>`}
+ else body=`<div class="card"><h2>${TABS.find(t=>t[0]===S.tab)[1]}</h2><p class="mute">This section is being connected to NavaSetu's main website.</p><a class="btn" style="text-decoration:none;display:inline-block" target="_blank" href="${LINKS[S.tab]}">Open on NavaSetu</a></div>`;
+ app.innerHTML=(PREVIEW?'<div class="prev">Counsellor preview of the student dashboard</div>':'')+head()+`<div class="tabs">${TABS.map(t=>`<button data-t="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><main>${body}</main>`;wire();
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;viewDash();scrollTo(0,0)});app.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.go;viewDash();scrollTo(0,0)})}
+
+async function load(){try{
+ if(!token){location.replace('/career.html');return}
+ if(PREVIEW){const d=await api('/api/career/admin/detailed/'+encodeURIComponent(PREVIEW));S.data=d;if(!d.result){app.innerHTML=head()+'<main><div class="card">No report yet (status: '+esc(d.status)+').</div></main>';return}S.coun=d.counsellor||null;return viewDash()}
+ const [d,me]=await Promise.all([api('/api/career/detailed/me'),api('/api/career/me').catch(()=>({}))]);S.coun=me.counsellor;S.data=d;
+ if(d.status==='none')return viewRedeem();
+ if((d.status==='draft'||d.status==='returned')&&d.freeDone===false){location.replace('/career.html');return}
+ if(d.status==='draft'||d.status==='returned'){S.answers=Object.assign({},d.answers||{});if(S.sec===undefined||S.state==='load')S.sec=0;S.state='q';return viewQ()}
+ if(d.status==='submitted')return viewWait();
+ viewDash();
+}catch(e){if(e.message!=='signin')app.innerHTML=head()+'<main><div class="card err">'+esc(e.message)+'</div></main>'}}
+load();
+})();
+</script></body></html>
