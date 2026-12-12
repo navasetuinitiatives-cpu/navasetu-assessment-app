@@ -103,4 +103,12 @@ ok((await call('POST', '/leads/' + uKey + '/reset-code', {}, T2)).s === 404, 'a 
 const kidAkey = kidB.key;
 ok((await call('POST', '/leads/' + kidAkey + '/reset-code', {}, TA)).s === 400, 'a lead without a student login says so');
 globalThis.__lastReset = rc2.j.code;
+
+// ---- find a student and reset ----
+ok((await call('GET', '/students?q=re', null, TA)).j.students.length === 0, 'search needs 3 characters');
+const f1r = await call('GET', '/students?q=Reset Kid', null, TA); const f1 = f1r.j.students; ok(f1.length === 1 && f1[0].id === R1, 'admin finds a student by name');
+ok((await call('GET', '/students?q=Reset Kid', null, T2)).j.students.length === 0 && (await call('GET', '/students?q=Reset Kid', null, T1)).j.students.length === 1, 'counsellor finds only their own students');
+ok((await call('POST', '/students/' + R1 + '/reset-code', {}, T2)).s === 404, 'counsellor cannot reset another counsellor\'s student');
+const sr = await call('POST', '/students/' + R1 + '/reset-code', {}, T1); ok(sr.s === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(sr.j.code), 'counsellor resets their own student');
+ok((await call('POST', '/students/' + uid() + '/reset-code', {}, TA)).s === 400, 'unknown student says there is no login');
 console.log('\nMASTER ALL PASSED'); srv.close(); process.exit(0);

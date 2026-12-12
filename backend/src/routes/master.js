@@ -117,17 +117,40 @@ export function createMasterRouter(pool) {
     return k;
   }
   // A one-time code the student types on the login page to choose a new password (valid 3 days)
+  const issueReset = async (req, res, uid, leadKey) => {
+    const u = uid && (await pool.query("SELECT id, full_name FROM users WHERE id=$1 AND role='individual'", [uid])).rows[0];
+    if (!u) return res.status(400).json({ error: 'This student has not created a login yet, so there is no password to reset. They can register on the student page, or you can share their access code.' });
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let raw = ''; for (const b of crypto.randomBytes(8)) raw += A[b % A.length];
+    const code = raw.slice(0, 4) + '-' + raw.slice(4);
+    await pool.query("UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND used_at IS NULL", [u.id]);
+    await pool.query("INSERT INTO password_resets (user_id, code_hash, created_by, expires_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP + interval '3 days')", [u.id, crypto.createHash('sha256').update(raw).digest('hex'), req.user.userId]);
+    if (leadKey) await pool.query("INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,'note','out','Password reset code issued','A one-time reset code was generated for the student. It is valid for 3 days.',$2,$3)", [leadKey, req.user.userId, await myName(req)]);
+    res.json({ ok: true, code, validDays: 3, name: u.full_name || '' });
+  };
   router.post('/leads/:key/reset-code', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
     let uid = null;
     if (k.t === 'u') uid = k.id; else if (k.t === 'c') uid = ((await pool.query('SELECT user_id FROM cd_leads WHERE id=$1', [Number(k.id)])).rows[0] || {}).user_id;
-    if (!uid) return res.status(400).json({ error: 'This lead has no student login, so there is no password to reset.' });
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let raw = ''; for (const b of crypto.randomBytes(8)) raw += A[b % A.length];
-    const code = raw.slice(0, 4) + '-' + raw.slice(4);
-    await pool.query("UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND used_at IS NULL", [uid]);
-    await pool.query("INSERT INTO password_resets (user_id, code_hash, created_by, expires_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP + interval '3 days')", [uid, crypto.createHash('sha256').update(raw).digest('hex'), req.user.userId]);
-    await pool.query("INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,'note','out','Password reset code issued','A one-time reset code was generated for the student. It is valid for 3 days.',$2,$3)", [req.params.key, req.user.userId, await myName(req)]);
-    res.json({ ok: true, code, validDays: 3 });
+    else return res.status(400).json({ error: 'Teacher Wellness schools have no student login.' });
+    await issueReset(req, res, uid, req.params.key);
+  }));
+  // Find a student account by name, mobile, email or school roll login, then issue a reset code (counsellors: their own students only)
+  router.get('/students', wrap(async (req, res) => {
+    const q = cut(req.query.q, 80).trim().toLowerCase(); if (q.length < 3) return res.json({ students: [] });
+    const digits = q.replace(/\D/g, ''), like = '%' + q.replace(/[%_]/g, '') + '%', dl = digits.length >= 4 ? '%' + digits + '%' : '%\u0001%';
+    const users = (await pool.query("SELECT id, full_name, email, phone_number, assigned_to, created_at FROM users WHERE role='individual' AND (LOWER(COALESCE(full_name,'')) LIKE $1 OR LOWER(COALESCE(email,'')) LIKE $1 OR COALESCE(phone_number,'') LIKE $2)", [like, dl])).rows;
+    const lds = (await pool.query("SELECT id, user_id, class_label, assigned_to FROM cd_leads WHERE user_id IS NOT NULL AND (LOWER(COALESCE(student_name,'')) LIKE $1 OR COALESCE(mobile,'') LIKE $2)", [like, dl])).rows;
+    const all = [...users]; for (const l of lds) if (!all.some(u => u.id === l.user_id)) { const u = (await pool.query("SELECT id, full_name, email, phone_number, assigned_to, created_at FROM users WHERE id=$1 AND role='individual'", [l.user_id])).rows[0]; if (u) all.push(u); }
+    const rows = []; for (const u of all.slice(0, 25)) { const l = (await pool.query('SELECT class_label, assigned_to FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [u.id])).rows[0] || {}; rows.push({ ...u, class_label: l.class_label, lead_assigned: l.assigned_to }); }
+    rows.sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+    const mine = r => !isC(req) || r.assigned_to === req.user.userId || r.lead_assigned === req.user.userId;
+    res.json({ students: rows.filter(mine).slice(0, 10).map(r => ({ id: r.id, name: r.full_name || r.email, email: r.email, phone: r.phone_number || '', classLabel: r.class_label || '' })) });
+  }));
+  router.post('/students/:id/reset-code', wrap(async (req, res) => {
+    if (!UUID.test(req.params.id)) return res.status(400).json({ error: 'Bad student.' });
+    if (isC(req)) { const r = (await pool.query("SELECT assigned_to FROM users WHERE id=$1", [req.params.id])).rows[0], l = (await pool.query("SELECT assigned_to FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1", [req.params.id])).rows[0];
+      if (!r || (r.assigned_to !== req.user.userId && (!l || l.assigned_to !== req.user.userId))) return res.status(404).json({ error: 'Student not found.' }); }
+    await issueReset(req, res, req.params.id, 'u:' + req.params.id);
   }));
   router.get('/plans', wrap(async (req, res) => res.json({ plans: Object.values(PLANS).map(p => ({ key: p.key, name: p.name })), slots: SESSION_SLOTS, mail: mailConfigured() })));
 

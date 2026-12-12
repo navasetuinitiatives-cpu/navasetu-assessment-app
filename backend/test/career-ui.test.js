@@ -51,6 +51,15 @@ await post('/school-lead', { schoolCode: 'DEMO', roll: '17', resultCode: code, c
 w = await open('/career.html'); ok(w.document.getElementById('phone'), 'public demo mode still asks for parent phone + consent');
 // logo from the app's existing settings
 await pool.query("UPDATE platform_settings SET logo_data=$1, logo_mime='image/png' WHERE id=1", [Buffer.alloc(300, 7).toString('base64')]);
+for (const url of ['/career.html', '/career.html?school=DEMO']) {
+  w = await open(url); w.document.getElementById('tablogin').click(); await wait(100);
+  const fg = w.document.getElementById('forgot'); ok(!!fg, 'Forgot password link is on the login page (' + url + ')'); fg.click(); await wait(100);
+  ok(!!w.document.getElementById('rcode') && !!w.document.getElementById('rpw') && /Forgot your password/.test(w.document.getElementById('app').textContent), 'clicking Forgot password opens the reset form');
+  w.document.getElementById('rstback').click(); await wait(100); ok(!!w.document.getElementById('lpw') || !!w.document.getElementById('spw'), 'Back to log in returns to the login form');
+  w.document.getElementById('forgot').click(); await wait(100);
+  w.document.getElementById('rcode').value = 'ZZZZ-ZZZZ'; w.document.getElementById('rpw').value = 'newpass1'; w.document.getElementById('rstgo').click(); await wait(500);
+  ok(/not valid|expired/.test(w.document.getElementById('err').textContent), 'a wrong code shows a clear message');
+}
 w = await open('/career.html?school=DEMO'); ok(w.document.querySelector('header.top img[data-brand-logo]'), 'logo uploaded in HR Panel replaces the crest in the student app');
 await pool.query('UPDATE platform_settings SET logo_data=NULL');
 

@@ -83,8 +83,27 @@
 
   /* ---------------- Leads tab: the master sheet ---------------- */
   const F = { category: '', counsellor: '', stage: '', q: '' };
+    function showReset(name, contact, r, after) {
+    const link = location.origin + '/career.html';
+    const msg = 'Hello! Here is your NavaSetu password reset code: ' + r.code + '. Open ' + link + ', tap "Forgot password?" and enter this code with your new password. It works once and is valid for ' + r.validDays + ' days. NavaSetu Initiatives, 8448835109';
+    const w = tel(contact) ? 'https://wa.me/91' + tel(contact) + '?text=' + encodeURIComponent(msg) : '';
+    const m = modal(`<h2 style="margin-top:0">Reset code for ${esc(name)}</h2><div style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center;background:#F9FAFB;border:1px dashed var(--gold);border-radius:10px;padding:.8rem;margin:.5rem 0">${esc(r.code)}</div><p class="muted">Give this to the student. It works once and is valid for ${r.validDays} days. It is shown only now; it is not saved anywhere readable.</p><textarea rows="4" readonly>${esc(msg)}</textarea><div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap">${w ? `<a class="btn" style="margin:0;text-decoration:none" target="_blank" href="${w}">Send on WhatsApp</a>` : ''}<button class="btn secondary" id="rcCopy" style="margin:0">Copy message</button><button class="btn secondary" id="rcX" style="margin:0 0 0 auto">Close</button></div>`);
+    m.querySelector('#rcX').onclick = () => { m.remove(); if (after) after(); }; m.querySelector('#rcCopy').onclick = () => { try { navigator.clipboard.writeText(msg); m.querySelector('#rcCopy').textContent = 'Copied'; } catch (e) { /* ignore */ } };
+  }
+  function resetCard() {
+    const root = document.getElementById('masterRoot'); if (!root || document.getElementById('rstCard')) return;
+    const c = document.createElement('div'); c.id = 'rstCard'; c.className = 'card'; c.style.padding = '1rem';
+    c.innerHTML = `<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><b>Reset a student's password</b><input id="rsQ" placeholder="Student name, mobile or email" style="flex:1;min-width:200px;width:auto"><button class="btn secondary" id="rsGo" style="margin:0">Find student</button></div><div id="rsOut" class="muted" style="margin-top:.5rem">Find the student, then generate a one-time code to give them. They enter it under "Forgot password?" on the student login page.</div>`;
+    root.parentNode.insertBefore(c, root);
+    const go = async () => { const out = c.querySelector('#rsOut'), q = c.querySelector('#rsQ').value.trim(); if (q.length < 3) { out.textContent = 'Type at least 3 characters.'; return; }
+      try { const r = await M('/students?q=' + encodeURIComponent(q));
+        out.innerHTML = r.students.length ? r.students.map(s => `<div style="display:flex;gap:.6rem;align-items:center;border-top:1px solid var(--border);padding:.4rem 0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>${esc(s.name)}</b> <span class="muted">${esc(s.classLabel ? 'Class ' + s.classLabel + ' · ' : '')}${esc(s.phone || s.email || '')}</span></div><button class="btn secondary rsDo" data-id="${s.id}" style="margin:0">Generate reset code</button></div>`).join('') : 'No student account found. If the student never registered, there is no password to reset.';
+        out.querySelectorAll('.rsDo').forEach(b => b.onclick = async () => { const s = r.students.find(x => x.id === b.dataset.id); try { const x = await M('/students/' + s.id + '/reset-code', J('POST', {})); showReset(s.name, s.phone, x); } catch (e) { alert(e.message); } });
+      } catch (e) { out.textContent = e.message; } };
+    c.querySelector('#rsGo').onclick = go; c.querySelector('#rsQ').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
   window.masterLoad = async function () {
-    const root = document.getElementById('masterRoot'); if (!root) return;
+    const root = document.getElementById('masterRoot'); if (!root) return; resetCard();
     try {
       if (!meta) meta = await M('/summary');
       if (!staff.length && isAdm()) staff = (await M('/staff')).staff;
@@ -182,7 +201,7 @@
       <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start"><div>
       <div class="card"><h3 style="margin-top:0">Contact and details</h3><table style="margin:0"><tr><td class="muted" style="width:34%">Mobile</td><td>${esc(d.contact || '—')}</td></tr><tr><td class="muted">Email</td><td>${esc(d.email || '—')}</td></tr>${d.fields.map(f => `<tr><td class="muted">${esc(f[0])}</td><td>${esc(f[1])}</td></tr>`).join('')}<tr><td class="muted">Added</td><td>${d.createdAt ? day(d.createdAt) : '—'}</td></tr></table>
-        ${d.classicUserId ? `<button class="btn secondary" id="lpClassic" style="margin-top:.75rem">Open full client record (reports, appointments)</button>` : ''}${d.schoolId ? `<button class="btn secondary" id="lpSchool" style="margin-top:.75rem">Open school roster and reports</button>` : ''}${d.loginUserId ? `<button class="btn secondary" id="lpReset" style="margin-top:.75rem">Reset student password</button>` : ''}</div>
+        ${d.classicUserId ? `<button class="btn secondary" id="lpClassic" style="margin-top:.75rem">Open full client record (reports, appointments)</button>` : ''}${d.schoolId ? `<button class="btn secondary" id="lpSchool" style="margin-top:.75rem">Open school roster and reports</button>` : ''}${(d.loginUserId || d.leadId || d.classicUserId) ? `<button class="btn secondary" id="lpReset" style="margin-top:.75rem">Reset student password</button>` : ''}</div>
       <div class="card"><h3 style="margin-top:0">Plan and notes</h3>
         <label>Plan taken</label><select id="lpPlan" ${planLocked ? 'disabled' : ''}><option value="">No plan noted</option>${plansCache.plans.map(p => `<option value="${p.key}" ${d.plan && d.plan.key === p.key ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         ${planLocked ? '<div class="muted">Set from the access code this client used.</div>' : '<button class="btn secondary" id="lpPlanSave" style="margin-top:.5rem">Save plan</button>'}
@@ -200,12 +219,7 @@
     const co = $('#lpCo'); if (co) co.onchange = async () => { try { await M('/leads/' + d.key + '/assign', J('PUT', { counsellorId: co.value || null })); reload(); } catch (e) { alert(e.message); reload(); } };
     if ($('#lpReset')) $('#lpReset').onclick = async () => {
       if (!confirm('Generate a one-time reset code for ' + d.name + '? Any earlier unused code stops working.')) return;
-      try { const r = await M('/leads/' + d.key + '/reset-code', J('POST', {})); const link = location.origin + '/career.html';
-        const msg = 'Hello! Here is your NavaSetu password reset code: ' + r.code + '. Open ' + link + ', tap "Forgot password?" and enter this code with your new password. It works once and is valid for ' + r.validDays + ' days. NavaSetu Initiatives, 8448835109';
-        const w = tel(d.contact) ? 'https://wa.me/91' + tel(d.contact) + '?text=' + encodeURIComponent(msg) : '';
-        const m = modal(`<h2 style="margin-top:0">Reset code for ${esc(d.name)}</h2><div style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center;background:#F9FAFB;border:1px dashed var(--gold);border-radius:10px;padding:.8rem;margin:.5rem 0">${esc(r.code)}</div><p class="muted">Give this to the student. It works once and is valid for ${r.validDays} days. It is shown only now. It is also noted in the communication history (the code itself is not saved).</p><textarea rows="4" readonly>${esc(msg)}</textarea><div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap">${w ? `<a class="btn" style="margin:0;text-decoration:none" target="_blank" href="${w}">Send on WhatsApp</a>` : ''}<button class="btn secondary" id="rcCopy" style="margin:0">Copy message</button><button class="btn secondary" id="rcX" style="margin:0 0 0 auto">Close</button></div>`);
-        m.querySelector('#rcX').onclick = () => { m.remove(); reload(); }; m.querySelector('#rcCopy').onclick = () => { try { navigator.clipboard.writeText(msg); m.querySelector('#rcCopy').textContent = 'Copied'; } catch (e) { /* ignore */ } };
-      } catch (e) { alert(e.message); } };
+      try { const r = await M('/leads/' + d.key + '/reset-code', J('POST', {})); showReset(d.name, d.contact, r, reload); } catch (e) { alert(e.message); } };
     if ($('#lpClassic')) $('#lpClassic').onclick = () => { closeLeadPage(); openLeadDetail(d.classicUserId); };
     if ($('#lpSchool')) $('#lpSchool').onclick = () => { showTab('schools'); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.id === 'navSchools')); openSchool(d.schoolId); };
     if ($('#lpDel')) $('#lpDel').onclick = async () => { try { if (await permDelete('/master/leads/' + d.key, `Permanently delete "${d.name}" and everything attached to it?`)) closeLeadPage(); } catch (e) { alert(e.message); } };
