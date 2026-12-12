@@ -36,7 +36,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   router.post('/code/check', wrap(async (req, res) => {
     if (hit('cck:' + req.ip, 120, 3600e3)) return fail(res, 429, 'Too many attempts. Please try again later.');
     const c = await usable((req.body || {}).code);
-    if (!c) return fail(res, 400, 'This code is not valid or has already been used. Please check it, or call NavaSetu on 8556840001.');
+    if (!c) return fail(res, 400, 'This code is not valid or has already been used. Please check it, or call NavaSetu on 8448835109.');
     res.json({ ok: true, classLabel: c.class_label || '' });
   }));
 
@@ -48,9 +48,9 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const existing = await lastDetailed(lead.id);
     if (existing) return res.json({ status: existing.status });
     const c = await usable((req.body || {}).code);
-    if (!c) return fail(res, 400, 'This code is not valid or has already been used. Please check it, or contact NavaSetu on 8556840001.');
+    if (!c) return fail(res, 400, 'This code is not valid or has already been used. Please check it, or contact NavaSetu on 8448835109.');
     const cls = String(lead.class_label).split('-')[0], band = bandOfClass(cls);
-    if (!band) return fail(res, 400, 'Your class is not set. Please contact NavaSetu on 8556840001.');
+    if (!band) return fail(res, 400, 'Your class is not set. Please contact NavaSetu on 8448835109.');
     if (c.class_label && c.class_label !== cls) return fail(res, 400, 'This code was issued for Class ' + c.class_label + '.');
     const claim = await pool.query('UPDATE cd_codes SET uses = uses + 1, redeemed_at = CURRENT_TIMESTAMP, used_by_lead = $2 WHERE id=$1 AND uses < max_uses AND status=$3 RETURNING id', [c.id, lead.id, 'issued']);
     if (!claim.rows[0]) return fail(res, 400, 'This code has already been used.');

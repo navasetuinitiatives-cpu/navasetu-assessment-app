@@ -86,9 +86,17 @@ const w4 = await open('/career.html?review=sub:' + subRow.id); ok(w4.document.ge
   await fetch(base + '/api/career/lead', { method: 'POST', headers: H(ST), body: JSON.stringify({ studentName: 'Dash Kid', schoolName: 'Hill School', classLabel: 'IX', parentName: 'Parent X', parentPhone: '9811100022', consentAt: new Date().toISOString(), topAreas: [], answers: sd.answers }) });
   const w5 = await open('/career.html', w0 => w0.localStorage.setItem('ns_career_token', ST)); await wait(500);
   const t5 = w5.document.getElementById('app').textContent;
-  ok(t5.includes('Your top career matches') && t5.includes('eduWatch') && t5.includes('Your counsellor') && t5.includes('Dr Vibhuti Jasrotia') && !t5.includes('Ask anything') && t5.includes('Career library') && !/Exams/.test(t5) && t5.includes('Dash, your future'), 'logged-in student lands on the dashboard');
+  ok(t5.includes('Your top career matches') && t5.includes('Your counsellor') && t5.includes('Dr Vibhuti Jasrotia') && t5.includes('Connect with us to find the plan that suits you') && t5.includes('Already have an access code?') && t5.includes('8448835109') && !/Career library|Career boosters|EduWatch|eduWatch|Ask anything|India colleges|Abroad colleges/i.test(t5) && t5.includes('Dash, your future'), 'logged-in student lands on a lean dashboard: no library, boosters, EduWatch or colleges');
   ok(w5.document.getElementById('logoutLink').style.display !== 'none', 'dashboard shows log out');
   w5.document.querySelector('.dsh .gbtn[data-nav="report"]').click(); await wait(200);
-  ok(w5.document.getElementById('app').textContent.includes('Your interest profile'), 'dashboard opens the full report');
+  const ap = w5.document.getElementById('app'), rt = ap.textContent;
+  ok(rt.includes('Your top 5 career areas') && rt.includes('What you enjoy most') && rt.includes('Your strengths') && rt.includes('What drives you and how you learn'), 'dashboard opens the lean free snapshot');
+  ok(!rt.includes('Based on your answers to') && !/\bpaid\b/i.test(rt), 'no question counts and no "paid" wording');
+  ok(rt.includes('Go deeper: your full career roadmap') && ['Detailed report', 'Your dashboard', 'Career library', 'Career boosters', 'Admissions', 'EduWatch'].every(x => [...ap.querySelectorAll('.gdtabs button')].some(b => b.textContent === x)), 'preview tabs include the report, dashboard, library, boosters, admissions and EduWatch');
+  ok(ap.querySelectorAll('#gd_rep .shot').length === 11 && /OLD EDITION/.test(ap.querySelector('#gd_ew').textContent) && /SAMPLE REPORT/.test(ap.querySelector('#gd_rep').textContent), 'full sample report pages and the old EduWatch edition are marked as previews');
+  ok(!ap.querySelector('a[href*="global-career-library"],a[href*="career-boosters"]'), 'no live links to the library or boosters from the free page');
+  ok(rt.includes('Connect with us to find the plan that suits you') && rt.includes('8556840001') && !rt.includes('Based on'), 'free page invites a consultation and shows both numbers');
+  w5.document.querySelector('[data-gd="ew"]').click();
+  ok(w5.document.getElementById('gd_ew').classList.contains('on') && !w5.document.getElementById('gd_rep').classList.contains('on'), 'preview tabs switch');
 }
 console.log('\nUI TESTS PASSED'); srv.close(); process.exit(0);
