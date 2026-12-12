@@ -71,6 +71,56 @@
     input, select, textarea { font-size:16px; }
     .mdl > div { padding:1rem; }
   }
+  /* ---------- pastel theme: every section has its own colour, and cards inside a page cycle through softer shades ---------- */
+  :root { --ink:#1F2A44; --soft-bg:#F3F5FC; --pr:#5B6BD6; --pr-d:#4654BA; }
+  body { background:var(--soft-bg); color:var(--ink); }
+  header { background:linear-gradient(95deg,#D9E7FF 0%,#E7DEFF 52%,#FFE3EE 100%); color:var(--ink); border-bottom:3px solid var(--gold); box-shadow:0 2px 10px rgba(91,107,214,.12); }
+  header h1 { color:#1E2A78; letter-spacing:.02em; }
+  header #loggedInAs { color:#475569 !important; }
+  nav { background:#fff; box-shadow:0 2px 8px rgba(31,42,68,.06); gap:.25rem; }
+  nav button { border-bottom-width:4px; border-radius:10px 10px 0 0; position:relative; font-weight:500; }
+  nav button::before { content:''; display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--nc,#cbd5e1); margin-right:.45rem; }
+  nav button:hover { background:var(--nt,#f1f5f9); color:var(--ink); }
+  nav button.active { background:var(--nt,#f1f5f9); border-bottom-color:var(--nc,var(--gold)); color:var(--ink); }
+  #navHome,nav button:nth-child(1){--nc:#6FA8EE;--nt:#E6F1FF} #navLeads{--nc:#9C8AE8;--nt:#EEE9FF} #navSchools{--nc:#52BE92;--nt:#E3F7EE} #navCareer{--nc:#F2A65E;--nt:#FFF0E0}
+  nav button:nth-child(5){--nc:#E67FA0;--nt:#FFE8EF} #navOrders{--nc:#DDB63F;--nt:#FFF7D9} #navStaff{--nc:#4DB6C4;--nt:#E0F5F8} nav button:last-child{--nc:#9A93C0;--nt:#EFEDF7}
+  section.active { border-radius:16px; padding:1rem; background:var(--tint,transparent); }
+  #tab-home{--tint:#EAF3FF;--accent:#6FA8EE} #tab-leads{--tint:#F1EDFF;--accent:#9C8AE8} #tab-schools{--tint:#E8F8F1;--accent:#52BE92} #tab-career{--tint:#FFF4E8;--accent:#F2A65E}
+  #tab-calendar{--tint:#FFEDF2;--accent:#E67FA0} #tab-orders{--tint:#FFF9E0;--accent:#DDB63F} #tab-admins{--tint:#E6F7F9;--accent:#4DB6C4} #tab-settings{--tint:#F2F0F9;--accent:#9A93C0}
+  section .card { border:1px solid rgba(31,42,68,.07); border-top:4px solid var(--ca,var(--accent,#9C8AE8)); border-radius:14px; box-shadow:0 3px 12px rgba(31,42,68,.06); }
+  section .card:nth-of-type(6n+1){--ca:var(--accent)} section .card:nth-of-type(6n+2){--ca:#8FB8F2} section .card:nth-of-type(6n+3){--ca:#F5A9C0}
+  section .card:nth-of-type(6n+4){--ca:#7ED3B2} section .card:nth-of-type(6n+5){--ca:#F6C177} section .card:nth-of-type(6n+6){--ca:#B7A5F0}
+  .card h2, .card h3 { color:#1E2A78; display:flex; align-items:center; gap:.5rem; }
+  .card h2::before, .card h3::before { content:''; width:.35rem; height:1.05em; border-radius:4px; background:var(--ca,var(--accent,#9C8AE8)); flex:none; }
+  .card .card { box-shadow:none; background:#FBFCFF; }
+  button.btn { background:var(--pr); border-radius:9px; font-weight:600; box-shadow:0 2px 6px rgba(91,107,214,.25); transition:background .15s, transform .1s; }
+  button.btn:hover { background:var(--pr-d); transform:translateY(-1px); }
+  button.btn.secondary { background:#F1EEFF; color:#3B3F8C; border:1px solid #D9D2FF; box-shadow:none; }
+  button.btn.secondary:hover { background:#E6E0FF; }
+  button.btn.danger { background:#F07A8B; color:#fff; border:none; }
+  button.btn.secondary.danger { background:#FFE9EC; color:#B4233A; border:1px solid #FFC9D1; }
+  input, select, textarea { background:#FDFDFF; border:1px solid #D8DCEF; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent,#9C8AE8); box-shadow:0 0 0 3px rgba(156,138,232,.2); }
+  table { background:#fff; border-radius:10px; overflow:hidden; }
+  thead th, th { background:color-mix(in srgb, var(--accent,#9C8AE8) 18%, #fff); color:#33407A; border-bottom:2px solid color-mix(in srgb, var(--accent,#9C8AE8) 45%, #fff); }
+  tbody tr:nth-child(even) td { background:#FAFBFF; } tbody tr:hover td { background:color-mix(in srgb, var(--accent,#9C8AE8) 10%, #fff); }
+  td { border-bottom:1px solid #EEF0F8; }
+  .muted { color:#64708F; }
+  .chip, .pill { letter-spacing:.01em; }
+  .blob { border:1px solid rgba(31,42,68,.07); border-top:5px solid var(--bc,#8FB8F2); box-shadow:0 3px 12px rgba(31,42,68,.06); }
+  .blob:nth-child(6n+1){--bc:#8FB8F2;background:#F3F8FF} .blob:nth-child(6n+2){--bc:#B7A5F0;background:#F6F2FF} .blob:nth-child(6n+3){--bc:#7ED3B2;background:#F0FBF6}
+  .blob:nth-child(6n+4){--bc:#F6C177;background:#FFF8EC} .blob:nth-child(6n+5){--bc:#F5A9C0;background:#FFF3F7} .blob:nth-child(6n+6){--bc:#7FCBD6;background:#F0FAFB}
+  .catb { background:#fff; border:1px solid #D8DCEF; color:#3B3F8C; } .catb.on { background:var(--pr); border-color:var(--pr); color:#fff; }
+  .catb:nth-child(2).on{background:#8E7CE0} .catb:nth-child(3).on{background:#4FB88A} .catb:nth-child(4).on{background:#E58F3C} .catb:nth-child(5).on{background:#DC6C93}
+  .fbar { background:rgba(255,255,255,.7); border-radius:12px; padding:.5rem .6rem; }
+  .leadTabBtn.active { border-bottom-color:var(--accent); } .activityItem { border-bottom:1px dashed #DDE1F3; }
+  .mdl > div { border-top:6px solid #9C8AE8; box-shadow:0 18px 50px rgba(31,42,68,.3); }
+  .calGrid .calDay { background:#fff; border-color:#E3E6F5; } .calGrid .calDay:hover { background:#FFF1F6; } .calGrid .calDay.today { background:#FFF9E0; border-color:#DDB63F; }
+  .calGrid .calDow { background:#FFE8EF; border-radius:6px; color:#A8456A; }
+  .calGrid .calDot { background:#E67FA0; }
+  .dangerZone { background:#FFF1F2; border-color:#FFC9D1; }
+  #loginScreen { background:#fff; border-radius:16px; padding:1.5rem; border-top:5px solid #9C8AE8; box-shadow:0 10px 30px rgba(91,107,214,.18); }
+  @media (max-width:760px) { section.active { padding:.5rem; border-radius:12px; } nav button::before { display:none; } }
 </style>
 </head>
 <body>
@@ -101,7 +151,7 @@
     <button id="navSchools" onclick="showTab('schools')">Teacher Wellness B2B</button>
     <button id="navCareer" onclick="showTab('career')">Career Discovery</button>
     <button onclick="showTab('calendar')">Calendar</button>
-    <button id="navOrders" onclick="showTab('orders')">Payments</button>
+    
     <button id="navStaff" onclick="showTab('admins')">Staff</button>
     <button onclick="showTab('settings')">Settings</button>
   </nav>
@@ -131,7 +181,7 @@
         </div>
         <div id="masterRoot"><p class="muted">Loading…</p></div>
       </div>
-      <div class="card">
+      <div class="card" style="display:none">
         <h2 style="margin:0;">SSB Free Test Leads</h2>
         <p class="muted">Visitors who took the free SSB snapshot test (no account created) — not yet real CRM leads. Convert the promising ones.</p>
         <table>
@@ -156,8 +206,7 @@
     </section>
 
     <section id="tab-schools">
-      <div class="card" id="schoolListView">
-        <h2>Teacher Wellness B2B — add a school</h2>
+      <details class="card" id="schoolListView"><summary style="cursor:pointer;font-weight:700;font-size:1.05rem;color:#1E2A78">+ Add a school</summary>
         <label>School Name</label><input id="schoolName">
         <label>District</label><input id="schoolDistrict" placeholder="e.g. Pune">
         <label>State</label><input id="schoolState" placeholder="e.g. Maharashtra">
@@ -167,7 +216,7 @@
         <label>Email ID</label><input id="schoolContactEmail" type="email">
         <label>Designation</label><input id="schoolContactDesignation" placeholder="e.g. Principal">
         <button class="btn" onclick="createSchool()">Create School</button>
-      </div>
+      </details>
       <div class="card" id="schoolListTableCard">
         <h2>Teacher Wellness schools</h2>
         <table>
@@ -257,7 +306,7 @@
       </div>
     </section>
 
-    <section id="tab-orders">
+    <section id="tab-orders" style="display:none!important">
       <div class="card">
         <h2>Orders — Manual Payment Release</h2>
         <p class="muted">Razorpay isn't connected yet for this pilot. When a payment is received outside the portal, mark the order paid here to release the report.</p>
@@ -321,16 +370,6 @@
 
       <div id="adminOnlySettings" style="display:none;">
         <div class="card">
-          <h2>Organization Profile</h2>
-          <p class="muted">Shown on invoices/reports where applicable and kept here for reference.</p>
-          <label>Organization Name</label><input id="orgName">
-          <label>Address</label><textarea id="orgAddress" rows="2"></textarea>
-          <label>GST Number</label><input id="orgGst">
-          <button class="btn" onclick="saveOrgSettings()">Save Organization Details</button>
-          <p class="muted" id="orgSaveResult"></p>
-        </div>
-
-        <div class="card">
           <h2>Crest / logo</h2>
           <p class="muted">Upload the NavaSetu crest once. It is used on this panel, every report, the student dashboards and invoices.</p>
           <input type="file" id="logoFile" accept="image/*">
@@ -339,6 +378,17 @@
         </div>
 
         <div class="card" id="delPwCard"></div>
+
+        <details class="card" id="advSettings"><summary style="cursor:pointer;font-weight:700;font-size:1.05rem;color:#1E2A78">Advanced: organization details, backup and erasing data</summary><div style="margin-top:1rem">
+        <div class="card">
+          <h2>Organization Profile</h2>
+          <p class="muted">Shown on invoices/reports where applicable and kept here for reference.</p>
+          <label>Organization Name</label><input id="orgName">
+          <label>Address</label><textarea id="orgAddress" rows="2"></textarea>
+          <label>GST Number</label><input id="orgGst">
+          <button class="btn" onclick="saveOrgSettings()">Save Organization Details</button>
+          <p class="muted" id="orgSaveResult"></p>
+        </div>
 
         <div class="card">
           <h2>Backup &amp; Restore</h2>
@@ -367,6 +417,7 @@
           <button class="btn danger" onclick="clearTrialData()">Clear Trial Data</button>
           <p class="muted" id="clearDataResult"></p>
         </div>
+      </div></details>
       </div>
     </section>
 
@@ -472,7 +523,7 @@ function enterApp() {
 function applyRoleVisibility() {
   const isCounsellor = currentAdmin && currentAdmin.role === 'counsellor';
   document.getElementById('navSchools').style.display = isCounsellor ? 'none' : '';
-  document.getElementById('navOrders').style.display = isCounsellor ? 'none' : '';
+  const _no = document.getElementById('navOrders'); if (_no) _no.style.display = 'none';
   document.getElementById('navStaff').style.display = isCounsellor ? 'none' : '';
   document.getElementById('adminOnlySettings').style.display = isCounsellor ? 'none' : 'block';
   document.getElementById('newLeadCounsellorWrap').style.display = isCounsellor ? 'none' : 'block';
