@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware/auth.js';
 import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
 import { sendLeadMail, mailConfigured } from '../utils/leadMail.js';
+import crypto from 'crypto';
 import { PLANS, planOf, journey, SESSION_SLOTS } from '../utils/plans.js';
 
 export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
@@ -115,6 +116,19 @@ export function createMasterRouter(pool) {
     if (o === undefined || (isC(req) && o !== req.user.userId)) { res.status(404).json({ error: 'Lead not found.' }); return null; }
     return k;
   }
+  // A one-time code the student types on the login page to choose a new password (valid 3 days)
+  router.post('/leads/:key/reset-code', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    let uid = null;
+    if (k.t === 'u') uid = k.id; else if (k.t === 'c') uid = ((await pool.query('SELECT user_id FROM cd_leads WHERE id=$1', [Number(k.id)])).rows[0] || {}).user_id;
+    if (!uid) return res.status(400).json({ error: 'This lead has no student login, so there is no password to reset.' });
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let raw = ''; for (const b of crypto.randomBytes(8)) raw += A[b % A.length];
+    const code = raw.slice(0, 4) + '-' + raw.slice(4);
+    await pool.query("UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND used_at IS NULL", [uid]);
+    await pool.query("INSERT INTO password_resets (user_id, code_hash, created_by, expires_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP + interval '3 days')", [uid, crypto.createHash('sha256').update(raw).digest('hex'), req.user.userId]);
+    await pool.query("INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,'note','out','Password reset code issued','A one-time reset code was generated for the student. It is valid for 3 days.',$2,$3)", [req.params.key, req.user.userId, await myName(req)]);
+    res.json({ ok: true, code, validDays: 3 });
+  }));
   router.get('/plans', wrap(async (req, res) => res.json({ plans: Object.values(PLANS).map(p => ({ key: p.key, name: p.name })), slots: SESSION_SLOTS, mail: mailConfigured() })));
 
   router.get('/leads/:key/detail', wrap(async (req, res) => {
@@ -123,7 +137,7 @@ export function createMasterRouter(pool) {
     const out = { key, category: '', name: '', stage: 'fresh_lead', fields: [], contact: '', email: '', assignedTo: null, plan: null, note: meta.note || '', reports: {}, sessions: null };
     if (k.t === 'u') {
       const u = (await pool.query('SELECT id, full_name, email, phone_number, city, state, lead_status, assigned_to, created_at FROM users WHERE id=$1', [k.id])).rows[0];
-      Object.assign(out, { category: 'individual', name: u.full_name || u.email, stage: normStage(u.lead_status), contact: u.phone_number || '', email: u.email || '', assignedTo: u.assigned_to, createdAt: u.created_at, classicUserId: u.id });
+      Object.assign(out, { category: 'individual', name: u.full_name || u.email, stage: normStage(u.lead_status), contact: u.phone_number || '', email: u.email || '', assignedTo: u.assigned_to, createdAt: u.created_at, classicUserId: u.id, loginUserId: u.id });
       out.fields = [['Location', [u.city, u.state].filter(Boolean).join(', ')]];
     } else if (k.t === 's') {
       const s = (await pool.query('SELECT * FROM schools WHERE id=$1', [k.id])).rows[0];
@@ -131,7 +145,7 @@ export function createMasterRouter(pool) {
       out.fields = [['District / State', [s.district, s.state].filter(Boolean).join(', ')], ['Contact person', s.contact_name], ['School code', s.school_code]];
     } else {
       const l = (await pool.query('SELECT l.*, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id=l.school_id WHERE l.id=$1', [Number(k.id)])).rows[0];
-      Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: normStage(l.status), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id });
+      Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: normStage(l.status), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id, loginUserId: l.user_id || null });
       out.fields = [['Class', l.class_label], ['School', l.school_label || l.school_name], ['Parent / contact', l.contact_name], ['Stream', l.stream], ['Source', l.source === 'school' ? 'School link' : l.source === 'manual' ? 'Added by staff' : 'Free career app']];
       if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
       const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1 ORDER BY id DESC LIMIT 1', [l.id])).rows[0];

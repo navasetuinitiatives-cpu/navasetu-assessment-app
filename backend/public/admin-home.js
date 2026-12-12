@@ -16,6 +16,7 @@
   /* ---------------- Home: one blob per counsellor ---------------- */
   const css = `<style>
   .blobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem;margin-top:1rem}
+  @media(max-width:760px){.blobs{grid-template-columns:1fr 1fr;gap:.6rem}.blob{padding:.8rem}.fbar{flex-wrap:wrap}.fbar>*{flex:1 1 140px}}
   .blob{background:#fff;border:1px solid var(--border);border-radius:18px;padding:1.1rem;cursor:pointer;text-align:center;transition:box-shadow .15s,transform .15s}
   .blob:hover{box-shadow:0 6px 20px rgba(10,14,39,.12);transform:translateY(-2px);border-color:var(--gold)}
   .blob .ph{width:84px;height:84px;border-radius:50%;margin:0 auto .5rem;border:3px solid var(--gold);object-fit:cover;display:flex;align-items:center;justify-content:center;background:#EEF1FB;color:var(--primary);font-weight:700;font-size:1.6rem}
@@ -181,7 +182,7 @@
       <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start"><div>
       <div class="card"><h3 style="margin-top:0">Contact and details</h3><table style="margin:0"><tr><td class="muted" style="width:34%">Mobile</td><td>${esc(d.contact || '—')}</td></tr><tr><td class="muted">Email</td><td>${esc(d.email || '—')}</td></tr>${d.fields.map(f => `<tr><td class="muted">${esc(f[0])}</td><td>${esc(f[1])}</td></tr>`).join('')}<tr><td class="muted">Added</td><td>${d.createdAt ? day(d.createdAt) : '—'}</td></tr></table>
-        ${d.classicUserId ? `<button class="btn secondary" id="lpClassic" style="margin-top:.75rem">Open full client record (reports, appointments)</button>` : ''}${d.schoolId ? `<button class="btn secondary" id="lpSchool" style="margin-top:.75rem">Open school roster and reports</button>` : ''}</div>
+        ${d.classicUserId ? `<button class="btn secondary" id="lpClassic" style="margin-top:.75rem">Open full client record (reports, appointments)</button>` : ''}${d.schoolId ? `<button class="btn secondary" id="lpSchool" style="margin-top:.75rem">Open school roster and reports</button>` : ''}${d.loginUserId ? `<button class="btn secondary" id="lpReset" style="margin-top:.75rem">Reset student password</button>` : ''}</div>
       <div class="card"><h3 style="margin-top:0">Plan and notes</h3>
         <label>Plan taken</label><select id="lpPlan" ${planLocked ? 'disabled' : ''}><option value="">No plan noted</option>${plansCache.plans.map(p => `<option value="${p.key}" ${d.plan && d.plan.key === p.key ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         ${planLocked ? '<div class="muted">Set from the access code this client used.</div>' : '<button class="btn secondary" id="lpPlanSave" style="margin-top:.5rem">Save plan</button>'}
@@ -197,6 +198,14 @@
     $('#lpBack').onclick = closeLeadPage;
     const st = $('#lpStage'); paint(st); st.onchange = async () => { try { await M('/leads/' + d.key + '/status', J('PUT', { stage: st.value })); paint(st); } catch (e) { alert(e.message); reload(); } };
     const co = $('#lpCo'); if (co) co.onchange = async () => { try { await M('/leads/' + d.key + '/assign', J('PUT', { counsellorId: co.value || null })); reload(); } catch (e) { alert(e.message); reload(); } };
+    if ($('#lpReset')) $('#lpReset').onclick = async () => {
+      if (!confirm('Generate a one-time reset code for ' + d.name + '? Any earlier unused code stops working.')) return;
+      try { const r = await M('/leads/' + d.key + '/reset-code', J('POST', {})); const link = location.origin + '/career.html';
+        const msg = 'Hello! Here is your NavaSetu password reset code: ' + r.code + '. Open ' + link + ', tap "Forgot password?" and enter this code with your new password. It works once and is valid for ' + r.validDays + ' days. NavaSetu Initiatives, 8448835109';
+        const w = tel(d.contact) ? 'https://wa.me/91' + tel(d.contact) + '?text=' + encodeURIComponent(msg) : '';
+        const m = modal(`<h2 style="margin-top:0">Reset code for ${esc(d.name)}</h2><div style="font-size:2rem;font-weight:700;letter-spacing:.2em;text-align:center;background:#F9FAFB;border:1px dashed var(--gold);border-radius:10px;padding:.8rem;margin:.5rem 0">${esc(r.code)}</div><p class="muted">Give this to the student. It works once and is valid for ${r.validDays} days. It is shown only now. It is also noted in the communication history (the code itself is not saved).</p><textarea rows="4" readonly>${esc(msg)}</textarea><div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap">${w ? `<a class="btn" style="margin:0;text-decoration:none" target="_blank" href="${w}">Send on WhatsApp</a>` : ''}<button class="btn secondary" id="rcCopy" style="margin:0">Copy message</button><button class="btn secondary" id="rcX" style="margin:0 0 0 auto">Close</button></div>`);
+        m.querySelector('#rcX').onclick = () => { m.remove(); reload(); }; m.querySelector('#rcCopy').onclick = () => { try { navigator.clipboard.writeText(msg); m.querySelector('#rcCopy').textContent = 'Copied'; } catch (e) { /* ignore */ } };
+      } catch (e) { alert(e.message); } };
     if ($('#lpClassic')) $('#lpClassic').onclick = () => { closeLeadPage(); openLeadDetail(d.classicUserId); };
     if ($('#lpSchool')) $('#lpSchool').onclick = () => { showTab('schools'); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.id === 'navSchools')); openSchool(d.schoolId); };
     if ($('#lpDel')) $('#lpDel').onclick = async () => { try { if (await permDelete('/master/leads/' + d.key, `Permanently delete "${d.name}" and everything attached to it?`)) closeLeadPage(); } catch (e) { alert(e.message); } };

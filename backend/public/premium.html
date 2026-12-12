@@ -12,6 +12,11 @@ header{background:#fff;border-bottom:3px solid var(--gold);padding:12px 20px}
 .sp{flex:1}a{color:var(--gold2)}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}.tabs button{background:#fff;border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:7px 14px;cursor:pointer;white-space:nowrap;font:500 .85rem Inter}.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 main{max-width:1000px;margin:0 auto;padding:18px 16px 30px}
+@media(min-width:900px){.tabs{padding-left:max(20px,calc((100% - 1240px)/2 + 24px))}.hd,.ct{max-width:1240px}main{max-width:1240px;padding:22px 24px 40px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.g2>*{margin-bottom:0!important}.g2>.hero,.g2>.tiles,.g2>.grid{grid-column:1/-1}
+.narrow{max-width:780px;margin:0 auto}}
+@media(min-width:1400px){.g2{grid-template-columns:repeat(3,minmax(0,1fr))}.g2>.hero,.g2>.tiles,.g2>.grid{grid-column:1/-1}}
+@media(max-width:560px){header{padding:10px 14px}.tabs{padding:8px 12px}.card{padding:14px}h1{font-size:1.5rem}.act{flex-wrap:wrap}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
 .hero{background:var(--navy);color:#fff;border-radius:16px;padding:20px;margin-bottom:14px}.hero .s{color:#E9D9A8;font-size:.85rem}.hero h1{color:#fff;margin:.1em 0 .3em}.hero .d{color:#D5DCEE;font-size:.88rem;margin-top:8px}
 .badge{display:inline-block;background:var(--gold);color:#fff;font-weight:600;font-size:.85rem;padding:5px 13px;border-radius:99px}
@@ -110,7 +115,7 @@ const fmtDay=d=>d?new Date(d+(String(d).length===10?'T00:00:00':'')).toLocaleDat
 function ewList(){const u=S.updates||[];return u.length?u.map(x=>{const c=EWC[x.category]||EWC.Career;return `<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><span class="tag" style="min-width:84px;text-align:center;background:${c[0]};color:${c[1]}">${esc(x.category)}</span>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.title)}</a>`:`<span>${esc(x.title)}</span>`}<small class="mute" style="margin-left:auto;white-space:nowrap">${agoD(x.at)}</small></div>`}).join(''):'<p class="mute">Fresh education news, exam dates and scholarships will appear here.</p>'}
 function ewCard(full){const e=S.ew||S.data&&S.data.eduwatch||{};
  return `<div class="card" style="background:#FBF7EA;border-color:#EAD9A8"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="margin:0">EduWatch</h3>${e.link?'<span class="tag" style="background:#fff;color:#8A5F0E">Latest edition</span>':''}</div><div style="font-weight:600;margin-top:4px">${esc(e.title||'Admissions, scholarships and exam updates')}</div><div class="mute" style="font-size:.85rem;margin-bottom:10px">Free for every NavaSetu student${e.at?' · added '+fmtDay(String(e.at).slice(0,10)):''}</div>
- ${e.link||e.channel?`<div class="act" style="margin:0 0 6px">${e.link?`<a class="btn" style="background:var(--navy);color:#fff" href="${esc(e.link)}" target="_blank" rel="noopener">Download PDF</a>`:''}${e.channel?`<a style="background:#fff;color:#1E6B57;border:1px solid #BFE3D5" href="${esc(e.channel)}" target="_blank" rel="noopener">Get it on WhatsApp</a>`:''}</div>`:''}
+ <div class="act" style="margin:0 0 6px">${e.link?`<a class="btn" style="background:var(--navy);color:#fff" href="${esc(e.link)}" target="_blank" rel="noopener" download>Download latest PDF</a>`:'<span class="mute" style="font-size:.85rem;flex-basis:100%">The latest edition will appear here as soon as it is published.</span>'}<a style="background:#fff;color:#1E6B57;border:1px solid #BFE3D5" href="${esc(e.channel||('https://wa.me/918448835109?text='+encodeURIComponent('Hello NavaSetu, please add me to the EduWatch WhatsApp updates for education news in India and abroad.')))}" target="_blank" rel="noopener">Join WhatsApp updates</a></div><div class="mute" style="font-size:.8rem">Education news from India and abroad: admissions, scholarships and exams.</div>
  ${full?ewList():''}</div>`}
 const CK='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.5l3 3 5-6" fill="none" stroke="#fff" stroke-width="2"/></svg>';
 function journeyCard(P){const J=P.journey,done=J.filter(x=>x.status==='done').length,next=J.findIndex(x=>x.status!=='done');
@@ -228,6 +233,7 @@ function viewDash(){const D=S.data,R=D.result,st=D.student,P=D.plan,fav=R.paths.
  else if(S.tab==='paths')body=anTabs()+(S.an==='explore'?viewExplore(R,st):viewAnalysis(R,st));
  else if(S.tab==='book')body=bookCard(); else if(S.tab==='ew')body=ewCard(true)
  else body='';
+ if(S.tab==='dash')body='<div class="g2">'+body+'</div>';else if(S.tab==='book'||S.tab==='ew')body='<div class="narrow">'+body+'</div>';
  app.innerHTML=(PREVIEW?'<div class="prev">Counsellor preview of the student dashboard</div>':'')+head()+`<div class="tabs">${TABS.map(t=>t[2]?`<a class="ext" href="${LINKS[t[0]]}" target="_blank" rel="noopener">${t[1]} &#8599;</a>`:`<button data-t="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><main>${body}</main>`+foot();wire();bookWire();anWire();
  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;viewDash();scrollTo(0,0)});app.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.go;viewDash();scrollTo(0,0)})}
 

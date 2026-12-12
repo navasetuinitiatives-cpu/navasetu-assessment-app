@@ -348,3 +348,14 @@ CREATE TABLE IF NOT EXISTS lead_events (id SERIAL PRIMARY KEY, lead_key TEXT NOT
 CREATE TABLE IF NOT EXISTS lead_meta (lead_key TEXT PRIMARY KEY, plan_key TEXT, note TEXT, updated_at TIMESTAMP DEFAULT now());
 CREATE INDEX IF NOT EXISTS idx_lead_comms_key ON lead_comms (lead_key);
 CREATE INDEX IF NOT EXISTS idx_lead_events_key ON lead_events (lead_key);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id SERIAL PRIMARY KEY,
+  user_id UUID NOT NULL,
+  code_hash TEXT NOT NULL,
+  created_by UUID,
+  expires_at TIMESTAMP NOT NULL,
+  used_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_hash ON password_resets(code_hash);

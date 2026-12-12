@@ -15,7 +15,7 @@
   nav { display:flex; gap:0.5rem; background:#fff; border-bottom:1px solid var(--border); padding:0 1.5rem; flex-wrap:wrap; }
   nav button { background:none; border:none; padding:0.9rem 1rem; cursor:pointer; font-size:0.9rem; color:#6B7280; border-bottom:3px solid transparent; }
   nav button.active { color:var(--primary); border-bottom-color:var(--gold); font-weight:600; }
-  main { padding:1.5rem; max-width:1100px; margin:0 auto; }
+  main { padding:1.25rem clamp(.75rem,2.5vw,2.5rem); max-width:1680px; margin:0 auto; }
   section { display:none; }
   section.active { display:block; }
   .card { background:#fff; border:1px solid var(--border); border-radius:8px; padding:1.5rem; margin-bottom:1.5rem; }
@@ -57,6 +57,20 @@
   .roleBadge.counsellor { background:#FCE7F3; color:#9D174D; }
   .dangerZone { border:1px solid var(--danger); border-radius:8px; padding:1.25rem; background:#FEF2F2; }
   .dangerZone h3 { color:var(--danger); margin-top:0; }
+  .card { overflow-wrap:anywhere; }
+  .tblwrap, .card > div[style*="overflow"] { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  @media (min-width:1100px) { .calGrid .calDay { min-height:96px; } th, td { padding:0.6rem 0.75rem; } }
+  @media (max-width:760px) {
+    header { padding:.7rem .9rem; } header h1 { font-size:1rem; }
+    nav { flex-wrap:nowrap; overflow-x:auto; padding:0 .5rem; -webkit-overflow-scrolling:touch; }
+    nav button { white-space:nowrap; padding:.8rem .75rem; flex:none; }
+    .card { padding:1rem; margin-bottom:1rem; border-radius:10px; }
+    table { font-size:.8rem; } th, td { padding:.4rem .35rem; }
+    main table { display:block; overflow-x:auto; white-space:nowrap; }
+    .calGrid { gap:.2rem; } .calGrid .calDay { min-height:48px; padding:.2rem; font-size:.7rem; }
+    input, select, textarea { font-size:16px; }
+    .mdl > div { padding:1rem; }
+  }
 </style>
 </head>
 <body>

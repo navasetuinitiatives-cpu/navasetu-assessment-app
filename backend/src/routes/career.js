@@ -294,6 +294,20 @@ export function createCareerRouter(pool) {
     fail(res, 401, 'Invalid login or password.');
   }));
 
+  // Student chooses a new password with the one-time code a counsellor generated for them (works for every kind of student login)
+  router.post('/reset-password', wrap(async (req, res) => {
+    const b = req.body || {}, raw = s(b.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''), pw = s(b.password, 100);
+    if (hit('rst:' + req.ip, 30, 3600e3)) return fail(res, 429, 'Too many attempts. Please try again later.');
+    if (raw.length !== 8) return fail(res, 400, 'Please enter the 8-character reset code from NavaSetu.');
+    if (pw.length < 6) return fail(res, 400, 'Please choose a password of at least 6 characters.');
+    const h = crypto.createHash('sha256').update(raw).digest('hex');
+    const r = (await pool.query('SELECT id, user_id FROM password_resets WHERE code_hash=$1 AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP', [h])).rows[0];
+    if (!r) return fail(res, 400, 'This code is not valid, has expired or was already used. Please ask NavaSetu for a new one on 8448835109.');
+    await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [r.user_id, await bcrypt.hash(pw, 10)]);
+    await pool.query('UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE id=$1', [r.id]);
+    res.json({ ok: true });
+  }));
+
   // eduWatch: short education updates the team posts; shown on every student's dashboard
   router.get('/updates', wrap(async (req, res) => {
     const rows = (await pool.query('SELECT id, category, title, link, created_at FROM cd_updates WHERE published = true ORDER BY created_at DESC, id DESC LIMIT 6')).rows;

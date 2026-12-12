@@ -89,4 +89,18 @@ globalThis.fetch = realFetch;
 ok(em.j.ok && sent.to[0] === 'p@x.com' && sent.from.includes('NavaSetu') && sent.text.includes('Your session is confirmed') && sent.text.includes('8448835109'), 'email goes out from NavaSetu with a signature');
 d = await call('GET', '/leads/' + kidB.key + '/detail', null, T2);
 ok(d.j.comms.some(c => c.type === 'email' && c.body.includes('To: p@x.com')), 'sent email is saved in the communication log');
+
+// ---- password reset code ----
+const R1 = uid(); await pool.query("INSERT INTO users (id,email,full_name,role,assigned_to) VALUES ($1,'r@x.com','Reset Kid','individual',$2)", [R1, C1]);
+const uKey = 'u:' + R1;
+const rc = await call('POST', '/leads/' + uKey + '/reset-code', {}, TA);
+ok(rc.s === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(rc.j.code), 'staff generates a reset code');
+const row = (await pool.query('SELECT * FROM password_resets WHERE user_id=$1 AND used_at IS NULL', [R1])).rows;
+ok(row.length === 1 && row[0].code_hash === crypto.createHash('sha256').update(rc.j.code.replace('-', '')).digest('hex') && !JSON.stringify(row).includes(rc.j.code), 'only a hash of the code is stored');
+const rc2 = await call('POST', '/leads/' + uKey + '/reset-code', {}, TA);
+ok((await pool.query('SELECT count(*)::int n FROM password_resets WHERE user_id=$1 AND used_at IS NULL', [R1])).rows[0].n === 1 && rc2.j.code !== rc.j.code, 'a new code cancels the earlier one');
+ok((await call('POST', '/leads/' + uKey + '/reset-code', {}, T2)).s === 404, 'a counsellor cannot reset a lead that is not theirs');
+const kidAkey = kidB.key;
+ok((await call('POST', '/leads/' + kidAkey + '/reset-code', {}, TA)).s === 400, 'a lead without a student login says so');
+globalThis.__lastReset = rc2.j.code;
 console.log('\nMASTER ALL PASSED'); srv.close(); process.exit(0);

@@ -192,7 +192,15 @@ function render() {
   window.scrollTo(0, 0);
 }
 
+function viewReset() {
+  return `<div class="card"><h2 style="margin-top:0">Forgot your password?</h2><p class="small muted">Ask NavaSetu for a reset code (WhatsApp 8448835109). Enter it here with the new password you want. The code works once.</p>
+    <label for="rcode">Reset code</label><input id="rcode" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX" style="max-width:240px">
+    <label for="rpw">New password <span class="muted">(at least 6 characters)</span></label><input id="rpw" type="password" maxlength="100" autocomplete="new-password">
+    <div class="err" id="err">${esc(S.err)}</div>${S.info ? `<p class="small" style="color:#1f7a55">${esc(S.info)}</p>` : ''}
+    <div class="actions"><button class="btn" id="rstgo">Set new password</button><button class="btn ghost" id="rstback">Back to log in</button></div></div>`;
+}
 function viewIntro() {
+  if (S.auth === 'reset') return viewReset();
   const sends = !!CONFIG.LEAD_ENDPOINT, reg = S.auth !== 'login';
   const consent = `<label class="check"><input id="consent" type="checkbox"${S.consent ? ' checked' : ''}>
       <span>I am the parent or guardian, or a parent or guardian is with the student and agrees to this. ${sends
@@ -229,12 +237,14 @@ function viewIntro() {
     <label for="lemail">Registered email or mobile number</label><input id="lemail" type="text" maxlength="100" autocomplete="username" value="${esc(S.loginEmail || '')}">
     <label for="lpw">Password</label><input id="lpw" type="password" maxlength="100" autocomplete="current-password">
     <div class="err" id="err">${esc(S.err)}</div>
-    <div class="actions"><button class="btn" id="dologin">Log in and view my report</button></div>`}
+    <div class="actions"><button class="btn" id="dologin">Log in and view my report</button></div>
+    <p class="small" style="margin-top:8px"><a href="#" id="forgot">Forgot password?</a></p>`}
   </div>
   <p class="small muted" style="text-align:center">This is a free demo snapshot. It guides exploration; it does not decide anyone's future.</p>`;
 }
 
 function viewIntroSchool() {
+  if (S.auth === 'reset') return viewReset();
   const reg = S.auth !== 'login';
   return `
   <div class="card hero">
@@ -258,6 +268,7 @@ function viewIntroSchool() {
       <span>I understand that my school has arranged this assessment with my parents' permission. My answers go to NavaSetu, whose counsellor reviews my report before it is released to me. My school receives only combined class-level summaries, not my individual answers.</span></label>` : ''}
     <div class="err" id="err">${esc(S.err)}</div>
     <div class="actions"><button class="btn" id="go">${reg ? 'Register and start' : 'Log in'}</button></div>
+    ${reg ? '' : '<p class="small" style="margin-top:8px"><a href="#" id="forgot">Forgot password?</a></p>'}
   </div>`;
 }
 
@@ -782,6 +793,10 @@ document.addEventListener('click', e => {
   if (t.id === 'sendlead') return sendSchoolLead();
   if (t.id === 'tabreg') { S.auth = 'register'; S.err = ''; return render(); }
   if (t.id === 'tablogin') { S.auth = 'login'; S.err = ''; return render(); }
+  if (t.id === 'forgot') { e.preventDefault(); S.auth = 'reset'; S.err = ''; S.info = ''; return render(); }
+  if (t.id === 'rstback') { S.auth = 'login'; S.err = ''; S.info = ''; return render(); }
+  if (t.id === 'rstgo') { const code = $('#rcode').value, pw = $('#rpw').value; if (!code || pw.length < 6) return fail('Please enter the reset code and a new password of at least 6 characters.');
+    fetch('/api/career/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, password: pw }) }).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => { if (!ok) return fail(j.error || 'Could not reset the password.'); S.auth = 'login'; S.err = ''; S.info = ''; render(); const x = $('#err'); if (x) { x.style.color = '#1f7a55'; x.textContent = 'Your password is changed. Please log in with the new password.'; } }).catch(() => fail('Could not reach the server. Please try again.')); return; }
   if (t.id === 'dologin') return doLogin();
   if (t.id === 'ubtn') return useCode();
   if (t.id === 'print') return window.print();
