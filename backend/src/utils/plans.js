@@ -52,8 +52,13 @@ export function journey(plan, detailedStatus, marks) {
   return items;
 }
 export function deliverables(plan, detailedStatus, marks) {
-  const j = Object.fromEntries(journey(plan, detailedStatus, marks).map(x => [x.key, x.status]));
-  return plan.deliverables.map(d => ({ text: d.t, status: d.at === 'dash' ? (detailedStatus === 'approved' ? 'done' : 'pending') : (j[d.at] || 'pending') }));
+  const m = marks || {}, j = Object.fromEntries(journey(plan, detailedStatus, marks).map(x => [x.key, x]));
+  return plan.deliverables.map((d, i) => {
+    const own = m['x' + i];   // the counsellor's own mark on this deliverable wins over the stage it hangs from
+    if (own && ['scheduled', 'done'].includes(own.status)) return { i, text: d.t, status: own.status, at: own.at || null, own: true };
+    if (d.at === 'dash') return { i, text: d.t, status: detailedStatus === 'approved' ? 'done' : 'pending', at: null, own: false };
+    const s = j[d.at]; return { i, text: d.t, status: s ? s.status : 'pending', at: s && s.status !== 'pending' ? s.at : null, own: false };
+  });
 }
 export const validUntil = (plan, fromDate) => {
   if (!plan.months || !fromDate) return null;

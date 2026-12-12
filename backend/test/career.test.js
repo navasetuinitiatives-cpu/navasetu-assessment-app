@@ -246,6 +246,13 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
       ok((await S1({ status: 'scheduled', at: '2027-01-09', slot: '10:00 am - 11:00 am', reschedule: true })).j.journey[2].resched === 1, 'first reschedule counted');
       ok((await S1({ status: 'scheduled', at: '2027-01-10', slot: '10:00 am - 11:00 am', reschedule: true })).j.journey[2].resched === 2, 'second reschedule counted');
       ok((await S1({ status: 'scheduled', at: '2027-01-11', slot: '10:00 am - 11:00 am', reschedule: true })).s === 400, 'a third reschedule is refused');
+      ok((await S1({ status: 'scheduled', at: '2027-01-12', slot: '10:00 am - 11:00 am' })).s === 400, 'a confirmed session is locked until a reschedule is ticked');
+      const DV = b => call('POST', '/career/admin/detailed/' + drow + '/deliverable', b, TA);
+      const dl0 = (await call('GET', '/career/detailed/me', null, NH)).j.plan.deliverables, iExp = dl0.findIndex(x => /60-minute expert career interpretation/.test(x.text));
+      ok((await DV({ i: iExp, status: 'scheduled' })).s === 400 && (await DV({ i: 999, status: 'done' })).s === 400, 'deliverable needs a date to be scheduled, and must exist');
+      ok((await DV({ i: iExp, status: 'done', at: '2027-01-10' })).j.ok, 'counsellor marks one deliverable done');
+      const dl1 = (await call('GET', '/career/detailed/me', null, NH)).j.plan.deliverables; ok(dl1[iExp].status === 'done' && dl1[iExp].at === '2027-01-10' && dl1[iExp + 1].status === dl1[iExp + 1].status, 'student sees that deliverable done with its date');
+      await DV({ i: iExp, status: 'pending' });
       j = (await call('GET', '/career/detailed/me', null, NH)).j.plan.journey[2]; ok(j.at === '2027-01-10' && j.resched === 2, 'student view shows the latest slot and that the limit is reached');
     }
     await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done', at: '2027-01-05' }, TA);

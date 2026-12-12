@@ -179,6 +179,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (!['pending', 'scheduled', 'done'].includes(st)) return fail(res, 400, 'Bad status.');
     const at = /^\d{4}-\d{2}-\d{2}$/.test(String(b.at || '')) ? String(b.at) : null, slot = SESSION_SLOTS.includes(String(b.slot || '')) ? String(b.slot) : null, marks = { ...(r.stages || {}) }, prev = marks[k] || {};
     if (st === 'scheduled' && (!at || !slot)) return fail(res, 400, 'Choose both the date and the time slot to confirm a session.');
+    if (st === 'scheduled' && prev.status === 'scheduled' && (at !== prev.at || slot !== (prev.slot || null)) && !b.reschedule) return fail(res, 400, 'This session is confirmed and locked. Tick "Student asked to reschedule" to change the date or time.');
     let resched = prev.resched || 0;
     if (b.reschedule && prev.status === 'scheduled') { if (resched >= MAX_RESCHEDULES) return fail(res, 400, 'This session has already been rescheduled ' + MAX_RESCHEDULES + ' times, which is the limit.'); resched++; }
     if (st === 'pending') { if (resched) marks[k] = { status: 'pending', resched }; else delete marks[k]; } else marks[k] = { status: st, at, slot: slot || prev.slot || null, resched };
@@ -186,6 +187,20 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     // keep the master lead sheet in step: a booked or finished session moves a lead on from New / Contacted
     if (r.lead_id && ['scheduled', 'done'].includes(st)) try { await pool.query("UPDATE cd_leads SET status=$2 WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted')", [r.lead_id, st === 'done' ? 'counselled' : 'counselling_booked']); } catch (e) { /* best effort */ }
     res.json({ ok: true, journey: journey(plan, r.status, marks), slots: SESSION_SLOTS });
+  }));
+  // The counsellor can also mark each deliverable of the plan on its own (e.g. 45-minute session done, 60-minute session scheduled)
+  router.post('/admin/detailed/:id/deliverable', staff, wrap(async (req, res) => {
+    const r = await loadOne(req, Number(req.params.id)), b = req.body || {}, plan = r && planOf(r.plan_key);
+    if (!r) return fail(res, 404, 'Not found');
+    if (!plan) return fail(res, 400, 'This student has no plan on record.');
+    const i = Number(b.i), st = String(b.status || '');
+    if (!Number.isInteger(i) || i < 0 || i >= plan.deliverables.length) return fail(res, 400, 'That deliverable is not part of this plan.');
+    if (!['pending', 'scheduled', 'done'].includes(st)) return fail(res, 400, 'Bad status.');
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(String(b.at || '')) ? String(b.at) : null, marks = { ...(r.stages || {}) };
+    if (st === 'scheduled' && !at) return fail(res, 400, 'Choose the date to mark this as scheduled.');
+    if (st === 'pending') delete marks['x' + i]; else marks['x' + i] = { status: st, at };
+    await pool.query('UPDATE cd_detailed SET stages=$2 WHERE id=$1', [r.id, J(marks)]);
+    res.json({ ok: true, deliverables: deliverables(plan, r.status, marks) });
   }));
   router.get('/eduwatch/edition', wrap(async (req, res) => res.json(await eduwatch())));
   router.post('/admin/eduwatch/edition', staff, wrap(async (req, res) => {
@@ -202,7 +217,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (isCouns(req)) return fail(res, 403, 'Only an administrator can change this.');
     const b = req.body || {}, m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
     if (!m) return fail(res, 400, 'Please choose a PDF file.');
-    if (m[1].length > 7.2e6) return fail(res, 400, 'That PDF is over 5 MB. Compress it (for example at ilovepdf.com) or use a Google Drive link instead.');
+    if (m[1].length > 13.4e6) return fail(res, 400, 'That PDF is over 10 MB. Compress it (for example at ilovepdf.com) or use a Google Drive link instead.');
     if (Buffer.from(m[1].slice(0, 12), 'base64').toString('latin1').slice(0, 4) !== '%PDF') return fail(res, 400, 'That file is not a PDF.');
     const put = (k, v) => pool.query('INSERT INTO cd_settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
     await pool.query("INSERT INTO cd_files (key,name,mime,data,updated_at) VALUES ('eduwatch',$1,'application/pdf',$2,now()) ON CONFLICT (key) DO UPDATE SET name=EXCLUDED.name, data=EXCLUDED.data, updated_at=now()", [s(b.name, 120) || 'EduWatch.pdf', m[1]]);
