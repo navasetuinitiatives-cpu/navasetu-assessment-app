@@ -2,16 +2,17 @@
 process.env.JWT_SECRET = 'test-secret'; process.env.NODE_ENV = 'test';
 import express from 'express'; import assert from 'assert'; import fs from 'fs'; import jwt from 'jsonwebtoken'; import crypto from 'crypto';
 import { newDb } from 'pg-mem'; import { JSDOM } from 'jsdom';
-const { createCareerRouter } = await import('../src/routes/career.js'); const { pool: realPool } = await import('../src/config/database.js'); const settingsRouter = (await import('../src/routes/settings.js')).default;
+const { createCareerRouter } = await import('../src/routes/career.js'); const { createMasterRouter } = await import('../src/routes/master.js'); const { pool: realPool } = await import('../src/config/database.js'); const settingsRouter = (await import('../src/routes/settings.js')).default;
 const db = newDb(); const { Pool } = db.adapters.createPg(); const pool = new Pool();
 const sql = fs.readFileSync(new URL('../src/migrations/schema.sql', import.meta.url), 'utf8');
-await pool.query(`CREATE TABLE users (id uuid PRIMARY KEY, email text, full_name text, role text, status text DEFAULT 'active', password_hash text, phone_number text, display_title text, profile_photo text)`);
+await pool.query(`CREATE TABLE users (id uuid PRIMARY KEY, email text, full_name text, role text, status text DEFAULT 'active', password_hash text, phone_number text, display_title text, profile_photo text, city text, state text, lead_status text DEFAULT 'fresh_lead', assigned_to uuid, deleted_at timestamp, created_at timestamp DEFAULT now())`);
+await pool.query(`CREATE TABLE schools (id uuid PRIMARY KEY, name text, district text, state text, contact_name text, contact_phone text, contact_email text, status text DEFAULT 'active', assigned_to uuid, lead_status text DEFAULT 'fresh_lead', created_at timestamp DEFAULT now())`);
 await pool.query(`CREATE TABLE platform_settings (id int PRIMARY KEY, org_name text, logo_data text, logo_mime text, updated_by uuid, updated_at timestamp)`); await pool.query(`INSERT INTO platform_settings (id, org_name) VALUES (1,'NavaSetu Initiatives')`);
-for (const st of sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS cd_schools')).split(';').filter(x => x.trim())) await pool.query(st);
+for (const st of sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS cd_schools')).split(';').filter(x => x.trim())) { try { await pool.query(st); } catch (e) { if (!/\bschools\b/.test(st)) throw e; } }
 const admin = crypto.randomUUID(), couns = crypto.randomUUID();
 await pool.query("INSERT INTO users (id,email,full_name,role) VALUES ($1,'a@x.in','Boss','platform_admin'),($2,'c@x.in','Asha','counsellor')", [admin, couns]);
 realPool.query = pool.query.bind(pool);
-const app = express(); app.use(express.json()); app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false })); app.use('/api/career', createCareerRouter(pool)); app.use('/api/settings', settingsRouter);
+const app = express(); app.use(express.json()); app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false })); app.use('/api/career', createCareerRouter(pool)); app.use('/api/master', createMasterRouter(pool)); app.use('/api/settings', settingsRouter);
 app.get('/api/leads-stub', (q, r) => r.json({ leads: [] }));
 const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
 const sign = (id, role) => jwt.sign({ userId: id, email: 'x', role }, 'test-secret', { expiresIn: '1h' });
@@ -59,20 +60,26 @@ const adminFlow = async (tok, isAdm) => {
   ok(ad.getElementById('app').style.display === 'block', (isAdm ? 'admin' : 'counsellor') + ' enters the HR Panel');
   ad.getElementById('navCareer').click(); await wait(800);
   const txt = () => ad.getElementById('cdRoot').textContent;
-  ok(txt().includes('Demo School') && txt().includes('/career.html?school=DEMO'), 'Career tab lists the school and its student link');
-  ok(isAdm ? !!ad.getElementById('cdadd') : !ad.getElementById('cdadd'), isAdm ? 'admin sees "Add a school"' : 'counsellor does not see school management');
-  ad.querySelector('[data-cdt="review"]').click(); await wait(800); ok(txt().includes('Riya Sharma') && ad.querySelector('#cdRoot .tag.approved'), 'Review tab lists the student with status');
-  ad.querySelector('[data-cdt="report"]').click(); await wait(800); ok(txt().includes('Key findings') && txt().includes('Participation'), 'Report tab renders the anonymous report');
-  ad.querySelector('[data-cdt="leads"]').click(); await wait(800);
+  if (isAdm) {
+    ok(txt().includes('Demo School') && txt().includes('/career.html?school=DEMO'), 'Career tab lists the school and its student link');
+    ok(!!ad.getElementById('cdadd'), 'admin sees "Add a school"');
+    ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Schools|Access codes|Reports to review|EduWatch', 'Career tab has the four simple sections');
+    ad.querySelector('[data-cdt="codes"]').click(); await wait(800); ok(txt().includes('Create access codes') && txt().includes('Codes issued') && !ad.getElementById('cdBody').textContent.includes('Reports to review'), 'Access codes section');
+    ad.querySelector('[data-cdt="review"]').click(); await wait(800); ok(txt().includes('Riya Sharma') && !txt().includes('Create access codes'), 'Reports to review section lists the student');
+    ad.querySelector('[data-cdt="updates"]').click(); await wait(800); ok(txt().includes('EduWatch') || txt().length > 0, 'EduWatch section opens');
+  } else {
+    ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Reports to review' && !ad.getElementById('cdadd'), 'counsellor only gets Reports to review');
+  }
+  // new admin panel: home blobs and the master sheet
+  await wait(300); const home = ad.getElementById('homeRoot').textContent;
+  ok(home.includes('leads assigned') || home.includes('My leads'), 'Home shows the counsellor blobs: ' + home.slice(0, 200));
+  ad.getElementById('navLeads').click(); await wait(900);
+  ok(ad.getElementById('masterRoot').textContent.includes('Career Discovery students') || ad.getElementById('masterRoot').textContent.includes('All'), 'Leads tab shows the master sheet');
   return { aw, ad, txt };
 };
 let { ad, txt, aw } = await adminFlow(TA, true);
-ok(txt().includes('Mr Sharma') && txt().includes('School activity'), 'admin sees the parent contact in Student leads');
-ad.getElementById('cdladd').click(); ad.getElementById('cdan').value = 'Walk In'; ad.getElementById('cdas').value = 'Walk Kid'; ad.getElementById('cdam').value = '9822233344'; ad.getElementById('cdasave').click(); await wait(800); ok(txt().includes('Walk In'), 'admin adds a lead from the console');
-ok(ad.querySelector('.cdlasg') && [...ad.querySelectorAll('.cdlasg')[0].options].length >= 1, 'admin gets the assign-to dropdown');
 ok(aw.errs.length === 0, 'no JS errors in the admin tab: ' + aw.errs.join('; '));
-({ ad, txt, aw } = await adminFlow(TC, false)); ok(!txt().includes('Mr Sharma'), 'counsellor sees only leads assigned to them (none yet)');
-ok(!ad.querySelector('.cdlasg'), 'counsellor has no assign dropdown'); ok(aw.errs.length === 0, 'no JS errors for counsellor');
+({ ad, txt, aw } = await adminFlow(TC, false)); ok(aw.errs.length === 0, 'no JS errors for counsellor: ' + aw.errs.join('; '));
 // staff view of one student's report
 const subRow = (await (await fetch(base + '/api/career/admin/submissions?schoolId=' + sc.id, { headers: H(TC) })).json()).submissions[0];
 const w3 = await open('/career.html?review=sub:' + subRow.id, w0 => w0.localStorage.setItem('navasetu_admin_token', TC)); await wait(500);

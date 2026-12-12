@@ -8,7 +8,7 @@
   const isAdmin = () => currentAdmin && currentAdmin.role === 'platform_admin';
   const A = (p, o) => api('/career/admin' + p, o);
   const J = b => ({ method: 'POST', body: JSON.stringify(b) });
-  const st = { tab: 'schools', schools: [], schoolId: '', sel: new Set(), page: 0, f: { cls: '', status: '', flagged: '' }, lf: { source: '', status: '', q: '', schoolId: '' } };
+  const st = { tab: (typeof currentAdmin !== 'undefined' && currentAdmin && currentAdmin.role === 'counsellor') ? 'review' : 'schools', schools: [], schoolId: '', sel: new Set(), page: 0, f: { cls: '', status: '', flagged: '' }, lf: { source: '', status: '', q: '', schoolId: '' } };
   const bar = (v, g) => `<div class="cdbar ${g ? 'g' : ''}"><i style="width:${v || 0}%"></i></div>`;
   const fmtD = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   async function dl(path, name) {
@@ -21,7 +21,8 @@
 
   window.loadCareer = async function () {
     if (!E) { document.getElementById('tab-career').innerHTML = '<div class="card">Career engine failed to load.</div>'; return; }
-    const tabs = [['schools', 'Schools'], ['review', 'Review & approve'], ['report', 'School report'], ['leads', 'Student leads'], ['detailed', 'Detailed reports']].concat(isAdmin() ? [['counsellors', 'Counsellor photos'], ['updates', 'eduWatch']] : []);
+    const tabs = isAdmin() ? [['schools', 'Schools'], ['codes', 'Access codes'], ['review', 'Reports to review'], ['updates', 'EduWatch']] : [['review', 'Reports to review']];
+    if (!tabs.some(x => x[0] === st.tab)) st.tab = tabs[0][0];
     root().innerHTML = `<style>
       .cd input,.cd select{width:auto}.cd .cdw{min-width:200px}.cd .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end}.cd .row label{margin-top:0}
       .cd .tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}.cd .tabs button{border:1px solid var(--border);background:#fff;border-radius:99px;padding:.35rem .9rem;cursor:pointer;font-size:.85rem;margin:0}.cd .tabs button.on{background:var(--primary);color:#fff}
@@ -33,7 +34,7 @@
       .cd .rep h3{margin:16px 0 6px;font-size:1rem}.cd .note{background:#f1f3fb;border:1px solid #dde1f3;border-radius:8px;padding:8px 10px;font-size:.82rem}
     </style><div class="cd"><div class="tabs">${tabs.map(([k, l]) => `<button data-cdt="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cdBody"></div></div>`;
     $$('[data-cdt]').forEach(b => b.onclick = () => { st.tab = b.dataset.cdt; window.loadCareer(); });
-    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, review: vReview, report: vReport, leads: vLeads, detailed: vDetailed, counsellors: vCounsellors, updates: vUpdates })[st.tab](); }
+    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, codes: () => vDetailed('codes'), review: () => vDetailed('review'), updates: vUpdates })[st.tab](); }
     catch (e) { $('#cdBody').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
   };
 
@@ -53,6 +54,8 @@
     const R = d.result, favOpts = R ? R.paths.filter(p => p.scenario !== 'Not open').map(p => `<option value="${p.id}"${p.id === (d.favourite || R.favourite) ? ' selected' : ''}>${esc(p.name)} (${esc(p.scenario)})</option>`).join('') : '';
     m.innerHTML = `<div style="background:#fff;max-width:980px;margin:0 auto;border-radius:12px;padding:16px">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(d.student.name)} · Class ${esc(d.student.classLabel)} <span class="tag">${esc(d.status)}</span></h2><div><a class="btn secondary" style="text-decoration:none" target="_blank" href="/premium.html?preview=${id}">Open student's dashboard</a> <button class="btn secondary" id="cdDX">Close</button></div></div>
+      ${d.plan ? `<div class="card"><h3 style="margin:0 0 6px">Counselling progress · ${esc(d.plan.name)}${d.plan.validUntil ? ' · dashboard valid till ' + esc(d.plan.validUntil) : ''}</h3><p class="muted" style="margin:0 0 8px">The student sees these stages on their dashboard. Assessment and report update by themselves; mark each session below.</p>
+        ${d.plan.journey.map(j => j.manual ? `<div class="row" data-k="${j.key}" style="align-items:flex-end"><div style="min-width:280px"><b>${esc(j.label)}</b></div><div><label>Status</label><select class="cdsS"><option value="pending"${j.status === 'pending' ? ' selected' : ''}>Not yet</option><option value="scheduled"${j.status === 'scheduled' ? ' selected' : ''}>Scheduled</option><option value="done"${j.status === 'done' ? ' selected' : ''}>Done</option></select></div><div><label>Date</label><input type="date" class="cdsD" value="${esc(j.at || '')}"></div><button class="btn secondary cdsB" style="margin:0">Save</button></div>` : `<div class="row"><div style="min-width:280px">${esc(j.label)}</div><span class="tag">${j.status === 'done' ? 'done' : 'waiting'}</span></div>`).join('')}<div class="err" id="cdsE"></div></div>` : (d.status === 'approved' ? '<p class="muted">No plan was set on this student\'s access code, so there is no progress tracker.</p>' : '')}
       ${R ? `${(R.flags || []).length ? `<div class="card" style="border-color:#c26a00"><b>Check before approving:</b><ul>${R.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
       ${['submitted', 'approved'].includes(d.status) ? `<div class="card"><div class="row"><div><label>Favourite career path (shown in the report)</label><select id="cdDF" class="cdw" style="min-width:320px">${favOpts}</select></div><div style="flex:1"><label>Note for the student (optional if approving; required if returning)</label><input id="cdDN" style="width:100%" value="${esc(d.note || '')}"></div></div>
         <div class="err" id="cdDE"></div><button class="btn" id="cdDA">${d.status === 'approved' ? 'Save changes' : 'Approve and open dashboard'}</button> ${d.status === 'submitted' ? '<button class="btn danger" id="cdDR">Return to student</button>' : ''}</div>` : ''}
@@ -63,17 +66,24 @@
       try { await A('/detailed/' + id + '/review', J({ action, favourite: document.getElementById('cdDF').value, note: document.getElementById('cdDN').value })); m.remove(); window.loadCareer(); }
       catch (x) { e.textContent = x.message; }
     };
+    m.querySelectorAll('.cdsB').forEach(b => b.onclick = async () => {
+      const row = b.closest('[data-k]'), e = document.getElementById('cdsE'); e.textContent = '';
+      try { await A('/detailed/' + id + '/stage', J({ key: row.dataset.k, status: row.querySelector('.cdsS').value, at: row.querySelector('.cdsD').value })); b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save'; }, 1500); }
+      catch (x) { e.textContent = x.message; }
+    });
     if (document.getElementById('cdDA')) document.getElementById('cdDA').onclick = () => act('approve');
     if (document.getElementById('cdDR')) document.getElementById('cdDR').onclick = () => act('return');
   }
-  async function vDetailed() {
-    const [q, c] = await Promise.all([A('/detailed' + (st.dq ? '?status=' + st.dq : '')), A('/detailed/codes')]);
-    $('#cdBody').innerHTML = `
+  async function vDetailed(part) {
+    part = part || 'codes';
+    const [q, c, pl] = await Promise.all([A('/detailed' + (st.dq ? '?status=' + st.dq : '')), A('/detailed/codes'), A('/detailed/plans/list')]);
+    const html = `
     <div class="card"><h2>Create access codes</h2><p class="muted">For one client: choose <i>Separate single-use codes</i>, enter the client's name and mobile, and generate. When the client enters the code while registering, their details are captured against it and they continue as a paid client. School links are always paid, so a school does not need codes. Clean answers open the student's dashboard automatically; flagged ones wait here for you.</p>
       <div class="row"><div><label>Type</label><select id="dcM"><option value="unique">Separate single-use codes</option><option value="shared">One shared code (limited uses)</option></select></div>
       <div><label id="dcCl">How many codes</label><input id="dcN" type="number" min="1" value="1" style="width:90px"></div>
       <div><label>School (optional)</label><select id="dcS"><option value="">Individual student</option>${st.schools.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
       <div><label>Class</label><select id="dcC"><option value="">Any</option>${['VIII', 'IX', 'X', 'XI', 'XII'].map(x => `<option>${x}</option>`).join('')}</select></div>
+      <div><label>Plan</label><select id="dcP" class="cdw" style="min-width:210px"></select></div>
       <div><label>Section</label><input id="dcSe" style="width:70px" maxlength="5"></div>
       <div><label>Client name</label><input id="dcCn" style="width:150px" maxlength="60" placeholder="optional"></div>
       <div><label>Client mobile</label><input id="dcCm" style="width:120px" maxlength="10" inputmode="numeric" placeholder="optional"></div>
@@ -82,17 +92,25 @@
     <div class="card"><h2>Reports to review</h2><div class="row"><div><label>Status</label><select id="dqS"><option value="">All</option>${['submitted', 'approved', 'returned', 'draft'].map(x => `<option${st.dq === x ? ' selected' : ''}>${x}</option>`).join('')}</select></div></div>
       <div class="scroll"><table><thead><tr><th>Submitted</th><th>Student</th><th>Class</th><th>School</th><th>Status</th><th>Checks</th><th></th></tr></thead><tbody>
       ${q.items.map(i => `<tr><td>${i.submittedAt ? fmtD(i.submittedAt) : '-'}</td><td><b>${esc(i.student)}</b><div class="muted">${esc(i.parent)} ${esc(i.mobile)}</div></td><td>${esc(i.classLabel)}</td><td>${esc(i.school)}</td><td><span class="tag ${i.status}">${i.status === 'approved' && !i.reviewed ? 'auto-released' : i.status}</span></td><td>${i.flags.length ? '<span style="color:#c26a00">' + i.flags.length + ' flag(s)</span>' : ''}</td><td><button class="btn secondary dcOpen" data-id="${i.id}" style="margin:0;padding:.25rem .6rem">${i.status === 'submitted' || (i.status === 'approved' && !i.reviewed) ? 'Review' : 'Open'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nothing yet.</td></tr>'}</tbody></table></div></div>
-    <div class="card"><h2>Codes issued</h2><div class="scroll"><table><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Used by</th><th>Status</th><th>Created</th><th>Note</th><th></th></tr></thead><tbody>
-      ${c.codes.map(x => `<tr><td><code>${esc(x.code)}</code></td><td>${esc(x.school)} ${esc(x.classLabel)} ${esc(x.section)}</td><td>${x.uses}/${x.maxUses}</td><td>${esc(x.usedBy)}</td><td><span class="tag">${x.status}</span></td><td>${fmtD(x.createdAt)}</td><td>${esc(x.note)}</td><td><button class="btn secondary dcRev" data-id="${x.id}" data-s="${x.status === 'revoked' ? 'issued' : 'revoked'}" style="margin:0;padding:.2rem .5rem">${x.status === 'revoked' ? 'Restore' : 'Revoke'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No codes yet.</td></tr>'}</tbody></table></div></div>`;
+    <div class="card"><h2>Codes issued</h2><div class="scroll"><table><thead><tr><th>Code</th><th>For</th><th>Plan</th><th>Used</th><th>Used by</th><th>Status</th><th>Created</th><th>Note</th><th></th></tr></thead><tbody>
+      ${c.codes.map(x => `<tr><td><code>${esc(x.code)}</code></td><td>${esc(x.school)} ${esc(x.classLabel)} ${esc(x.section)}</td><td>${esc(x.plan)}</td><td>${x.uses}/${x.maxUses}</td><td>${esc(x.usedBy)}</td><td><span class="tag">${x.status}</span></td><td>${fmtD(x.createdAt)}</td><td>${esc(x.note)}</td><td><button class="btn secondary dcRev" data-id="${x.id}" data-s="${x.status === 'revoked' ? 'issued' : 'revoked'}" style="margin:0;padding:.2rem .5rem">${x.status === 'revoked' ? 'Restore' : 'Revoke'}</button> <button class="btn secondary danger dcDel" data-id="${x.id}" style="margin:0;padding:.2rem .5rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">No codes yet.</td></tr>'}</tbody></table></div></div>`;
+    const fillPlans = () => { const c = $('#dcC').value, list = pl.plans.filter(p => !c || p.classes.includes(c)); $('#dcP').innerHTML = '<option value="">Choose a plan</option>' + list.map(p => `<option value="${p.key}">${esc(p.name)}${c ? '' : ' (Class ' + p.classes.join('/') + ')'}</option>`).join(''); };
+    const cards = html.split(/(?=<div class="card"><h2>)/), pick = h => cards.filter(c => c.startsWith('<div class="card"><h2>' + h)).join('');
+    $('#cdBody').innerHTML = part === 'review' ? pick('Reports to review') : pick('Create access codes') + pick('Codes issued');
+    if (part === 'codes') {
+    fillPlans(); $('#dcC').onchange = fillPlans;
     const sync = () => { const sh = $('#dcM').value === 'shared'; $('#dcCl').textContent = sh ? 'Max students' : 'How many codes'; }; $('#dcM').onchange = sync;
-    $('#dqS').onchange = () => { st.dq = $('#dqS').value; vDetailed(); };
+    }
+    if (part === 'review') $('#dqS').onchange = () => { st.dq = $('#dqS').value; vDetailed('review'); };
+    $$('.dcDel').forEach(b => b.onclick = async () => { try { if (await permDelete('/master/codes/' + b.dataset.id, 'Delete this access code?')) vDetailed(part); } catch (e) { alert(e.message); } });
     $$('.dcOpen').forEach(b => b.onclick = () => showDetailed(Number(b.dataset.id)));
-    $$('.dcRev').forEach(b => b.onclick = async () => { try { await api('/career/admin/detailed/codes/' + b.dataset.id, { method: 'PATCH', body: JSON.stringify({ status: b.dataset.s }) }); vDetailed(); } catch (e) { alert(e.message); } });
-    $('#dcGo').onclick = async () => {
+    $$('.dcRev').forEach(b => b.onclick = async () => { try { await api('/career/admin/detailed/codes/' + b.dataset.id, { method: 'PATCH', body: JSON.stringify({ status: b.dataset.s }) }); vDetailed(part); } catch (e) { alert(e.message); } });
+    if (part === 'codes') $('#dcGo').onclick = async () => {
       $('#dcE').textContent = '';
       const shared = $('#dcM').value === 'shared', n = Number($('#dcN').value) || 1;
+      if (!$('#dcP').value) { $('#dcE').textContent = 'Please choose the plan this client has taken.'; return; }
       try {
-        const r = await A('/detailed/codes', J({ mode: $('#dcM').value, count: shared ? 1 : n, maxUses: shared ? n : 1, schoolId: $('#dcS').value, classLabel: $('#dcC').value, section: $('#dcSe').value, note: [$('#dcCn').value.trim() && 'For ' + $('#dcCn').value.trim(), $('#dcCm').value.trim(), $('#dcNo').value.trim()].filter(Boolean).join(' · ') }));
+        const r = await A('/detailed/codes', J({ mode: $('#dcM').value, count: shared ? 1 : n, maxUses: shared ? n : 1, schoolId: $('#dcS').value, classLabel: $('#dcC').value, planKey: $('#dcP').value, section: $('#dcSe').value, note: [$('#dcCn').value.trim() && 'For ' + $('#dcCn').value.trim(), $('#dcCm').value.trim(), $('#dcNo').value.trim()].filter(Boolean).join(' · ') }));
         const txt = r.codes.join('\n');
         $('#dcOut').innerHTML = `<p><b>${r.codes.length} code(s) created.</b> ${shared ? 'This one code works for up to ' + r.maxUses + ' students.' : ''}</p><textarea readonly rows="${Math.min(10, r.codes.length + 1)}" style="width:100%;font-family:monospace">${esc(txt)}</textarea><button class="btn secondary" id="dcCp">Copy</button> <button class="btn secondary" id="dcCsv">Download CSV</button>`;
         $('#dcCp').onclick = () => navigator.clipboard.writeText(txt);
@@ -119,13 +137,16 @@
 
   /* ---------- eduWatch: latest education updates on every student dashboard ---------- */
   async function vUpdates() {
-    const d = await A('/updates'), CATS = ['Exam', 'Scholarship', 'Admissions', 'Career', 'Policy'];
-    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">eduWatch</h2><p class="muted" style="margin:0 0 10px">The latest six published updates show on every student's dashboard. Always check dates on the official site before posting.</p>
+    const d = await A('/updates'), ed = await fetch('/api/career/eduwatch/edition').then(r => r.json()).catch(() => ({})), CATS = ['Exam', 'Scholarship', 'Admissions', 'Career', 'Policy'];
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">EduWatch edition for download</h2><p class="muted" style="margin:0 0 10px">Every student, free or with a plan, gets a Download button for this PDF. Paste a share link (a Google Drive link set to "anyone with the link" works) and the title, once a month. Clear the link to hide the button. The WhatsApp channel link adds a "Get it on WhatsApp" button.</p>
+      <div class="row"><div><label>Title</label><input id="cdet" maxlength="120" style="width:230px" value="${esc(ed.title || '')}" placeholder="EduWatch · January 2027"></div><div><label>PDF link</label><input id="cdel" style="width:300px" value="${esc(ed.link || '')}" placeholder="https://"></div><div><label>WhatsApp channel link</label><input id="cdec" style="width:260px" value="${esc(ed.channel || '')}" placeholder="https://whatsapp.com/channel/..."></div><button class="btn" id="cdesv" style="margin:0">Save</button></div><div class="err" id="cdeerr"></div></div>
+      <div class="card"><h2 style="margin:0 0 4px">EduWatch updates</h2><p class="muted" style="margin:0 0 10px">The latest six published updates show on every student's dashboard. Always check dates on the official site before posting.</p>
       <div class="row"><div><label>Category</label><select id="cduc">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div><div><label>Update</label><input id="cdut" maxlength="160" style="width:380px" placeholder="e.g. Board exam date sheets announced"></div><div><label>Official link (optional)</label><input id="cdul" style="width:260px" placeholder="https://"></div><button class="btn" id="cdusv" style="margin:0">Post update</button></div><div class="err" id="cduerr"></div></div>
       <div class="card"><div class="scroll"><table><thead><tr><th>Posted</th><th>Category</th><th>Update</th><th></th></tr></thead><tbody>
       ${d.updates.map(u => `<tr><td>${fmtD(u.at)}</td><td><span class="tag">${esc(u.category)}</span></td><td>${esc(u.title)}${u.link ? ` <a href="${esc(u.link)}" target="_blank" rel="noopener">link</a>` : ''}</td><td><button class="btn danger cdudel" data-id="${u.id}" style="margin:0;padding:.25rem .6rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No updates yet.</td></tr>'}</tbody></table></div></div>`;
+    $('#cdesv').onclick = async () => { try { await A('/eduwatch/edition', J({ title: $('#cdet').value, link: $('#cdel').value, channel: $('#cdec').value })); $('#cdeerr').style.color = '#1f7a55'; $('#cdeerr').textContent = 'Saved.'; } catch (e) { $('#cdeerr').style.color = ''; $('#cdeerr').textContent = e.message; } };
     $('#cdusv').onclick = async () => { try { await A('/updates', J({ category: $('#cduc').value, title: $('#cdut').value, link: $('#cdul').value })); vUpdates(); } catch (e) { $('#cduerr').textContent = e.message; } };
-    $$('.cdudel').forEach(b => b.onclick = async () => { if (!confirm('Delete this update?')) return; await A('/updates/' + b.dataset.id, { method: 'DELETE' }); vUpdates(); });
+    $$('.cdudel').forEach(b => b.onclick = async () => { try { if (await permDelete('/career/admin/updates/' + b.dataset.id, 'Delete this EduWatch update?')) vUpdates(); } catch (e) { alert(e.message); } });
   }
 
   /* ---------- schools ---------- */
@@ -155,7 +176,7 @@
     };
     $$('.cdsavec').forEach(b => b.onclick = async () => { const id = b.dataset.id; try { await A('/schools/' + id, { method: 'PATCH', body: JSON.stringify({ consent: { by: $(`.cdby[data-id="${id}"]`).value, note: $(`.cdnote[data-id="${id}"]`).value } }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
     $$('.cdtoggle').forEach(b => b.onclick = async () => { try { await A('/schools/' + b.dataset.id, { method: 'PATCH', body: JSON.stringify({ isOpen: b.dataset.open === '1' }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
-    $$('.cddelsch').forEach(b => b.onclick = async () => { if (prompt('This permanently deletes "' + b.dataset.name + '" and every student record. Type DELETE to confirm.') !== 'DELETE') return; try { await A('/schools/' + b.dataset.id + '?confirm=DELETE', { method: 'DELETE' }); window.loadCareer(); } catch (e) { alert(e.message); } });
+    $$('.cddelsch').forEach(b => b.onclick = async () => { const withKids = confirm('Delete "' + b.dataset.name + '".\n\nOK = also delete every student who joined through its link.\nCancel = keep the students (they just lose the school link).'); try { if (await permDelete('/master/career-schools/' + b.dataset.id + (withKids ? '?students=1' : ''), 'Permanently delete the school "' + b.dataset.name + '"' + (withKids ? ' and all its students' : '') + '?')) window.loadCareer(); } catch (e) { alert(e.message); } });
   }
 
   /* ---------- review & approve ---------- */

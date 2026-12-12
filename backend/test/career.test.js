@@ -25,6 +25,7 @@ for (const q of ['cd_schools_id_seq', 'cd_submissions_id_seq', 'cd_leads_id_seq'
 const uid = () => crypto.randomUUID();
 const admin = { id: uid() }, c1 = { id: uid() }, c2 = { id: uid() };
 for (const [u, role, n] of [[admin, 'platform_admin', 'Boss'], [c1, 'counsellor', 'Asha'], [c2, 'counsellor', 'Ravi']]) await pool.query('INSERT INTO users (id,email,full_name,role) VALUES ($1,$2,$3,$4)', [u.id, n + '@x.in', n, role]);
+await pool.query("INSERT INTO cd_settings (key,value) VALUES ('delete_pw_hash',$1)", [await bcrypt.hash('del-pass', 4)]);
 const tok = (u, role) => 'Bearer ' + jwt.sign({ userId: u.id, email: 'x', role }, 'test-secret');
 const TA = { 'Content-Type': 'application/json', Authorization: tok(admin, 'platform_admin') }, TC = { 'Content-Type': 'application/json', Authorization: tok(c1, 'counsellor') }, TC2 = { 'Content-Type': 'application/json', Authorization: tok(c2, 'counsellor') }, H = { 'Content-Type': 'application/json' };
 
@@ -121,7 +122,7 @@ ok((await call('GET', '/career/admin/leads/' + demoLead.id, null, TC)).s === 404
 const schLead = (await call('GET', '/career/admin/leads', null, TA)).j.leads.find(l => l.source === 'school'); ok(schLead.hasAnswers && (await call('GET', '/career/admin/leads/' + schLead.id, null, TC)).s === 200, 'school lead carries the answers; assigned counsellor can open it');
 const subs = (await call('GET', '/career/admin/submissions?schoolId=' + sid, null, TC)).j.submissions; ok(subs[0].resultCode && /^[A-Z2-9]{6}$/.test(subs[0].resultCode), 'staff see each student result code');
 ok((await (await call('GET', '/career/admin/leads.csv?source=school', null, TC)).r.text()).includes('Mr Sharma'), 'leads CSV');
-ok((await call('DELETE', '/career/admin/leads/' + r.j.id, null, TC)).s === 403 && (await call('DELETE', '/career/admin/leads/' + r.j.id, null, TA)).s === 200, 'only admin deletes leads');
+ok((await call('DELETE', '/career/admin/leads/' + r.j.id, null, TC)).s === 403 && (await call('DELETE', '/career/admin/leads/' + r.j.id, null, TA)).s === 403 && (await call('DELETE', '/career/admin/leads/' + r.j.id, null, { ...TA, 'x-delete-password': 'del-pass' })).s === 200, 'only admin deletes leads, and only with the delete password');
 
 // backup + restore through the app's existing settings router
 const bk = (await call('GET', '/settings/backup', null, TA)).j; ok(bk.data.careerDiscovery && bk.data.careerDiscovery.submissions.length === 2003 && bk.data.careerDiscovery.leads.length === 2, 'existing backup export now includes career data');
@@ -135,7 +136,7 @@ ok((await call('POST', '/career/result', { schoolCode: 'TPS1', roll: cOne.roll, 
 ok((await call('GET', '/career/admin/leads', null, TC)).j.total === 1, 'lead assignment survives restore');
 ok((await call('POST', '/career/admin/schools', { name: 'After Restore' }, TA)).s === 200 && (await call('POST', '/career/admin/leads', { contactName: 'After', studentName: 'After Kid', mobile: '9877700000' }, TA)).s === 200, 'new rows still insert after restore (sequences resynced)');
 // delete
-ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 400, 'school delete needs confirm'); ok((await call('DELETE', '/career/admin/schools/' + tid + '?confirm=DELETE', null, TA)).s === 200, 'school delete cascades');
+ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, 'school delete needs the delete password'); ok((await call('DELETE', '/career/admin/schools/' + tid, null, { ...TA, 'x-delete-password': 'del-pass' })).s === 200, 'school delete cascades');
 // student account (login id + mobile, same protocol as the other two apps)
 {
   const sid = crypto.randomUUID(), SH = { 'Content-Type': 'application/json', Authorization: tok({ id: sid }, 'individual') };
@@ -217,7 +218,7 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 400, '
   { // a client's code entered at registration: the lead is captured against it, Part A is answered afterwards
     const nid = crypto.randomUUID(), NH = { 'Content-Type': 'application/json', Authorization: tok({ id: nid }, 'individual') };
     await pool.query('INSERT INTO users (id,email,full_name,role) VALUES ($1,$2,$3,$4)', [nid, 'nofree@x.com', 'No Free', 'individual']);
-    const one = (await call('POST', '/career/admin/detailed/codes', { mode: 'unique', count: 1, classLabel: 'XI', note: 'For Mr Sharma · 9811100099' }, TA)).j.codes[0];
+    const one = (await call('POST', '/career/admin/detailed/codes', { mode: 'unique', count: 1, classLabel: 'XI', planKey: 'CC-EXPLORE', note: 'For Mr Sharma · 9811100099' }, TA)).j.codes[0];
     await call('POST', '/career/lead', { studentName: 'No Free', schoolName: 'Hill School', classLabel: 'XI', stream: '', parentName: 'Parent Q', parentPhone: '9833300078', consentAt: new Date().toISOString(), topAreas: [], answers: null }, NH);
     ok((await call('POST', '/career/detailed/redeem', { code: one }, NH)).j.status === 'draft', 'code used at registration opens the paid path before any answers exist');
     let nm = (await call('GET', '/career/detailed/me', null, NH)).j;
@@ -226,6 +227,28 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 400, '
     nm = (await call('GET', '/career/detailed/me', null, NH)).j; ok(nm.freeDone === true && nm.stream === 'PCM' && nm.items && nm.items.int.length === 30, 'Part B opens with the chosen subject combination');
     const nl = (await call('GET', '/career/admin/leads?q=No%20Free', null, TA)).j.leads[0]; ok(nl && nl.note.includes(one) && nl.detailed, 'the lead carries the code that was used');
     ok((await call('GET', '/career/admin/detailed/codes', null, TA)).j.codes.find(c => c.code === one).usedBy === 'No Free', 'staff see who used each code');
+    // plan on the code -> deliverables + counselling journey on the student's dashboard
+    ok((await call('POST', '/career/admin/detailed/codes', { classLabel: 'XI', planKey: 'FB-EXPLORE' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/codes', { planKey: 'NOPE' }, TA)).s === 400, 'a plan must exist and match the class');
+    ok((await call('GET', '/career/admin/detailed/plans/list?cls=IX', null, TA)).j.plans.map(p => p.key).join() === 'FB-DISCOVER,FB-EXPLORE,FB-NAVIGATE' && (await call('GET', '/career/admin/detailed/plans/list?cls=XII', null, TA)).j.plans.length === 3, 'plan dropdown is filtered by class');
+    ok((await call('GET', '/career/admin/detailed/codes', null, TA)).j.codes.find(c => c.code === one).plan === 'Career Compass · Explore', 'codes list shows the plan');
+    nm = (await call('GET', '/career/detailed/me', null, NH)).j;
+    ok(nm.plan && nm.plan.key === 'CC-EXPLORE' && nm.plan.level === 'Explore' && nm.plan.months === 12 && nm.plan.journey.map(j => j.key).join() === 'assess,report,s1,f1' && nm.plan.journey.every(j => j.status === 'pending'), 'the plan on the code reaches the student, journey all pending before submission');
+    const drow = (await pool.query('SELECT d.id FROM cd_detailed d JOIN cd_leads l ON l.id=d.lead_id WHERE l.student_name=$1', ['No Free'])).rows[0].id;
+    await pool.query("UPDATE cd_detailed SET status='approved', reviewed_at=CURRENT_TIMESTAMP WHERE id=$1", [drow]);
+    nm = (await call('GET', '/career/detailed/me', null, NH)).j;
+    ok(nm.plan.journey.slice(0, 2).every(j => j.status === 'done') && nm.plan.journey[2].status === 'pending' && /^\d{4}-\d\d-\d\d$/.test(nm.plan.validUntil) && nm.plan.deliverables.find(x => /60-minute expert career interpretation/.test(x.text)).status === 'pending' && nm.plan.deliverables.find(x => /dashboard access, 12 months/.test(x.text)).status === 'done', 'assessment and report tick themselves once released; sessions wait for the counsellor');
+    ok((await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'scheduled', at: '2027-01-05' }, TA)).j.journey[2].status === 'scheduled' && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 'assess', status: 'done' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's2', status: 'done' }, TA)).s === 400 && (await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done' }, H)).s === 401, 'counsellor can schedule a session; automatic stages and stages outside the plan are refused');
+    await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done', at: '2027-01-05' }, TA);
+    nm = (await call('GET', '/career/detailed/me', null, NH)).j;
+    ok(nm.plan.journey[2].status === 'done' && nm.plan.journey[2].at === '2027-01-05' && nm.plan.deliverables.filter(x => x.status === 'done').length === 10, 'a marked session shows as done with its date, and its deliverables tick');
+    // counsellor photo: a student with no assigned counsellor still sees the photo saved on a staff profile
+    await pool.query("UPDATE users SET profile_photo='data:image/png;base64,AAAA', display_title='Dr Test' WHERE id=$1", [admin.id]);
+    await pool.query("UPDATE cd_leads SET assigned_to=NULL WHERE student_name='No Free'");
+    ok((await call('GET', '/career/detailed/me', null, NH)).j.counsellor.photo.startsWith('data:image') && (await call('GET', '/career/me', null, NH)).j.counsellor.title === 'Dr Test', 'students with no assigned counsellor still see the saved counsellor photo');
+    // EduWatch edition: admin sets it, every signed-in or anonymous student can read it; Drive links become direct downloads
+    ok((await call('POST', '/career/admin/eduwatch/edition', { title: 'x', link: 'https://example.com/a.pdf' }, TC)).s === 403 && (await call('POST', '/career/admin/eduwatch/edition', { link: 'http://x.in/a.pdf' }, TA)).s === 400, 'only an administrator can set the EduWatch edition, and only an https link');
+    const ew = (await call('POST', '/career/admin/eduwatch/edition', { title: 'EduWatch January', link: 'https://drive.google.com/file/d/ABC_123-x/view?usp=sharing', channel: 'https://whatsapp.com/channel/xyz' }, TA)).j;
+    ok(ew.link === 'https://drive.google.com/uc?export=download&id=ABC_123-x' && (await call('GET', '/career/eduwatch/edition')).j.title === 'EduWatch January' && (await call('GET', '/career/detailed/me', null, NH)).j.eduwatch.channel === 'https://whatsapp.com/channel/xyz', 'EduWatch edition is public and Drive links download directly');
   }
   { // school links are paid: register -> Part A -> Part B -> counsellor approves by hand
     const sj = (b) => call('POST', '/career/school-join', { schoolCode: 'TPS1', name: 'School Kid', classLabel: 'IX', section: 'a', roll: '77', password: 'secret1', consent: true, ...b });

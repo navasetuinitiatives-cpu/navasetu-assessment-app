@@ -2,6 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../config/database.js';
+import { needDeletePw } from '../utils/deletePw.js';
 import { requireAuth, requireAdmin, requireStaff } from '../middleware/auth.js';
 import { questionBank } from '../utils/scoring.js';
 import { buildSsbResponseItems } from '../utils/ssbScoring.js';
@@ -130,6 +131,7 @@ router.delete('/admins/:id', requireAdmin, async (req, res) => {
     }
     const target = await pool.query(`SELECT role FROM users WHERE id = $1 AND role IN ('platform_admin', 'counsellor')`, [id]);
     if (target.rows.length === 0) return res.status(404).json({ error: 'Staff member not found' });
+    if (!(await needDeletePw(pool, req, res))) return;
     if (target.rows[0].role === 'platform_admin') {
       const countResult = await pool.query(`SELECT COUNT(*) AS n FROM users WHERE role = 'platform_admin'`);
       if (parseInt(countResult.rows[0].n, 10) <= 1) {
@@ -238,7 +240,7 @@ router.put('/leads/:userId/status', requireStaff, async (req, res) => {
     const { userId } = req.params;
     if (!(await canAccessLead(req, userId))) return res.status(403).json({ error: 'You do not have access to this lead' });
     const { status } = req.body;
-    const allowed = ['fresh_lead', 'submitted', 'counselling_booked', 'counselled', 'junked'];
+    const allowed = ['fresh_lead', 'contacted', 'counselling_booked', 'counselled', 'plan_taken', 'junked'];
     if (!allowed.includes(status)) {
       return res.status(400).json({ error: `Status must be one of: ${allowed.join(', ')}` });
     }

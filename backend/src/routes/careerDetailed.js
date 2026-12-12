@@ -2,6 +2,7 @@
 import { itemsFor, missing, score, bandOfClass, STREAM_KEYS, pathInfo, fromFree, freeStatus } from '../utils/detailed.js';
 import { requireAuth } from '../middleware/auth.js';
 import { warm, libFor } from '../utils/careerLibrary.js';
+import { PLANS, planOf, plansForClass, journey, deliverables, validUntil } from '../utils/plans.js';
 
 export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s }) {
   const J = v => JSON.stringify(v);
@@ -9,6 +10,24 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   const shape = d => d && ({ id: d.id, status: d.status, band: d.band, stream: d.stream || '', note: d.counsellor_note || '', favourite: d.favourite || (d.result && d.result.favourite) || '', submittedAt: d.submitted_at, reviewedAt: d.reviewed_at });
   const normCode = c => { const x = s(c, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^NS[A-Z0-9]{8}$/.test(x) ? 'NS-' + x.slice(2, 6) + '-' + x.slice(6) : x; };
   const lastDetailed = async leadId => (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1', [leadId])).rows[0];
+  // The counsellor shown to a student: the one assigned to them, else the first staff profile that has a photo (so the photo set in Counsellor photos always shows)
+  const fallbackCounsellor = async () => {
+    const u = (await pool.query("SELECT full_name, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND profile_photo IS NOT NULL ORDER BY (role = 'platform_admin') DESC, (display_title IS NOT NULL) DESC LIMIT 1")).rows[0];
+    return u ? { name: u.full_name, title: u.display_title || 'Career Counsellor, NavaSetu', photo: u.profile_photo } : null;
+  };
+  const counsellorOf = async assignedTo => {
+    if (assignedTo) { const cu = (await pool.query('SELECT full_name, display_title, profile_photo FROM users WHERE id=$1', [assignedTo])).rows[0]; if (cu && cu.profile_photo) return { name: cu.full_name, title: cu.display_title || 'Career Counsellor, NavaSetu', photo: cu.profile_photo }; const f = await fallbackCounsellor(); return cu ? { name: cu.full_name, title: cu.display_title || 'Career Counsellor, NavaSetu', photo: (f && f.photo) || '' } : f; }
+    return fallbackCounsellor();
+  };
+  // Plan, journey stages and deliverables for a detailed record (null plan for records made before plans existed)
+  const planView = d => {
+    const plan = d && planOf(d.plan_key);
+    if (!plan) return null;
+    return { key: plan.key, name: plan.name, product: plan.product, level: plan.level, months: plan.months, validUntil: d.status === 'approved' ? validUntil(plan, d.reviewed_at || d.submitted_at) : null, journey: journey(plan, d.status, d.stages), deliverables: deliverables(plan, d.status, d.stages) };
+  };
+  const getSetting = async k => ((await pool.query('SELECT value FROM cd_settings WHERE key=$1', [k])).rows[0] || {}).value || '';
+  const eduwatch = async () => ({ title: await getSetting('eduwatch_title'), link: await getSetting('eduwatch_link'), at: await getSetting('eduwatch_at'), channel: await getSetting('eduwatch_channel') });
+  const driveDirect = u => { const m = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(u) || /drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/.exec(u); return m ? 'https://drive.google.com/uc?export=download&id=' + m[1] : u; };
 
   /* ---------------- STUDENT ---------------- */
   router.get('/detailed/me', requireAuth, wrap(async (req, res) => {
@@ -23,8 +42,9 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const out = shape(d);
     out.freeDone = fs.ok;
     if (['draft', 'returned'].includes(d.status) && fs.ok) { out.items = itemsFor(d.band, d.stream); out.answers = d.answers || {}; }
-    if (d.status === 'approved') { out.result = d.result; out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
+    if (d.status === 'approved' && d.result) { out.result = d.result; out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
     out.student = { name: lead.student_name || '', classLabel: lead.class_label || '', school: lead.school_name || '' };
+    out.plan = planView(d); out.counsellor = await counsellorOf(lead.assigned_to); out.eduwatch = await eduwatch();
     res.json(out);
   }));
 
@@ -52,9 +72,11 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const cls = String(lead.class_label).split('-')[0], band = bandOfClass(cls);
     if (!band) return fail(res, 400, 'Your class is not set. Please contact NavaSetu on 8448835109.');
     if (c.class_label && c.class_label !== cls) return fail(res, 400, 'This code was issued for Class ' + c.class_label + '.');
+    const cp = planOf(c.plan_key);
+    if (cp && cp.band !== band) return fail(res, 400, 'This code is for ' + cp.product + ' (Class ' + cp.classes[0] + ' to ' + cp.classes[cp.classes.length - 1] + '). Please contact NavaSetu on 8448835109.');
     const claim = await pool.query('UPDATE cd_codes SET uses = uses + 1, redeemed_at = CURRENT_TIMESTAMP, used_by_lead = $2 WHERE id=$1 AND uses < max_uses AND status=$3 RETURNING id', [c.id, lead.id, 'issued']);
     if (!claim.rows[0]) return fail(res, 400, 'This code has already been used.');
-    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,code_id,band,stream,answers,status) VALUES ($1,$2,$3,$4,$5,$6,$7)', [lead.id, req.user.userId, c.id, band, lead.stream || '', J({}), 'draft']);
+    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,code_id,band,stream,answers,status,plan_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [lead.id, req.user.userId, c.id, band, lead.stream || '', J({}), 'draft', c.plan_key || null]);
     if (!lead.note) await pool.query('UPDATE cd_leads SET note=$2 WHERE id=$1', [lead.id, 'Access code ' + c.code + (c.note ? ' (' + c.note + ')' : '')]); // the lead is tied to the code that was used
     res.json({ status: 'draft' });
   }));
@@ -94,12 +116,15 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     let schoolId = null, schoolName = s(b.schoolName, 120);
     if (b.schoolId) { const sc = (await pool.query('SELECT id,name FROM cd_schools WHERE id=$1', [Number(b.schoolId)])).rows[0]; if (sc) { schoolId = sc.id; schoolName = sc.name; } }
     if (cls && !['VIII', 'IX', 'X', 'XI', 'XII'].includes(cls)) return fail(res, 400, 'Class must be VIII to XII.');
+    const planKey = s(b.planKey, 20), plan = planKey ? planOf(planKey) : null;
+    if (planKey && !plan) return fail(res, 400, 'Please choose a valid plan.');
+    if (plan && cls && !plan.classes.includes(cls)) return fail(res, 400, plan.name + ' is for Class ' + plan.classes.join(', ') + '.');
     const batch = 'B' + Date.now().toString(36).toUpperCase(), made = [];
     for (let i = 0; i < count; i++) {
       for (let attempt = 0; attempt < 6; attempt++) {
         const code = 'NS-' + newCode(4) + '-' + newCode(4);
         try {
-          await pool.query('INSERT INTO cd_codes (code,school_id,school_name,class_label,section,batch,note,max_uses,issued_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [code, schoolId, schoolName || null, cls || null, sec || null, batch, note || null, maxUses, req.user.userId]);
+          await pool.query('INSERT INTO cd_codes (code,school_id,school_name,class_label,section,batch,note,max_uses,issued_by,plan_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [code, schoolId, schoolName || null, cls || null, sec || null, batch, note || null, maxUses, req.user.userId, plan ? plan.key : null]);
           made.push(code); break;
         } catch (e) { if (!(e && (e.code === '23505' || /unique|duplicate/i.test(String(e.message))))) throw e; }
       }
@@ -109,7 +134,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
 
   router.get('/admin/detailed/codes', staff, wrap(async (req, res) => {
     const rows = (await pool.query(`SELECT c.*, u.full_name AS issuer, l.student_name AS used_by FROM cd_codes c LEFT JOIN users u ON u.id=c.issued_by LEFT JOIN cd_leads l ON l.id=c.used_by_lead ${isCouns(req) ? 'WHERE c.issued_by=$1' : ''} ORDER BY c.id DESC LIMIT 1000`, isCouns(req) ? [req.user.userId] : [])).rows;
-    res.json({ codes: rows.map(r => ({ id: r.id, code: r.code, school: r.school_name || '', classLabel: r.class_label || '', section: r.section || '', batch: r.batch, note: r.note || '', status: r.status, maxUses: r.max_uses, uses: r.uses, createdAt: r.created_at, issuer: r.issuer || '', usedBy: r.used_by || '' })) });
+    res.json({ codes: rows.map(r => ({ id: r.id, code: r.code, school: r.school_name || '', classLabel: r.class_label || '', section: r.section || '', batch: r.batch, note: r.note || '', status: r.status, maxUses: r.max_uses, uses: r.uses, createdAt: r.created_at, issuer: r.issuer || '', usedBy: r.used_by || '', plan: (planOf(r.plan_key) || {}).name || '' })) });
   }));
   router.patch('/admin/detailed/codes/:id', staff, wrap(async (req, res) => {
     const st = (req.body || {}).status;
@@ -137,8 +162,35 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const r = await loadOne(req, Number(req.params.id));
     if (!r) return fail(res, 404, 'Not found');
     const lib = r.result ? await libFor(pool, r.result, r.favourite || r.result.favourite) : {};
-    const cu = r.assigned_to ? (await pool.query('SELECT full_name, display_title, profile_photo FROM users WHERE id=$1', [r.assigned_to])).rows[0] : null;
-    res.json({ ...shape(r), result: r.result || null, lib, counsellor: cu ? { name: cu.full_name, title: cu.display_title || 'Career Counsellor, NavaSetu', photo: cu.profile_photo || '' } : null, student: { name: r.student_name || '', classLabel: r.class_label || '', school: r.school_name || '' } });
+    res.json({ ...shape(r), result: r.result || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r), eduwatch: await eduwatch(), student: { name: r.student_name || '', classLabel: r.class_label || '', school: r.school_name || '' } });
+  }));
+
+  // Plans the admin can pick when making a code (filtered by class); counsellors mark the counselling stages; EduWatch edition + WhatsApp channel
+  router.get('/admin/detailed/plans/list', staff, wrap(async (req, res) => {
+    const cls = s(req.query.cls, 5);
+    res.json({ plans: plansForClass(cls).map(p => ({ key: p.key, name: p.name, product: p.product, classes: p.classes, price: p.price })) });
+  }));
+  router.post('/admin/detailed/:id/stage', staff, wrap(async (req, res) => {
+    const r = await loadOne(req, Number(req.params.id)), b = req.body || {}, plan = r && planOf(r.plan_key);
+    if (!r) return fail(res, 404, 'Not found');
+    if (!plan) return fail(res, 400, 'This student has no plan on record.');
+    const k = String(b.key || ''), st = String(b.status || '');
+    if (!plan.stages.includes(k) || ['assess', 'report'].includes(k)) return fail(res, 400, 'That stage is not part of this plan.');
+    if (!['pending', 'scheduled', 'done'].includes(st)) return fail(res, 400, 'Bad status.');
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(String(b.at || '')) ? String(b.at) : null, marks = { ...(r.stages || {}) };
+    if (st === 'pending') delete marks[k]; else marks[k] = { status: st, at };
+    await pool.query('UPDATE cd_detailed SET stages=$2 WHERE id=$1', [r.id, J(marks)]);
+    res.json({ ok: true, journey: journey(plan, r.status, marks) });
+  }));
+  router.get('/eduwatch/edition', wrap(async (req, res) => res.json(await eduwatch())));
+  router.post('/admin/eduwatch/edition', staff, wrap(async (req, res) => {
+    if (isCouns(req)) return fail(res, 403, 'Only an administrator can change this.');
+    const b = req.body || {}, title = s(b.title, 120), link = s(b.link, 500).trim(), channel = s(b.channel, 300).trim();
+    if (link && !/^https:\/\//i.test(link)) return fail(res, 400, 'The PDF link must start with https://');
+    if (channel && !/^https:\/\//i.test(channel)) return fail(res, 400, 'The WhatsApp channel link must start with https://');
+    const put = (k, v) => pool.query('INSERT INTO cd_settings (key,value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value', [k, v]);
+    await put('eduwatch_title', title); await put('eduwatch_link', link ? driveDirect(link) : ''); await put('eduwatch_channel', channel); await put('eduwatch_at', link ? new Date().toISOString() : '');
+    res.json(await eduwatch());
   }));
   router.get('/admin/leads/:leadId/detailed', staff, wrap(async (req, res) => {
     const r = (await pool.query(`${queueSql} WHERE d.lead_id=$1`, [Number(req.params.leadId)])).rows[0];

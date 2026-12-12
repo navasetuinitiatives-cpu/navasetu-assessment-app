@@ -366,6 +366,11 @@ function goDeeperCard() {
     ${GD_TABS.map((t, i) => `<div class="gdpane${i ? '' : ' on'}" id="gd_${t[0]}">${panes[t[0]]}</div>`).join('')}</div>`;
 }
 
+function ewFree() {
+  const e = S.ew || {}; if (S.review || (!e.link && !e.channel)) return '';
+  return `<div class="card noprint"><h2 style="margin:0 0 4px">EduWatch: free education updates</h2><p class="muted" style="margin:0 0 10px">${esc(e.title || 'The latest on admissions, scholarships and exams.')} Free for every NavaSetu student.</p><div class="actions">${e.link ? `<a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(e.link)}">Download the latest edition</a>` : ''}${e.channel ? `<a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(e.channel)}">Get it on WhatsApp</a>` : ''}</div></div>`;
+}
+
 function planCard() {
   if (S.review) return '';
   const wa = encodeURIComponent('Hello NavaSetu, I am ' + S.name + ' (Class ' + S.cls + '). I would like to understand which plan suits me best.');
@@ -408,7 +413,7 @@ function viewDash() {
       <div class="pnl"><div class="eyebrow">Your next 30 days</div>
         ${PLAN.map((x, i) => `<div class="ck${done[i] || i === 0 ? ' done' : ''}" data-plan="${i}"><i>${done[i] || i === 0 ? '&#10003;' : ''}</i><span>${x}</span></div>`).join('')}</div>
     </div>
-    ${planCard()}
+    ${ewFree()}${planCard()}
   </div>`;
 }
 
@@ -454,7 +459,7 @@ function viewResult() {
     <p>You are motivated most by <b>${motTop.map(([k]) => esc(MOTIV_TXT[k][0]).toLowerCase()).join('</b> and <b>')}</b>. ${R.lead.length > 1 ? 'You learn in more than one way: ' + R.lead.map(k => esc(LEARN_TXT[k][0]).toLowerCase()).join(' and ') + '.' : esc(L[1])}</p>
   </div>
   ${goDeeperCard()}
-  ${planCard()}
+  ${ewFree()}${planCard()}
   <div class="actions noprint">
     <button class="btn" id="print">Save as PDF / Print</button>
     <a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(summary)}">Share on WhatsApp</a>
@@ -784,6 +789,7 @@ document.addEventListener('click', e => {
 });
 (async function boot() {
   await loadBrand();
+  try { S.ew = await (await fetch('/api/career/eduwatch/edition')).json(); } catch (e) { /* optional */ }
   const rv = (new URLSearchParams(location.search).get('review') || '').trim();
   if (rv) { // staff opening one student's report from the HR Panel
     S.review = true; S.mode = 'review'; const bd = document.querySelector('header.top .demo'); if (bd) bd.textContent = 'Staff view';

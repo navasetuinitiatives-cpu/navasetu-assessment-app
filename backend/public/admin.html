@@ -82,8 +82,9 @@
     <button class="btn secondary" style="margin:0;" onclick="adminLogout()">Log out</button>
   </header>
   <nav>
-    <button class="active" onclick="showTab('leads')">CRM / Leads</button>
-    <button id="navSchools" onclick="showTab('schools')">Schools</button>
+    <button class="active" onclick="showTab('home')">Home</button>
+    <button id="navLeads" onclick="showTab('leads')">Leads</button>
+    <button id="navSchools" onclick="showTab('schools')">Teacher Wellness B2B</button>
     <button id="navCareer" onclick="showTab('career')">Career Discovery</button>
     <button onclick="showTab('calendar')">Calendar</button>
     <button id="navOrders" onclick="showTab('orders')">Payments</button>
@@ -92,10 +93,12 @@
   </nav>
   <main>
 
-    <section id="tab-leads" class="active">
+    <section id="tab-home" class="active"><div id="homeRoot"><p class="muted">Loading…</p></div></section>
+
+    <section id="tab-leads">
       <div class="card">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
-          <h2 style="margin:0;">Leads &amp; Progress</h2>
+          <h2 style="margin:0;">Leads</h2>
           <button class="btn" onclick="openAddLeadForm()">+ Add Lead</button>
         </div>
         <div id="addLeadForm" class="card" style="display:none; margin-top:1rem; background:#F9FAFB;">
@@ -112,11 +115,7 @@
           <button class="btn secondary" onclick="closeAddLeadForm()">Cancel</button>
           <p class="muted" id="addLeadError"></p>
         </div>
-        <input placeholder="Search by name or email" id="leadSearch" oninput="loadLeads()" style="margin-top:1rem;">
-        <table>
-          <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Mobile</th><th>Location</th><th>Type</th><th>Institution</th><th>Plan</th><th>Assigned To</th><th>Status</th><th></th></tr></thead>
-          <tbody id="leadsBody"></tbody>
-        </table>
+        <div id="masterRoot"><p class="muted">Loading…</p></div>
       </div>
       <div class="card">
         <h2 style="margin:0;">SSB Free Test Leads</h2>
@@ -144,7 +143,7 @@
 
     <section id="tab-schools">
       <div class="card" id="schoolListView">
-        <h2>Create a School Block</h2>
+        <h2>Teacher Wellness B2B — add a school</h2>
         <label>School Name</label><input id="schoolName">
         <label>District</label><input id="schoolDistrict" placeholder="e.g. Pune">
         <label>State</label><input id="schoolState" placeholder="e.g. Maharashtra">
@@ -156,15 +155,15 @@
         <button class="btn" onclick="createSchool()">Create School</button>
       </div>
       <div class="card" id="schoolListTableCard">
-        <h2>Schools</h2>
+        <h2>Teacher Wellness schools</h2>
         <table>
-          <thead><tr><th>Name</th><th>State</th><th>School Code</th><th>Teachers</th><th>Completed</th><th></th></tr></thead>
+          <thead><tr><th>School</th><th>State</th><th>Code</th><th>Teachers</th><th>Done</th><th>Counsellor</th><th>Stage</th><th></th></tr></thead>
           <tbody id="schoolsBody"></tbody>
         </table>
       </div>
 
       <div id="schoolManagePage" style="display:none;">
-        <button class="btn secondary" onclick="closeSchoolManage()">← Back to Schools</button>
+        <button class="btn secondary" onclick="closeSchoolManage()">← Back to Teacher Wellness B2B</button>
         <div class="card">
           <h2 id="schoolDetailName">School</h2>
           <p><strong>School Code:</strong> <span id="schoolDetailCode" style="font-family:monospace; font-size:1.1rem;">—</span>
@@ -180,6 +179,7 @@
           <label>Email ID</label><input id="mgContactEmail" type="email">
           <label>Designation</label><input id="mgContactDesignation">
           <button class="btn" onclick="saveSchoolDetails()">Save Changes</button>
+          <button class="btn secondary danger" onclick="deleteTeacherSchool(currentSchoolId, document.getElementById('schoolDetailName').textContent)">Delete this school</button>
           <span class="muted" id="schoolSaveResult"></span>
         </div>
 
@@ -217,7 +217,7 @@
           <div id="projectReport"></div>
 
           <table>
-            <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Subject</th><th>Status</th></tr></thead>
+            <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Subject</th><th>Status</th><th></th></tr></thead>
             <tbody id="teachersBody"></tbody>
           </table>
         </div>
@@ -273,6 +273,9 @@
           <option value="platform_admin">Admin (complete visibility)</option>
           <option value="counsellor">Counsellor (own leads only)</option>
         </select>
+        <label>Title shown to students <span class="muted">(e.g. Dr Vibhuti Jasrotia, MBA, PhD)</span></label><input id="adminFormTitleTxt" maxlength="80">
+        <label>Photo <span class="muted">(shown to students on their dashboard; optional)</span></label>
+        <div style="display:flex;align-items:center;gap:.75rem;"><img id="adminFormPhotoPrev" alt="" style="display:none;width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);"><input type="file" id="adminFormPhoto" accept="image/*"></div>
         <label>Password <span class="muted" id="adminFormPwHint">(min 8 characters)</span></label>
         <div style="position:relative;">
           <input id="adminFormPassword" type="password" placeholder="Leave blank to keep unchanged" autocomplete="new-password" style="padding-right:2.75rem;">
@@ -314,12 +317,14 @@
         </div>
 
         <div class="card">
-          <h2>Branding</h2>
-          <p class="muted">This logo appears on the assessment site, this HR panel, and every generated report/invoice.</p>
+          <h2>Crest / logo</h2>
+          <p class="muted">Upload the NavaSetu crest once. It is used on this panel, every report, the student dashboards and invoices.</p>
           <input type="file" id="logoFile" accept="image/*">
           <button class="btn" onclick="uploadLogo()">Upload Logo</button>
           <button class="btn secondary danger" onclick="removeLogo()">Remove Logo</button>
         </div>
+
+        <div class="card" id="delPwCard"></div>
 
         <div class="card">
           <h2>Backup &amp; Restore</h2>
@@ -357,6 +362,7 @@
 <script src="/career-engine.js"></script>
 <script src="/detailed-view.js"></script>
 <script src="/career-admin.js"></script>
+<script src="/admin-home.js"></script>
 <script>
 const API = '/api';
 let token = localStorage.getItem('navasetu_admin_token');
@@ -407,6 +413,20 @@ async function api(path, options = {}) {
   return data;
 }
 
+// Permanent deletes always ask for the delete password (set by an admin in Settings).
+async function permDelete(path, what) {
+  const pw = prompt(what + '\n\nThis is permanent and cannot be undone. Enter the delete password to continue:');
+  if (!pw) return false;
+  await api(path, { method: 'DELETE', headers: { 'x-delete-password': pw } });
+  return true;
+}
+async function deleteTeacherName(teacherId) {
+  try { if (await permDelete(`/master/teachers/${currentSchoolId}/${teacherId}`, 'Delete this teacher from the roster?')) loadTeachers(); } catch (e) { alert(e.message); }
+}
+async function deleteTeacherSchool(id, name) {
+  try { if (await permDelete(`/master/teacher-schools/${id}`, `Delete "${name}" with its whole teacher roster?`)) { closeSchoolManage(); loadSchools(); } } catch (e) { alert(e.message); }
+}
+
 async function adminLogin() {
   try {
     const data = await api('/auth/login', {
@@ -428,7 +448,8 @@ function enterApp() {
   document.getElementById('app').style.display = 'block';
   document.getElementById('loggedInAs').textContent = currentAdmin ? `${currentAdmin.fullName} (${currentAdmin.email})` : '';
   applyRoleVisibility();
-  loadLeads();
+  if (window.homeLoad) homeLoad();
+  if (window.delPwCardLoad) delPwCardLoad();
 }
 
 // Counsellors have "her/his leads only" visibility — Schools, Payments and
@@ -464,8 +485,10 @@ if (token && tokenIsValid(token)) {
 function showTab(name) {
   document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('main section').forEach(s => s.classList.remove('active'));
-  event.currentTarget.classList.add('active');
+  if (event && event.currentTarget) event.currentTarget.classList.add('active');
   document.getElementById(`tab-${name}`).classList.add('active');
+  if (name === 'home' && window.homeLoad) homeLoad();
+  if (name === 'leads') loadLeads();
   if (name === 'schools') loadSchools();
   if (name === 'career') loadCareer();
   if (name === 'orders') loadOrders();
@@ -554,11 +577,12 @@ function jumpToLead(userId) {
 // for a completed/successful outcome, and dusty rose for a dead lead
 // (muted rather than alarming red, since junking isn't an error state).
 const LEAD_STATUSES = [
-  { value: 'fresh_lead', label: 'Fresh Lead', bg: '#DBEAFE', fg: '#1E3A8A' },
-  { value: 'submitted', label: 'Submitted', bg: '#FEF3C7', fg: '#92400E' },
-  { value: 'counselling_booked', label: 'Counselling Session Booked', bg: '#E9D5FF', fg: '#6B21A8' },
-  { value: 'counselled', label: 'Counselled', bg: '#D1FAE5', fg: '#065F46' },
-  { value: 'junked', label: 'Junked', bg: '#FCE7E9', fg: '#9F1239' }
+  { value: 'fresh_lead', label: 'New', bg: '#DBEAFE', fg: '#1E3A8A' },
+  { value: 'contacted', label: 'Contacted', bg: '#FEF3C7', fg: '#92400E' },
+  { value: 'counselling_booked', label: 'Counselling booked', bg: '#E9D5FF', fg: '#6B21A8' },
+  { value: 'counselled', label: 'Counselled', bg: '#CFFAFE', fg: '#155E75' },
+  { value: 'plan_taken', label: 'Plan taken', bg: '#D1FAE5', fg: '#065F46' },
+  { value: 'junked', label: 'Closed', bg: '#FCE7E9', fg: '#9F1239' }
 ];
 
 function statusMeta(status) {
@@ -624,7 +648,8 @@ function convertTeaserLead(name, email, phone) {
   document.getElementById('addLeadForm').scrollIntoView({ behavior: 'smooth' });
 }
 
-async function loadLeads() {
+async function loadLeads() { if (window.masterLoad) { loadSsbTeaserLeads(); return masterLoad(); } }
+async function loadLeadsOld() {
   try {
     const search = document.getElementById('leadSearch').value;
     const [data] = await Promise.all([api(`/admin/leads?search=${encodeURIComponent(search)}`), loadCounsellors()]);
@@ -1032,8 +1057,11 @@ async function createSchool() {
 
 async function loadSchools() {
   try {
-    const data = await api('/schools');
+    const [data, st] = await Promise.all([api('/schools'), api('/master/staff')]);
     window._schoolsCache = data.schools;
+    const isAdm = currentAdmin && currentAdmin.role === 'platform_admin';
+    const stOpts = cur => LEAD_STATUSES.map(s => `<option value="${s.value}" ${(s.value === cur || (cur === 'submitted' && s.value === 'fresh_lead')) ? 'selected' : ''}>${s.label}</option>`).join('');
+    const coOpts = cur => '<option value="">Unassigned</option>' + st.staff.map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${c.name}</option>`).join('');
     document.getElementById('schoolsBody').innerHTML = data.schools.map(s => `
       <tr>
         <td>${s.name}</td>
@@ -1041,9 +1069,18 @@ async function loadSchools() {
         <td style="font-family:monospace;">${s.school_code || '—'}</td>
         <td>${s.total_teachers}</td>
         <td>${s.completed_teachers}</td>
-        <td><button class="btn secondary" onclick="openSchool('${s.id}')">Manage</button></td>
-      </tr>`).join('');
+        <td><select onchange="schoolAssign('${s.id}', this.value)">${coOpts(s.assigned_to)}</select></td>
+        <td><select class="statusSelect" onchange="schoolStage('${s.id}', this.value, this)">${stOpts(s.lead_status)}</select></td>
+        <td><button class="btn secondary" onclick="openSchool('${s.id}')">Manage</button> <button class="btn secondary danger" onclick="deleteTeacherSchool('${s.id}', '${String(s.name).replace(/'/g, "\\'")}')">Delete</button></td>
+      </tr>`).join('') || '<tr><td colspan="8" class="muted">No schools yet.</td></tr>';
+    document.querySelectorAll('#schoolsBody select.statusSelect').forEach((sel, i) => styleStatusSelect(sel, data.schools[i].lead_status === 'submitted' ? 'fresh_lead' : data.schools[i].lead_status));
   } catch (e) { console.error(e); }
+}
+async function schoolAssign(id, counsellorId) {
+  try { await api(`/master/leads/s:${id}/assign`, { method: 'PUT', body: JSON.stringify({ counsellorId: counsellorId || null }) }); } catch (e) { alert(e.message); loadSchools(); }
+}
+async function schoolStage(id, stage, el) {
+  try { await api(`/master/leads/s:${id}/status`, { method: 'PUT', body: JSON.stringify({ stage }) }); styleStatusSelect(el, stage); } catch (e) { alert(e.message); loadSchools(); }
 }
 
 async function openSchool(id) {
@@ -1126,6 +1163,7 @@ async function loadTeachers() {
           ${['invited', 'in_progress', 'completed'].map(s => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
         </select>
       </td>
+      <td><button class="btn secondary danger" onclick="deleteTeacherName('${t.id}')">Delete</button></td>
     </tr>`).join('');
 }
 
@@ -1295,6 +1333,9 @@ function editAdmin(admin) {
   document.getElementById('adminFormEmail').value = admin.email;
   document.getElementById('adminFormRole').value = admin.role;
   document.getElementById('adminFormPassword').value = '';
+  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = '';
+  const pv = document.getElementById('adminFormPhotoPrev'); pv.style.display = 'none'; pv.src = '';
+  loadStaffProfile(admin.id);
   document.getElementById('adminFormTitle').textContent = `Edit Staff Member — ${admin.full_name}`;
   document.getElementById('adminFormSubmit').textContent = 'Save Changes';
   document.getElementById('adminFormPwHint').textContent = '(leave blank to keep current password)';
@@ -1307,6 +1348,8 @@ function resetAdminForm() {
   document.getElementById('adminFormEmail').value = '';
   document.getElementById('adminFormRole').value = 'platform_admin';
   document.getElementById('adminFormPassword').value = '';
+  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = '';
+  document.getElementById('adminFormPhotoPrev').style.display = 'none';
   document.getElementById('adminFormTitle').textContent = 'Add Staff Member';
   document.getElementById('adminFormSubmit').textContent = 'Create Staff Member';
   document.getElementById('adminFormPwHint').textContent = '(min 8 characters)';
@@ -1322,22 +1365,25 @@ async function saveAdmin() {
   const errEl = document.getElementById('adminFormError');
   errEl.textContent = '';
   try {
+    let savedId = id;
     if (id) {
       await api(`/admin/admins/${id}`, { method: 'PUT', body: JSON.stringify({ fullName, email, role, password: password || undefined }) });
     } else {
       if (!fullName || !email || !password) throw new Error('Name, email and password are all required');
       const result = await api('/admin/admins', { method: 'POST', body: JSON.stringify({ fullName, email, password, role }) });
+      savedId = (result.admin && result.admin.id) || result.id || (result.user && result.user.id) || null;
       if (result.promoted) alert(`${fullName} already had an account (as a teacher/individual) — it's been promoted to staff instead of creating a duplicate.`);
     }
+    await saveStaffProfile(savedId, email);
     resetAdminForm();
     loadAdmins();
   } catch (e) { errEl.textContent = e.message; }
 }
 
 async function deleteAdmin(id, name) {
-  if (!confirm(`Remove admin "${name}"? They will no longer be able to log in.`)) return;
+  if (!confirm(`Remove "${name}"? They will no longer be able to log in. Their leads go back to Unassigned.`)) return;
   try {
-    await api(`/admin/admins/${id}`, { method: 'DELETE' });
+    if (!(await permDelete(`/admin/admins/${id}`, `Remove staff member "${name}"?`))) return;
     loadAdmins();
   } catch (e) { alert(e.message); }
 }

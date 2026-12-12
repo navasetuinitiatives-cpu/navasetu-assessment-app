@@ -1,5 +1,6 @@
 // Career Discovery: free Class VIII-XII student activity + staff back-office.
 // Mounted at /api/career. Built as a factory so it can be tested against an in-memory Postgres.
+import { needDeletePw } from '../utils/deletePw.js';
 import express from 'express';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -19,7 +20,7 @@ const csvCell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.te
 const toCsv = (head, rows) => '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
 const isUnique = e => e && (e.code === '23505' || /unique|duplicate/i.test(String(e.message)));
 const MOBILE = /^[6-9]\d{9}$/, EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const LEAD_STATUS = ['new', 'contacted', 'interested', 'converted', 'not-interested'];
+const LEAD_STATUS = ['fresh_lead', 'contacted', 'counselling_booked', 'counselled', 'plan_taken', 'junked', 'new', 'interested', 'converted', 'not-interested'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createCareerRouter(pool) {
@@ -202,7 +203,7 @@ export function createCareerRouter(pool) {
     res.json({ school: schoolOut(r.rows[0]) });
   }));
   router.delete('/admin/schools/:id', adminOnly, wrap(async (req, res) => {
-    if (req.query.confirm !== 'DELETE') return fail(res, 400, 'Add ?confirm=DELETE to remove a school and ALL its student data.');
+    if (!(await needDeletePw(pool, req, res))) return;
     const id = Number(req.params.id);
     await pool.query('UPDATE cd_leads SET school_id = NULL WHERE school_id = $1', [id]);
     await pool.query('DELETE FROM cd_schools WHERE id=$1', [id]); res.json({ ok: true });
@@ -310,7 +311,7 @@ export function createCareerRouter(pool) {
     res.json({ ok: true, id: String(r.id) });
   }));
   router.delete('/admin/updates/:id', adminOnly, wrap(async (req, res) => {
-    await pool.query('DELETE FROM cd_updates WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true });
+    if (!(await needDeletePw(pool, req, res))) return; await pool.query('DELETE FROM cd_updates WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true });
   }));
 
   registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s });
@@ -323,7 +324,7 @@ export function createCareerRouter(pool) {
     res.json({
       detailed: dd ? dd.status : 'none', freeDone: freeStatus(r).ok, source: r.source,
       lead: { studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
-      counsellor: r.c_name ? { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo || '' } : null
+      counsellor: await (async () => { if (r.c_name && r.c_photo) return { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo }; const f = (await pool.query("SELECT full_name, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND profile_photo IS NOT NULL ORDER BY (role = 'platform_admin') DESC, (display_title IS NOT NULL) DESC LIMIT 1")).rows[0]; if (r.c_name) return { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: (f && f.profile_photo) || '' }; return f ? { name: f.full_name, title: f.display_title || 'Career Counsellor, NavaSetu', photo: f.profile_photo } : null; })()
     });
   }));
 
@@ -405,7 +406,7 @@ export function createCareerRouter(pool) {
     await pool.query('UPDATE cd_leads SET status=$1, note=$2, assigned_to=$3, updated_at=CURRENT_TIMESTAMP WHERE id=$4', [status, b.note === undefined ? cur.note : s(b.note, 500), assigned, id]);
     res.json({ ok: true });
   }));
-  router.delete('/admin/leads/:id', adminOnly, wrap(async (req, res) => { await pool.query('DELETE FROM cd_leads WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true }); }));
+  router.delete('/admin/leads/:id', adminOnly, wrap(async (req, res) => { if (!(await needDeletePw(pool, req, res))) return; await pool.query('DELETE FROM cd_leads WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true }); }));
 
   return router;
 }
