@@ -276,11 +276,20 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
     { const crypto2 = (await import('crypto')).default, uid2 = (await pool.query("SELECT id FROM users WHERE email LIKE '%77%' AND role='individual' ORDER BY created_at DESC LIMIT 1")).rows[0];
       const mkc = async (raw, days) => pool.query("INSERT INTO password_resets (user_id, code_hash, expires_at) VALUES ($1,$2,CURRENT_TIMESTAMP + ($3 || ' days')::interval)", [uid2.id, crypto2.createHash('sha256').update(raw).digest('hex'), String(days)]);
       await mkc('ABCD2345', 3); await mkc('EXPIRED9', -1);
-      ok((await call('POST', '/career/reset-password', { code: 'WRONG123', password: 'newpass1' })).s === 400 && (await call('POST', '/career/reset-password', { code: 'EXPIRED9', password: 'newpass1' })).s === 400, 'wrong or expired reset codes are refused');
-      ok((await call('POST', '/career/reset-password', { code: 'ABCD-2345', password: 'abc' })).s === 400, 'new password must be at least 6 characters');
-      ok((await call('POST', '/career/reset-password', { code: 'abcd-2345', password: 'newpass1' })).j.ok, 'student sets a new password with the code');
-      ok((await call('POST', '/career/reset-password', { code: 'ABCD2345', password: 'again123' })).s === 400, 'a reset code works only once');
+      ok((await call('POST', '/career/reset-password', { id: '77', code: 'WRONG123', password: 'newpass1' })).s === 400 && (await call('POST', '/career/reset-password', { id: '77', code: 'EXPIRED9', password: 'newpass1' })).s === 400, 'wrong or expired reset codes are refused');
+      ok((await call('POST', '/career/reset-password', { code: 'ABCD-2345', password: 'newpass1' })).s === 400, 'the student must also give their email, mobile or roll number');
+      ok((await call('POST', '/career/reset-password', { id: '78', code: 'ABCD-2345', password: 'newpass1' })).s === 400, 'a code does not work with someone else\'s roll number');
+      ok((await call('POST', '/career/reset-password', { id: '77', code: 'ABCD-2345', password: 'abc' })).s === 400, 'new password must be at least 6 characters');
+      ok((await call('POST', '/career/reset-password', { id: '77', code: 'abcd-2345', password: 'newpass1' })).j.ok, 'student sets a new password with roll number and code');
+      ok((await call('POST', '/career/reset-password', { id: '77', code: 'ABCD2345', password: 'again123' })).s === 400, 'a reset code works only once');
       ok((await call('POST', '/career/school-login', { schoolCode: 'TPS1', classLabel: 'IX', section: 'A', roll: '77', password: 'secret1' })).s === 401 && (await call('POST', '/career/school-login', { schoolCode: 'TPS1', classLabel: 'IX', section: 'A', roll: '77', password: 'newpass1' })).j.accessToken, 'old password stops working, new one logs in');
+      // a lead whose login is missing: the code creates the login, matched by mobile, and links the existing lead
+      const lr = (await pool.query("INSERT INTO cd_leads (source,student_name,class_label,contact_name,mobile,user_id) VALUES ('demo','Orphan Kid','IX','Parent','9811100099',$1) RETURNING id", [crypto2.randomUUID()])).rows[0].id;
+      await pool.query("INSERT INTO password_resets (lead_id, code_hash, expires_at) VALUES ($1,$2,CURRENT_TIMESTAMP + interval '3 days')", [lr, crypto2.createHash('sha256').update('NEWL0G1N').digest('hex')]);
+      ok((await call('POST', '/career/reset-password', { id: '9000000000', code: 'NEWL0G1N', password: 'orphan12' })).s === 400, 'a login set-up code needs the mobile number on the lead');
+      const oc = await call('POST', '/career/reset-password', { id: '98111 00099', code: 'NEWL0G1N', password: 'orphan12' }); ok(oc.j.ok && oc.j.created, 'a code creates the missing login');
+      const ol = await call('POST', '/career/login', { id: '9811100099', password: 'orphan12' }); ok(ol.j.accessToken, 'the student logs in with the mobile number');
+      ok((await pool.query('SELECT count(*)::int n FROM users u JOIN cd_leads l ON l.user_id=u.id WHERE l.id=$1', [lr])).rows[0].n === 1, 'the lead is linked to the new login');
       await pool.query("UPDATE users SET password_hash=$2 WHERE id=$1", [uid2.id, await (await import('bcryptjs')).default.hash('secret1', 4)]); }
     const lg = await call('POST', '/career/school-login', { schoolCode: 'TPS1', classLabel: 'IX', section: 'A', roll: '77', password: 'secret1' }); ok(lg.j.accessToken, 'student logs in again with class, section, roll and password');
     const KH = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + lg.j.accessToken };

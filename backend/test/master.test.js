@@ -101,7 +101,9 @@ const rc2 = await call('POST', '/leads/' + uKey + '/reset-code', {}, TA);
 ok((await pool.query('SELECT count(*)::int n FROM password_resets WHERE user_id=$1 AND used_at IS NULL', [R1])).rows[0].n === 1 && rc2.j.code !== rc.j.code, 'a new code cancels the earlier one');
 ok((await call('POST', '/leads/' + uKey + '/reset-code', {}, T2)).s === 404, 'a counsellor cannot reset a lead that is not theirs');
 const kidAkey = kidB.key;
-ok((await call('POST', '/leads/' + kidAkey + '/reset-code', {}, TA)).s === 400, 'a lead without a student login says so');
+ok((await call('POST', '/leads/' + kidAkey + '/reset-code', {}, TA)).s === 400, 'a lead with no login and no valid mobile is told to add one');
+await pool.query("UPDATE cd_leads SET mobile='9876501234' WHERE id=$1", [Number(kidAkey.slice(2))]);
+const nl = await call('POST', '/leads/' + kidAkey + '/reset-code', {}, TA); ok(nl.s === 200 && nl.j.newLogin && nl.j.mobile === '9876501234' && (await pool.query('SELECT count(*)::int n FROM password_resets WHERE lead_id IS NOT NULL AND used_at IS NULL')).rows[0].n === 1, 'a lead with no login gets a set-up code that creates one');
 globalThis.__lastReset = rc2.j.code;
 
 // ---- find a student and reset ----
@@ -111,4 +113,12 @@ ok((await call('GET', '/students?q=Reset Kid', null, T2)).j.students.length === 
 ok((await call('POST', '/students/' + R1 + '/reset-code', {}, T2)).s === 404, 'counsellor cannot reset another counsellor\'s student');
 const sr = await call('POST', '/students/' + R1 + '/reset-code', {}, T1); ok(sr.s === 200 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(sr.j.code), 'counsellor resets their own student');
 ok((await call('POST', '/students/' + uid() + '/reset-code', {}, TA)).s === 400, 'unknown student says there is no login');
+
+// ---- free / paid ----
+const all2 = (await call('GET', '/leads', null, TA)).j.leads;
+ok(all2.every(l => l.key.startsWith('s:') || ['free', 'paid', 'school'].includes(l.client)), 'every student lead is marked free, paid or school');
+ok(all2.filter(l => l.key.startsWith('c:') && l.category === 'school_programme').every(l => l.client === 'school') && (await call('GET', '/leads?client=school', null, TA)).j.leads.every(l => l.client === 'school'), 'school-programme leads are marked school and filterable');
+const cdKey = all2.find(l => l.client === 'free' && l.key.startsWith('c:')); 
+if (cdKey) { const id = Number(cdKey.key.slice(2)); await pool.query("INSERT INTO cd_detailed (lead_id,band,status,plan_key,stages) VALUES ($1,'810','draft','FB-NAVIGATE','{}')", [id]).catch(() => {}); 
+  const after = (await call('GET', '/leads', null, TA)).j.leads.find(l => l.key === cdKey.key); ok(!after || after.client === 'paid', 'a lead that activates a plan becomes paid'); }
 console.log('\nMASTER ALL PASSED'); srv.close(); process.exit(0);

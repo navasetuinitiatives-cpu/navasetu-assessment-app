@@ -7,7 +7,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
 import { sendLeadMail, mailConfigured } from '../utils/leadMail.js';
 import crypto from 'crypto';
-import { PLANS, planOf, journey, SESSION_SLOTS } from '../utils/plans.js';
+import { PLANS, planOf, journey, deliverables, SESSION_SLOTS } from '../utils/plans.js';
 
 export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
 export const STAGE_KEYS = STAGES.map(s => s[0]);
@@ -44,6 +44,9 @@ export function createMasterRouter(pool) {
     }
     const sc = await pool.query(`SELECT id, name, district, state, contact_name, contact_phone, contact_email, lead_status, assigned_to, created_at FROM schools WHERE COALESCE(status,'active') <> 'archived'${scope('assigned_to')}`, args);
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
+    // Free (registered, no plan yet) or Paid (a plan was activated with an access code); school-link students come under their school programme
+    const paid = new Set((await pool.query('SELECT lead_id FROM cd_detailed WHERE plan_key IS NOT NULL OR code_id IS NOT NULL')).rows.map(r => String(r.lead_id)));
+    for (const l of out) l.client = l.key.startsWith('c:') ? (l.category === 'school_programme' ? 'school' : paid.has(l.key.slice(2)) ? 'paid' : 'free') : l.key.startsWith('u:') ? 'free' : '';
     return out;
   }
 
@@ -71,6 +74,7 @@ export function createMasterRouter(pool) {
     let rows = await allLeads(req, q);
     if (CATEGORIES.some(c => c[0] === q.category)) rows = rows.filter(r => r.category === q.category);
     if (STAGE_KEYS.includes(q.stage)) rows = rows.filter(r => r.stage === q.stage);
+    if (['free', 'paid', 'school'].includes(q.client)) rows = rows.filter(r => r.client === q.client);
     const t = cut(q.q, 60).toLowerCase().trim();
     if (t) rows = rows.filter(r => [r.name, r.contact, r.email, r.parent, r.sub].some(x => String(x || '').toLowerCase().includes(t)));
     const names = new Map((await staffList()).map(u => [u.id, u.full_name]));
@@ -117,22 +121,29 @@ export function createMasterRouter(pool) {
     return k;
   }
   // A one-time code the student types on the login page to choose a new password (valid 3 days)
-  const issueReset = async (req, res, uid, leadKey) => {
+  const issueReset = async (req, res, uid, leadKey, leadId) => {
     const u = uid && (await pool.query("SELECT id, full_name FROM users WHERE id=$1 AND role='individual'", [uid])).rows[0];
-    if (!u) return res.status(400).json({ error: 'This student has not created a login yet, so there is no password to reset. They can register on the student page, or you can share their access code.' });
+    let lead = null, name = u ? (u.full_name || '') : '';
+    if (!u) { // no login exists yet: the code will create one when the student uses it (matched by the mobile number on the lead)
+      lead = leadId ? (await pool.query('SELECT id, student_name, mobile, email FROM cd_leads WHERE id=$1', [Number(leadId)])).rows[0] : null;
+      const m = lead && String(lead.mobile || '').replace(/\D/g, '').slice(-10);
+      if (!lead || !/^[6-9]\d{9}$/.test(m || '')) return res.status(400).json({ error: 'This student has no login yet and the lead has no valid 10-digit mobile number. Add the mobile number first, or ask the student to register on the student page.' });
+      name = lead.student_name || '';
+    }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let raw = ''; for (const b of crypto.randomBytes(8)) raw += A[b % A.length];
     const code = raw.slice(0, 4) + '-' + raw.slice(4);
-    await pool.query("UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND used_at IS NULL", [u.id]);
-    await pool.query("INSERT INTO password_resets (user_id, code_hash, created_by, expires_at) VALUES ($1,$2,$3,CURRENT_TIMESTAMP + interval '3 days')", [u.id, crypto.createHash('sha256').update(raw).digest('hex'), req.user.userId]);
-    if (leadKey) await pool.query("INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,'note','out','Password reset code issued','A one-time reset code was generated for the student. It is valid for 3 days.',$2,$3)", [leadKey, req.user.userId, await myName(req)]);
-    res.json({ ok: true, code, validDays: 3, name: u.full_name || '' });
+    if (u) await pool.query("UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND used_at IS NULL", [u.id]);
+    else await pool.query("UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE lead_id=$1 AND used_at IS NULL", [lead.id]);
+    await pool.query("INSERT INTO password_resets (user_id, lead_id, code_hash, created_by, expires_at) VALUES ($1,$2,$3,$4,CURRENT_TIMESTAMP + interval '3 days')", [u ? u.id : null, u ? null : lead.id, crypto.createHash('sha256').update(raw).digest('hex'), req.user.userId]);
+    if (leadKey) await pool.query("INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,'note','out',$2,$3,$4,$5)", [leadKey, u ? 'Password reset code issued' : 'Login set-up code issued', (u ? 'A one-time reset code was generated for the student.' : 'The student has no login yet; a one-time code was generated that creates it.') + ' It is valid for 3 days.', req.user.userId, await myName(req)]);
+    res.json({ ok: true, code, validDays: 3, name, newLogin: !u, mobile: u ? '' : String(lead.mobile).replace(/\D/g, '').slice(-10) });
   };
   router.post('/leads/:key/reset-code', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
     let uid = null;
     if (k.t === 'u') uid = k.id; else if (k.t === 'c') uid = ((await pool.query('SELECT user_id FROM cd_leads WHERE id=$1', [Number(k.id)])).rows[0] || {}).user_id;
     else return res.status(400).json({ error: 'Teacher Wellness schools have no student login.' });
-    await issueReset(req, res, uid, req.params.key);
+    await issueReset(req, res, uid, req.params.key, k.t === 'c' ? k.id : null);
   }));
   // Find a student account by name, mobile, email or school roll login, then issue a reset code (counsellors: their own students only)
   router.get('/students', wrap(async (req, res) => {
@@ -173,8 +184,9 @@ export function createMasterRouter(pool) {
       if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
       const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1 ORDER BY id DESC LIMIT 1', [l.id])).rows[0];
       if (d) {
+        out.paidDetailed = !!(d.plan_key || d.code_id);
         const plan = planOf(d.plan_key); out.reports.detailed = { id: d.id, status: d.status, preview: ['approved', 'submitted'].includes(d.status) ? '/premium.html?preview=' + d.id : '' };
-        if (plan) { out.plan = { key: plan.key, name: plan.name }; out.sessions = { detailedId: d.id, journey: journey(plan, d.status, d.stages || {}) }; }
+        if (plan) { out.plan = { key: plan.key, name: plan.name }; out.sessions = { detailedId: d.id, status: d.status, journey: journey(plan, d.status, d.stages || {}), deliverables: deliverables(plan, d.status, d.stages || {}) }; }
       }
     }
     if (!out.plan && meta.plan_key && planOf(meta.plan_key)) out.plan = { key: meta.plan_key, name: planOf(meta.plan_key).name, manual: true };
@@ -182,6 +194,7 @@ export function createMasterRouter(pool) {
     out.assignedName = out.assignedTo ? ((await staffList()).find(s => s.id === out.assignedTo) || {}).full_name || '' : '';
     out.comms = (await pool.query('SELECT id, type, direction, summary, body, created_by_name, created_at FROM lead_comms WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
     out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
+    out.client = k.t === 'c' ? (out.category === 'school_programme' ? 'school' : out.paidDetailed ? 'paid' : 'free') : k.t === 'u' ? 'free' : '';
     out.mail = mailConfigured(); out.canTransfer = !isC(req);
     res.json(out);
   }));

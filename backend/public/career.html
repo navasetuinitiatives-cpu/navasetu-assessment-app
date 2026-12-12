@@ -200,7 +200,8 @@ function render() {
 }
 
 function viewReset() {
-  return `<div class="card"><h2 style="margin-top:0">Forgot your password?</h2><p class="small muted">Ask NavaSetu for a reset code (WhatsApp 8448835109). Enter it here with the new password you want. The code works once.</p>
+  return `<div class="card"><h2 style="margin-top:0">Forgot your password?</h2><p class="small muted">Ask NavaSetu for a reset code (WhatsApp 8448835109). Enter your email or mobile number, the code, and the new password you want. The code works once.</p>
+    <label for="rid">Registered email or mobile number <span class="muted">(school students: your roll number)</span></label><input id="rid" type="text" maxlength="120" autocomplete="username" value="${esc(S.loginEmail || '')}">
     <label for="rcode">Reset code</label><input id="rcode" type="text" maxlength="10" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX" style="max-width:240px">
     <label for="rpw">New password <span class="muted">(at least 6 characters)</span></label><input id="rpw" type="password" maxlength="100" autocomplete="new-password">
     <div class="err" id="err">${esc(S.err)}</div>${S.info ? `<p class="small" style="color:#1f7a55">${esc(S.info)}</p>` : ''}
@@ -687,6 +688,7 @@ async function startQuiz() {
       const j = await authCall('register', { email: S.email, password: pw, fullName: S.name, phoneNumber: S.phone });
       try { localStorage.setItem(TOK, j.accessToken); } catch (e) {}
       S.authed = true; S.loginEmail = S.email;
+      if (CONFIG.LEAD_ENDPOINT) { try { await fetch(CONFIG.LEAD_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j.accessToken }, body: JSON.stringify({ studentName: S.name, schoolName: S.school, classLabel: S.cls, stream: '', parentName: S.parent, parentPhone: S.phone, parentEmail: S.email, consentAt: new Date().toISOString(), topAreas: [], scores: {}, answers: {} }) }); } catch (e) { /* the lead is saved again when the snapshot ends */ } } // the lead is captured at registration, as a free lead
       try { await fetch('/api/auth/demographics', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j.accessToken }, body: JSON.stringify({ institution: S.school, institutionType: 'School' }) }); } catch (e) {}
     } catch (e) { return fail(/already registered/i.test(e.message) ? 'This email is already registered. Please use "Already registered: log in".' : e.message); }
   }
@@ -802,8 +804,8 @@ document.addEventListener('click', e => {
   if (t.id === 'tabreg') { S.auth = 'register'; S.err = ''; return render(); }
   if (t.id === 'tablogin') { S.auth = 'login'; S.err = ''; return render(); }
   if (t.id === 'rstback') { S.auth = 'login'; S.err = ''; S.info = ''; return render(); }
-  if (t.id === 'rstgo') { const code = $('#rcode').value, pw = $('#rpw').value; if (!code || pw.length < 6) return fail('Please enter the reset code and a new password of at least 6 characters.');
-    fetch('/api/career/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, password: pw }) }).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => { if (!ok) return fail(j.error || 'Could not reset the password.'); S.auth = 'login'; S.err = ''; S.info = ''; render(); const x = $('#err'); if (x) { x.style.color = '#1f7a55'; x.textContent = 'Your password is changed. Please log in with the new password.'; } }).catch(() => fail('Could not reach the server. Please try again.')); return; }
+  if (t.id === 'rstgo') { const rid = $('#rid').value.trim(), code = $('#rcode').value, pw = $('#rpw').value; if (!rid) return fail('Please enter your registered email or mobile number.'); if (!code || pw.length < 6) return fail('Please enter the reset code and a new password of at least 6 characters.');
+    fetch('/api/career/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: rid, code, password: pw }) }).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => { if (!ok) return fail(j.error || 'Could not reset the password.'); S.auth = 'login'; S.err = ''; S.info = ''; S.loginEmail = rid; render(); const x = $('#err'); if (x) { x.style.color = '#1f7a55'; x.textContent = (j.created ? 'Your login is ready. ' : 'Your password is changed. ') + 'Please log in with ' + (j.loginWith || 'your email or mobile number') + ' and the new password.'; } }).catch(() => fail('Could not reach the server. Please try again.')); return; }
   if (t.id === 'dologin') return doLogin();
   if (t.id === 'ubtn') return useCode();
   if (t.id === 'print') return window.print();
@@ -836,5 +838,7 @@ document.addEventListener('click', e => {
   } catch (e) { S.step = 'bad'; S.err = 'No internet connection.'; render(); }
 })();
 </script>
+<script>window.NSWA_CTX=function(){return S&&S.name?{name:S.name,cls:S.cls}:{}};</script>
+<script src="/wa-chat.js"></script>
 </body>
 </html>

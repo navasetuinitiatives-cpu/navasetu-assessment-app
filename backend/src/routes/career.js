@@ -296,16 +296,39 @@ export function createCareerRouter(pool) {
 
   // Student chooses a new password with the one-time code a counsellor generated for them (works for every kind of student login)
   router.post('/reset-password', wrap(async (req, res) => {
-    const b = req.body || {}, raw = s(b.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''), pw = s(b.password, 100);
+    const b = req.body || {}, raw = s(b.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''), pw = s(b.password, 100), idRaw = s(b.id, 120).trim().toLowerCase();
     if (hit('rst:' + req.ip, 30, 3600e3)) return fail(res, 429, 'Too many attempts. Please try again later.');
+    if (!idRaw) return fail(res, 400, 'Please enter your registered email, mobile number or roll number.');
     if (raw.length !== 8) return fail(res, 400, 'Please enter the 8-character reset code from NavaSetu.');
     if (pw.length < 6) return fail(res, 400, 'Please choose a password of at least 6 characters.');
+    const m10 = idRaw.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, ''), isMob = !idRaw.includes('@') && /^[6-9]\d{9}$/.test(m10), roll = idRaw.replace(/[^a-z0-9\-]/g, '');
+    const bad = () => fail(res, 400, 'This code is not valid for that email or mobile number, has expired, or was already used. Please check both, or ask NavaSetu for a new code on 8448835109.');
     const h = crypto.createHash('sha256').update(raw).digest('hex');
-    const r = (await pool.query('SELECT id, user_id FROM password_resets WHERE code_hash=$1 AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP', [h])).rows[0];
-    if (!r) return fail(res, 400, 'This code is not valid, has expired or was already used. Please ask NavaSetu for a new one on 8448835109.');
-    await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [r.user_id, await bcrypt.hash(pw, 10)]);
+    const r = (await pool.query('SELECT id, user_id, lead_id FROM password_resets WHERE code_hash=$1 AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP', [h])).rows[0];
+    if (!r) return bad();
+    if (r.user_id) {
+      const u = (await pool.query("SELECT id, email, phone_number FROM users WHERE id=$1 AND role='individual'", [r.user_id])).rows[0]; if (!u) return bad();
+      const leads = (await pool.query('SELECT mobile FROM cd_leads WHERE user_id=$1', [u.id])).rows, last10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+      const okId = idRaw.includes('@') ? String(u.email).toLowerCase() === idRaw
+        : isMob ? (last10(u.phone_number) === m10 || leads.some(l => last10(l.mobile) === m10))
+        : (String(u.email).endsWith('@school.navasetu.local') && String(u.email).split('@')[0].split('.').pop() === roll);
+      if (!okId) return bad();
+      await pool.query('UPDATE users SET password_hash=$2 WHERE id=$1', [u.id, await bcrypt.hash(pw, 10)]);
+      await pool.query('UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE id=$1', [r.id]);
+      return res.json({ ok: true, loginWith: 'your registered email or mobile number' });
+    }
+    // the code was issued for a student who had no login yet: it creates one, linked to the existing lead and reports
+    const l = (await pool.query('SELECT * FROM cd_leads WHERE id=$1', [r.lead_id])).rows[0]; if (!l) return bad();
+    const lm = String(l.mobile || '').replace(/\D/g, '').slice(-10);
+    if (!(idRaw.includes('@') ? String(l.email || '').toLowerCase() === idRaw : isMob && lm === m10)) return bad();
+    let email = (l.email && /^[^@\s]+@[^@\s]+$/.test(l.email) ? String(l.email).toLowerCase() : 'm' + lm + '@students.navasetu.local');
+    if ((await pool.query('SELECT 1 FROM users WHERE email=$1', [email])).rows[0]) email = 'm' + lm + '.' + l.id + '@students.navasetu.local';
+    const id = crypto.randomUUID();
+    await pool.query("INSERT INTO users (id,email,password_hash,full_name,phone_number,role) VALUES ($1,$2,$3,$4,$5,'individual')", [id, email, await bcrypt.hash(pw, 10), s(l.student_name || l.contact_name || 'Student', 100), lm]);
+    await pool.query('UPDATE cd_leads SET user_id=$2 WHERE id=$1', [l.id, id]);
+    await pool.query('UPDATE cd_detailed SET user_id=$2 WHERE lead_id=$1', [l.id, id]);
     await pool.query('UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE id=$1', [r.id]);
-    res.json({ ok: true });
+    res.json({ ok: true, created: true, loginWith: 'your mobile number ' + lm });
   }));
 
   // eduWatch: short education updates the team posts; shown on every student's dashboard

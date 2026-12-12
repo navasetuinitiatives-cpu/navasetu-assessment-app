@@ -78,6 +78,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (!claim.rows[0]) return fail(res, 400, 'This code has already been used.');
     await pool.query('INSERT INTO cd_detailed (lead_id,user_id,code_id,band,stream,answers,status,plan_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [lead.id, req.user.userId, c.id, band, lead.stream || '', J({}), 'draft', c.plan_key || null]);
     if (!lead.note) await pool.query('UPDATE cd_leads SET note=$2 WHERE id=$1', [lead.id, 'Access code ' + c.code + (c.note ? ' (' + c.note + ')' : '')]); // the lead is tied to the code that was used
+    await pool.query("UPDATE cd_leads SET status='plan_taken' WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted','counselling_booked')", [lead.id]).catch(() => {}); // free lead converted
     res.json({ status: 'draft' });
   }));
 

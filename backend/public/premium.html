@@ -243,7 +243,7 @@ async function load(){try{
  try{S.updates=(await (await fetch('/api/career/updates')).json()).updates||[]}catch(e){S.updates=[]}
  if(!token){location.replace('/career.html');return}
  if(PREVIEW){const d=await api('/api/career/admin/detailed/'+encodeURIComponent(PREVIEW));S.data=d;if(!d.result){app.innerHTML=head()+'<main><div class="card">No report yet (status: '+esc(d.status)+').</div></main>';return}S.coun=d.counsellor||null;S.ew=d.eduwatch||S.ew;return viewDash()}
- const [d,me]=await Promise.all([api('/api/career/detailed/me'),api('/api/career/me').catch(()=>({}))]);S.coun=d.counsellor||me.counsellor;S.data=d;S.ew=d.eduwatch||S.ew;
+ const [d,me]=await Promise.all([api('/api/career/detailed/me'),api('/api/career/me').catch(()=>({}))]);S.coun=d.counsellor||me.counsellor;S.data=d;window.__nsd=d.student;S.ew=d.eduwatch||S.ew;
  if(d.status==='none')return viewRedeem();
  if((d.status==='draft'||d.status==='returned')&&d.freeDone===false){location.replace('/career.html');return}
  if(d.status==='draft'||d.status==='returned'){S.answers=Object.assign({},d.answers||{});if(S.sec===undefined||S.state==='load')S.sec=0;S.state='q';return viewQ()}
@@ -251,5 +251,12 @@ async function load(){try{
  viewDash();
 }catch(e){if(e.message!=='signin')app.innerHTML=head()+'<main><div class="card err">'+esc(e.message)+'</div></main>'}}
 load();
+// keep the dashboard in step with what the counsellor marks: check quietly every minute and when the tab is opened again
+async function syncMarks(){if(PREVIEW||document.hidden||!S.data||!S.data.result||!app.querySelector('.tabs'))return;
+ try{const d=await api('/api/career/detailed/me');if(!d||d.status!=='approved'||!d.plan)return;
+  if(JSON.stringify([d.plan,d.eduwatch])!==JSON.stringify([S.data.plan,S.data.eduwatch])){const open=app.querySelector('details[open]');S.data=Object.assign({},S.data,{plan:d.plan,eduwatch:d.eduwatch,counsellor:d.counsellor||S.data.counsellor});if(d.eduwatch)S.ew=d.eduwatch;if(!open&&!document.activeElement.matches('input,textarea,select'))viewDash()}}catch(e){}}
+setInterval(syncMarks,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncMarks()});
 })();
-</script></body></html>
+</script><script>window.NSWA_CTX=function(){var d=window.__nsd;return d?{name:d.name,cls:d.classLabel}:{}};</script>
+<script src="/wa-chat.js"></script>
+</body></html>

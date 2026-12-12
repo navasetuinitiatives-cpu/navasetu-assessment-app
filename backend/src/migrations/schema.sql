@@ -359,3 +359,5 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_password_resets_hash ON password_resets(code_hash);
+ALTER TABLE password_resets ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE password_resets ADD COLUMN IF NOT EXISTS lead_id BIGINT;

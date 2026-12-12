@@ -57,7 +57,7 @@ for (const url of ['/career.html', '/career.html?school=DEMO']) {
   ok(!!w.document.getElementById('rcode') && !!w.document.getElementById('rpw') && /Forgot your password/.test(w.document.getElementById('app').textContent), 'clicking Forgot password opens the reset form');
   w.document.getElementById('rstback').click(); await wait(100); ok(!!w.document.getElementById('lpw') || !!w.document.getElementById('spw'), 'Back to log in returns to the login form');
   w.document.getElementById('forgot').click(); await wait(100);
-  w.document.getElementById('rcode').value = 'ZZZZ-ZZZZ'; w.document.getElementById('rpw').value = 'newpass1'; w.document.getElementById('rstgo').click(); await wait(500);
+  w.document.getElementById('rid').value = 'x@y.com'; w.document.getElementById('rcode').value = 'ZZZZ-ZZZZ'; w.document.getElementById('rpw').value = 'newpass1'; w.document.getElementById('rstgo').click(); await wait(500);
   ok(/not valid|expired/.test(w.document.getElementById('err').textContent), 'a wrong code shows a clear message');
 }
 w = await open('/career.html?school=DEMO'); ok(w.document.querySelector('header.top img[data-brand-logo]'), 'logo uploaded in HR Panel replaces the crest in the student app');
@@ -86,7 +86,7 @@ const adminFlow = async (tok, isAdm) => {
   ok(ad.getElementById('masterRoot').textContent.includes('Career Discovery students') || ad.getElementById('masterRoot').textContent.includes('All'), 'Leads tab shows the master sheet');
   const nameCell = ad.querySelector('#masterRoot tbody tr td:first-child'); if (nameCell) {
   nameCell.click(); await wait(1200);
-  const lp = ad.getElementById('leadPage'); ok(lp && lp.textContent.includes('Communication history') && lp.textContent.includes('Log a communication') && lp.textContent.includes('Email from NavaSetu') && lp.textContent.includes('Calendar events') && lp.textContent.includes('Plan taken'), 'clicking a lead opens its full page: ' + (lp ? lp.textContent.slice(0, 160) : 'none'));
+  const lp = ad.getElementById('leadPage'); ok(lp && lp.textContent.includes('Communication history') && lp.textContent.includes('Log a communication') && lp.textContent.includes('Email from NavaSetu') && lp.textContent.includes('Calendar events') && lp.textContent.includes('Plan taken') && lp.textContent.includes('Plan progress'), 'clicking a lead opens its full page: ' + (lp ? lp.textContent.slice(0, 160) : 'none'));
   lp.querySelector('#cmS').value = 'Called parent'; lp.querySelector('#cmB').value = 'Wants evening slot'; lp.querySelector('#cmGo').click(); await wait(1200);
   ok(ad.getElementById('leadPage').textContent.includes('Called parent'), 'logged communication appears in the history');
   ad.getElementById('leadPage').querySelector('.cmi').click(); await wait(100); ok(ad.querySelector('.mdl') && ad.querySelector('.mdl').textContent.includes('Wants evening slot'), 'clicking a communication opens a pop-up with its details'); ad.querySelector('.mdl').remove();
