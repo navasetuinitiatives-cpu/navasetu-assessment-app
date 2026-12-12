@@ -1,5 +1,5 @@
 // Detailed (paid) career report layer: access codes, the long questionnaire, counsellor approval, premium dashboard data.
-import { itemsFor, missing, score, bandOfClass, STREAM_KEYS, pathInfo, fromFree, freeStatus } from '../utils/detailed.js';
+import { itemsFor, missing, score, bandOfClass, STREAM_KEYS, pathInfo, fromFree, freeStatus, visible } from '../utils/detailed.js';
 import { requireAuth } from '../middleware/auth.js';
 import { warm, libFor } from '../utils/careerLibrary.js';
 import { PLANS, planOf, plansForClass, journey, deliverables, validUntil, SESSION_SLOTS, MAX_RESCHEDULES } from '../utils/plans.js';
@@ -42,7 +42,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const out = shape(d);
     out.freeDone = fs.ok;
     if (['draft', 'returned'].includes(d.status) && fs.ok) { out.items = itemsFor(d.band, d.stream); out.answers = d.answers || {}; }
-    if (d.status === 'approved' && d.result) { out.result = d.result; out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
+    if (d.status === 'approved' && d.result) { out.result = visible(d.result); out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
     out.student = { name: lead.student_name || '', classLabel: lead.class_label || '', school: lead.school_name || '' };
     out.plan = planView(d); out.counsellor = await counsellorOf(lead.assigned_to); out.eduwatch = await eduwatch();
     res.json(out);
@@ -163,7 +163,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const r = await loadOne(req, Number(req.params.id));
     if (!r) return fail(res, 404, 'Not found');
     const lib = r.result ? await libFor(pool, r.result, r.favourite || r.result.favourite) : {};
-    res.json({ ...shape(r), result: r.result || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r), eduwatch: await eduwatch(), student: { name: r.student_name || '', classLabel: r.class_label || '', school: r.school_name || '' } });
+    res.json({ ...shape(r), result: visible(r.result) || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r), eduwatch: await eduwatch(), student: { name: r.student_name || '', classLabel: r.class_label || '', school: r.school_name || '' } });
   }));
 
   // Plans the admin can pick when making a code (filtered by class); counsellors mark the counselling stages; EduWatch edition + WhatsApp channel

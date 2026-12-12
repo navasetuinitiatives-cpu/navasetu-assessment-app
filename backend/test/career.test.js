@@ -347,6 +347,50 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   const it8 = D.itemsFor('810', ''); ok(it8.int.length === 18 && it8.ablObj.length === 12 && it8.subj.length === 8, 'Class VIII-X gets the age-appropriate shorter item set'); ok(D.itemsFor('1112', 'PCM').int.length === 30 && it8.learn.length === 8, 'Part B asks only what the free questionnaire did not');
 }
 
+{ // streams: matched questions, closed careers hidden, Class VIII-X stream guidance
+  const D3 = await import('../src/utils/detailed.js'), I3 = await import('../src/utils/detailedItems.js');
+  const build = (band, stream, fn) => { const it = D3.itemsFor(band, stream), B = {};
+    it.plan.forEach(([id]) => B['p_' + id] = 4); it.big.forEach(x => B['b_' + x[0]] = 2 + (x[0].charCodeAt(1) % 3)); it.int.forEach(x => B['i_' + x[0]] = 1 + (x[0].charCodeAt(1) % 5));
+    it.mot.forEach(m => m.qs.forEach((_, k) => B['m_' + m.id + k] = 3 + (k % 2))); it.learn.forEach((x, i) => B['l_' + x.id] = 'VARK'[i % 4]); it.ablSelf.forEach((x, i) => B['a_' + x[0]] = 2 + (i % 3));
+    it.subj.forEach(([id], i) => B['u_' + id] = 2 + (i % 4)); it.ablObj.forEach(x => B['o_' + x.id] = I3.ABL_OBJ.find(q => q.id === x.id).k);
+    const free = {}; E.INTEREST.forEach(([id]) => free['i_' + id] = 2); Object.keys(D3.FREE_MOT).forEach(k => free['m_' + k] = 2); Object.keys(D3.FREE_STR).forEach(k => free['s_' + k] = 2); ['L1','L2','L3','L4'].forEach(k => free['l_' + k] = 'V');
+    return { it, B: { ...D3.fromFree(free), ...B } }; };
+  const ids = (b, s) => D3.itemsFor(b, s).ablObj.map(x => x.id);
+  ok(ids('1112', 'COM').includes('on6') && !ids('1112', 'COM').includes('on8') && !ids('1112', 'COM').includes('on4') && ids('1112', 'COM').includes('os1'), 'Commerce without Maths: business numeracy, no heavy maths; spatial kept because design is open to them');
+  ok(ids('1112', 'COMM').includes('on8') && ids('1112', 'COMM').includes('on4'), 'Commerce with Maths keeps the harder numeracy items');
+  ok(ids('1112', 'PCM').includes('on9') && ids('1112', 'PCM').includes('om2') && !ids('1112', 'PCM').includes('on6'), 'PCM gets maths and mechanics checks, not commerce ones');
+  ok(ids('1112', 'ARTS').includes('ov7') && ids('1112', 'ARTS').includes('ol7') && !ids('1112', 'ARTS').includes('om2'), 'Humanities gets language and reasoning checks');
+  ok(ids('1112', 'PCB').includes('ol8') && ids('1112', 'PCB').includes('os1'), 'PCB gets science-reasoning checks and keeps spatial (design is open to PCB)');
+  { const D4 = D3, P = (await import('../src/utils/detailedPaths.js')).PATHS, op = { PCM: s => ['PCM','PCMB'].includes(s), PCB: s => ['PCB','PCMB'].includes(s) };
+    const closedBy = s => P.filter(p => p.need === 'PCB' ? !['PCB','PCMB'].includes(s) : p.need === 'PCM' ? !['PCM','PCMB'].includes(s) : p.need === 'M' ? !['PCM','PCMB','COMM'].includes(s) : p.need === 'PCMorB' ? !['PCM','PCB','PCMB'].includes(s) : false).map(p => p.id);
+    ok(closedBy('PCM').join() === 'doc,allied,dent', 'PCM closes only the three medical paths'); ok(['law','ca','bank','mgmt','journ','civils','design','psy'].every(id => !closedBy('PCB').includes(id)), 'PCB keeps every commerce and humanities career');
+    ok(['law','ca','bank','mgmt','journ','civils','design','swe','mech','bio'].every(id => !closedBy('PCM').includes(id)), 'PCM keeps commerce, humanities, engineering and life-science careers'); }
+  { const G = {}; new Function('window', fs.readFileSync(new URL('../public/exam-guide.js', import.meta.url), 'utf8').replace("typeof window !== 'undefined' ? window : globalThis", 'window'))(G);
+    const X = G.NSEXAMS, P = (await import('../src/utils/detailedPaths.js')).PATHS, pid = new Set(P.map(p => p.id));
+    const closedBy = s => P.filter(p => p.need === 'PCB' ? !['PCB','PCMB'].includes(s) : p.need === 'PCM' ? !['PCM','PCMB'].includes(s) : p.need === 'M' ? !['PCM','PCMB','COMM'].includes(s) : p.need === 'PCMorB' ? !['PCM','PCB','PCMB'].includes(s) : false).map(p => p.id);
+    ok(X.all.length >= 25 && X.all.every(x => x.c.every(c => pid.has(c)) && x.u.startsWith('https://') && x.w && x.t), 'exam guide: every exam links to real careers and an official website');
+    ok(X.forStream('COM').every(x => x.el === 'ANY') && X.forStream('COM').some(x => x.id === 'ipmi') && !X.forStream('COM').some(x => x.id === 'neet' || x.id === 'jeem'), 'Commerce students see only the all-stream exams (IPMAT, CLAT, CA...), not NEET or JEE');
+    ok(X.forStream('PCB').some(x => x.id === 'neet') && X.forStream('PCB').some(x => x.id === 'clat') && !X.forStream('PCB').some(x => x.id === 'jeem'), 'PCB: NEET plus every all-stream exam, no JEE');
+    ok(X.forStream('PCM').some(x => x.id === 'jeem') && !X.forStream('PCM').some(x => x.id === 'neet') && X.forStream('PCM', 'law').some(x => x.id === 'clat'), 'PCM: JEE plus all-stream exams, no NEET');
+    ok(closedBy('COMM').includes('archi') && !closedBy('PCM').includes('archi'), 'Architecture needs PCM (not just Maths)'); }
+  ok(ids('810', '').length === 12, 'Class VIII-X item set unchanged');
+  for (const s of ['PCM', 'PCB', 'PCMB', 'COMM', 'COM', 'ARTS']) {
+    const { it, B } = build('1112', s), res = D3.score('1112', s, B, { durationSec: 2400 });
+    ok(!D3.missing('1112', s, B), s + ': the stream question set is complete and valid');
+    const vis = D3.visible(res);
+    ok(vis.paths.every(p => p.scenario !== 'Not open') && vis.paths.length + vis.closedCount === res.paths.length, s + ': closed careers removed from what the student sees');
+    if (s === 'COM') ok(!vis.paths.some(p => ['doc', 'mech', 'dent', 'bio', 'ds'].includes(p.id)) && vis.closedCount > 5, 'Commerce without Maths loses Medicine, Engineering, Dentistry, Biotech and Data Science');
+    if (s === 'COMM') ok(vis.paths.some(p => p.id === 'ds') && !vis.paths.some(p => p.id === 'doc'), 'Commerce with Maths keeps Data Science, still loses Medicine');
+    if (s === 'ARTS') ok(vis.paths.some(p => p.id === 'law') && !vis.paths.some(p => p.id === 'mech'), 'Humanities keeps Law, loses Engineering');
+  }
+  { const { B } = build('810', '', 0), r = D3.score('810', '', B, { durationSec: 2400 });
+    ok(D3.visible(r).paths.length === r.paths.length && r.paths.every(p => p.scenario !== 'Not open'), 'Class VIII-X: every career shown (stream not chosen yet)');
+    const sa = r.streamAdvice, nm = sa.map(s => s.stream);
+    ok(sa.length === 5 && nm.includes('Commerce with Maths') && nm.includes('Commerce without Maths'), 'Class VIII-X: Commerce is offered as two separate streams');
+    const cm = sa.find(s => s.stream === 'Commerce with Maths'), cn = sa.find(s => s.stream === 'Commerce without Maths');
+    ok(cn.openCount < cm.openCount && cn.closedNames.length > cm.closedNames.length && cn.closedNames.includes('Medicine & Surgery (Doctor)'), 'Class VIII-X: shows how many careers each stream keeps open and which it closes');
+    ok(!cn.opt.includes('Mathematics') && cm.opt.includes('Mathematics'), 'Commerce without Maths does not list Mathematics as an optional subject'); }
+}
 { // free quick checks: shared weight with the self-rating, optional for the server, carried into the detailed score
   const E2 = (await import('../src/utils/careerEngine.js')).default, D2 = await import('../src/utils/detailed.js');
   const base = mk('IX', '', 'rand'), right = { ...base }, wrong = { ...base };

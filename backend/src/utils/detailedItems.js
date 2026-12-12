@@ -108,7 +108,7 @@ export const ABL_OBJ = [
   { id:'on1', a:'num', lv:1, q:'A shirt costs Rs 800. It is sold at a 15% discount. What is the selling price?', o:['Rs 680','Rs 700','Rs 720','Rs 120'], k:0 },
   { id:'on2', a:'num', lv:1, q:'If 6 pens cost Rs 90, what is the cost of 10 pens?', o:['Rs 120','Rs 150','Rs 160','Rs 180'], k:1 },
   { id:'on3', a:'num', lv:1, q:'What is 25% of 240 added to 10% of 300?', o:['80','90','100','110'], k:1 },
-  { id:'on4', a:'num', lv:2, q:'A train 150 m long passes a pole in 10 seconds. How long will it take to cross a 350 m platform?', o:['25 s','30 s','33.3 s','35 s'], k:0 },
+  { id:'on4', a:'num', lv:2, ex:['COM','ARTS'], q:'A train 150 m long passes a pole in 10 seconds. How long will it take to cross a 350 m platform?', o:['25 s','30 s','33.3 s','35 s'], k:0 },
   { id:'on5', a:'num', lv:2, q:'Price rises 20% and then falls 20%. Compared with the original, the final price is…', o:['Same','4% lower','4% higher','2% lower'], k:1 },
   { id:'ol1', a:'log', lv:1, q:'Find the next number: 2, 6, 12, 20, 30, …', o:['38','40','42','44'], k:2 },
   { id:'ol2', a:'log', lv:1, q:'All roses are flowers. Some flowers fade quickly. Which must be true?', o:['All roses fade quickly','Some roses fade quickly','Roses are flowers','No rose fades quickly'], k:2 },
@@ -123,6 +123,20 @@ export const ABL_OBJ = [
   { id:'os1', a:'spa', lv:1, q:'A cube is painted red on all faces and cut into 27 equal small cubes. How many small cubes have exactly one red face?', o:['4','6','8','12'], k:1 },
   { id:'os2', a:'spa', lv:1, q:'Which shape can be folded from a flat net of six identical squares?', o:['Pyramid','Cylinder','Cube','Cone'], k:2 },
   { id:'os3', a:'spa', lv:1, q:'You face north, turn right, then turn left, then turn right again. Which way do you face now?', o:['North','East','South','West'], k:1 },
+  // Stream-specific quick checks (st = only these streams are asked; ex = these streams are not asked)
+  { id:'on6', a:'num', lv:1, st:['COM','COMM'], q:'A shopkeeper buys an article for Rs 500 and sells it for Rs 600. What is the profit percentage?', o:['10%','20%','16.7%','25%'], k:1 },
+  { id:'on7', a:'num', lv:1, st:['COM','COMM'], q:'Simple interest on Rs 5,000 at 8% per year for 3 years is…', o:['Rs 1,000','Rs 1,200','Rs 1,500','Rs 2,400'], k:1 },
+  { id:'on8', a:'num', lv:2, st:['COMM'], q:'The cost price is Rs 400 and the shop wants a 25% profit. What should the selling price be?', o:['Rs 450','Rs 500','Rs 525','Rs 100'], k:1 },
+  { id:'on9', a:'num', lv:2, st:['PCM','PCMB'], q:'If x + 1/x = 3, what is the value of x² + 1/x²?', o:['5','7','9','11'], k:1 },
+  { id:'on10', a:'num', lv:1, st:['PCB','PCMB'], q:'A syrup has 5 mg of a drug in every 10 ml. How many mg are there in 40 ml?', o:['10 mg','20 mg','25 mg','50 mg'], k:1 },
+  { id:'ol6', a:'log', lv:1, st:['ARTS','COM','COMM'], q:'All laws passed by Parliament apply to every citizen. The Companies Act was passed by Parliament. What follows?', o:['The Companies Act applies to every citizen','Only some citizens must follow it','It was passed by the courts','No citizen must follow it'], k:0 },
+  { id:'ol7', a:'log', lv:2, st:['ARTS','COM','COMM'], q:'"Crime fell after new streetlights were installed, so the streetlights caused the fall." What is the weakness in this argument?', o:['It treats two events happening together as proof of cause','It uses too many numbers','It talks about crime','It has no conclusion'], k:0 },
+  { id:'ol8', a:'log', lv:2, st:['PCB','PCMB'], q:'A medicine is tried on 100 patients. 60 get the medicine and 40 get a sugar pill. 45 of the 60 improve, and 12 of the 40 improve. What is the fairest conclusion?', o:['The medicine seems to help','The sugar pill works better','There is no difference','The study proves a cure'], k:0 },
+  { id:'ov6', a:'ver', lv:1, st:['ARTS','COM','COMM'], q:'What does the idiom "to beat around the bush" mean?', o:['To avoid coming to the main point','To hit something hard','To walk in a garden','To argue loudly'], k:0 },
+  { id:'ov7', a:'ver', lv:2, st:['ARTS','COM','COMM'], q:'Choose the best word: The judge\'s verdict was ____; no one could challenge it.', o:['ambiguous','unequivocal','tentative','casual'], k:1 },
+  { id:'os5', a:'spa', lv:1, st:['PCM','PCMB'], q:'A 2 by 2 grid is made of 4 small squares. How many squares of all sizes can you find in it?', o:['4','5','6','8'], k:1 },
+  { id:'om1', a:'mech', lv:1, st:['PCM','PCMB','PCB','COM','COMM','ARTS'], q:'Two gears mesh together. If the first turns clockwise, the second turns…', o:['Clockwise','Anticlockwise','It does not turn','It depends on the size'], k:1 },
+  { id:'om2', a:'mech', lv:2, st:['PCM','PCMB'], q:'A balanced see-saw has its pivot in the middle. A 10 kg weight sits 2 m to the left. What weight 1 m to the right balances it?', o:['5 kg','10 kg','20 kg','40 kg'], k:2 },
   { id:'os4', a:'spa', lv:2, q:'A paper is folded in half twice, and one hole is punched through the centre of the folded square. How many holes appear when it is opened?', o:['1','2','4','8'], k:2 }
 ];
 

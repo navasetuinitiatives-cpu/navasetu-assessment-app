@@ -492,7 +492,7 @@ function viewResultFull() {
   const R = compute(), b = band();
   const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   const open = R.rows.filter(r => r.open), top3 = open.slice(0, 3), next3 = open.slice(3, 6);
-  const closedStrong = R.rows.filter(r => !r.open && r.score >= 60).slice(0, 2);
+  const closedStrong = []; // careers closed by the chosen subjects are not mentioned at all
   const top3Themes = R.themeRank.slice(0, 3);
   const motTop = Object.entries(R.mot).sort((x, y) => y[1] - x[1]).slice(0, 2);
   const L = LEARN_TXT[R.lead[0]];

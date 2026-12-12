@@ -38,16 +38,19 @@ export function freeStatus(lead) {
   return { ok, band, stream, answers: ok ? lead.answers : null };
 }
 
+// Which skills matter for the careers open to each stream. Skills a stream's careers do not use are asked about lightly (or not at all).
+// A skill is only dropped from a stream's questions if NO career open to that stream uses it (so nothing a student can actually take is under-measured).
+export const dropFor = stream => { const used = new Set(PATHS.filter(p => OPEN[p.need](stream)).flatMap(p => p.abl)); return I.ABL.map(a => a[0]).filter(k => !used.has(k)); };
 // Part B: the questions still to be asked. (Class is VIII-X -> '810', XI-XII -> '1112'.)
 export function itemsFor(band, stream) {
-  const n = band === '810' ? 3 : 5;
+  const n = band === '810' ? 3 : 5, drop = band === '810' ? [] : dropFor(stream);
   return {
     plan: I.PLAN, big: I.BIG,
     int: I.INT.filter(x => B_INT[x[1]].slice(0, n).includes(x[0])),
     mot: I.MOT.map(([id, name, qs]) => ({ id, name, qs: Object.values(FREE_MOT).includes(id) ? qs.slice(1) : qs })),
     learn: I.LEARN.filter(x => !FREE_LEARN.includes(x[0])).map(([id, q, o]) => ({ id, q, o })),
-    ablSelf: I.ABL_SELF.filter(x => !B_SKIP_SELF.includes(x[0])),
-    ablObj: I.ABL_OBJ.filter(q => band === '1112' || q.lv === 1).map(({ id, a, q, o }) => ({ id, a, q, o })),
+    ablSelf: I.ABL_SELF.filter(x => !B_SKIP_SELF.includes(x[0])).filter(x => !drop.includes(x[1]) || (x[1] === 'mech' && x[0] === 'sm1')),
+    ablObj: I.ABL_OBJ.filter(q => (band === '1112' || q.lv === 1) && !drop.includes(q.a) && (band === '810' ? !q.st : (!q.st || q.st.includes(stream)) && !(q.ex || []).includes(stream))).map(({ id, a, q, o }) => ({ id, a, q, o })),
     subj: band === '810' ? I.SUBJ.b810 : (I.SUBJ[stream] || [])
   };
 }
@@ -167,15 +170,16 @@ export function score(band, stream, A, meta = {}) {
     Economics: [() => abl.num.score, () => abl.log.score, () => theme.C], Languages: [() => abl.ver.score, () => theme.A, () => subOf('lang')],
     'Fine Arts': [() => theme.A, () => abl.spa.score, () => subOf('art')], Mathematics: [() => abl.num.score, () => abl.log.score, () => subOf('math')],
     'Computer Science': [() => abl.log.score, () => theme.I, () => subOf('comp')], 'Informatics Practices': [() => abl.log.score, () => theme.I, () => subOf('comp')],
-    Entrepreneurship: [() => theme.E, () => abl.lead.score, () => mot.independence], 'Physical Education': [() => theme.R, () => subOf('pe'), () => abl.lead.score]
+    Entrepreneurship: [() => theme.E, () => abl.lead.score, () => mot.independence], 'Artificial Intelligence': [() => abl.log.score, () => theme.I, () => subOf('comp')], History: [() => abl.ver.score, () => theme.I, () => theme.S], Yoga: [() => theme.R, () => abl.org.score, () => mot.structure], Biology: [() => theme.I, () => theme.S, () => subOf('bio')], 'Physical Education': [() => theme.R, () => subOf('pe'), () => abl.lead.score]
   };
   const optScore = nm => { const v = (OPT[nm] || []).map(f => f()).filter(x => x != null && !isNaN(x)); return v.length ? r0(v.reduce((a, b) => a + b, 0) / v.length) : null; };
 
   // Class VIII-X: which senior-secondary stream suits best (score = mean of the top 6 paths open to that stream)
   let streamAdvice = null;
   if (band === '810') {
-    const map = { Humanities: 'ARTS', Commerce: 'COMM', 'Science-Maths': 'PCM', 'Science-Bio': 'PCB' };
-    const PROF = { Humanities: { th: ['S', 'A', 'E'], ab: ['ver', 'soc'] }, Commerce: { th: ['C', 'E'], ab: ['num', 'org', 'lead'] }, 'Science-Maths': { th: ['I', 'R'], ab: ['num', 'log', 'spa'] }, 'Science-Bio': { th: ['I', 'S'], ab: ['log', 'ver', 'num'] } };
+    const map = { Humanities: 'ARTS', Commerce: 'COMM', 'Commerce-NoMaths': 'COM', 'Science-Maths': 'PCM', 'Science-Bio': 'PCB' };
+    const PROF = { Humanities: { th: ['S', 'A', 'E'], ab: ['ver', 'soc'] }, Commerce: { th: ['C', 'E'], ab: ['num', 'org', 'lead'] }, 'Commerce-NoMaths': { th: ['C', 'E', 'S'], ab: ['ver', 'org', 'soc'] }, 'Science-Maths': { th: ['I', 'R'], ab: ['num', 'log', 'spa'] }, 'Science-Bio': { th: ['I', 'S'], ab: ['log', 'ver', 'num'] } };
+    const LABEL = { Humanities: 'Humanities', Commerce: 'Commerce with Maths', 'Commerce-NoMaths': 'Commerce without Maths', 'Science-Maths': 'Science-Maths', 'Science-Bio': 'Science-Bio' };
     const mean = l => l.reduce((a, b) => a + b, 0) / l.length;
     streamAdvice = Object.entries(map).map(([name, s]) => {
       const pr = PROF[name], open = PATHS.filter(p => OPEN[p.need](s)).map(p => ({ ...evalPath(p, s), _th: p.themes }));
@@ -183,9 +187,10 @@ export function score(band, stream, A, meta = {}) {
       const ranked = open.slice().sort((a, b) => (b.rank + 25 * match(b)) - (a.rank + 25 * match(a)));
       const base = mean(ranked.slice(0, 6).map(p => p.rank));
       const fit = 0.5 * mean(pr.th.map(t => theme[t])) + 0.5 * mean(pr.ab.map(k => abl[k].score));
-      const key = { Humanities: ['soc', 'eng', 'lang'], Commerce: ['math', 'soc', 'eng'], 'Science-Maths': ['math', 'sci', 'comp'], 'Science-Bio': ['sci', 'math', 'pe'] }[name];
+      const key = { Humanities: ['soc', 'eng', 'lang'], Commerce: ['math', 'soc', 'eng'], 'Commerce-NoMaths': ['soc', 'eng', 'comp'], 'Science-Maths': ['math', 'sci', 'comp'], 'Science-Bio': ['sci', 'math', 'pe'] }[name];
       const sj = key.map(subOf).filter(v => v != null), subj = sj.length ? mean(sj) : fit;
-      return { stream: name, score: r0(clamp(0.5 * fit + 0.25 * base + 0.25 * subj)), ...STREAM_SUBJECTS[name], optScores: STREAM_SUBJECTS[name].opt.map(n => ({ name: n, score: optScore(n) })).filter(x => x.score != null).sort((a, b) => b.score - a.score), topPaths: ranked.slice(0, 3).map(p => p.name) };
+      const closed = PATHS.filter(p => !OPEN[p.need](s)).map(p => p.name);
+      return { stream: LABEL[name], code: s, score: r0(clamp(0.5 * fit + 0.25 * base + 0.25 * subj)), openCount: open.length, totalCount: PATHS.length, closedNames: closed, ...STREAM_SUBJECTS[name], optScores: STREAM_SUBJECTS[name].opt.map(n => ({ name: n, score: optScore(n) })).filter(x => x.score != null).sort((a, b) => b.score - a.score), topPaths: ranked.slice(0, 3).map(p => p.name) };
     }).sort((a, b) => b.score - a.score);
   }
 
@@ -208,6 +213,13 @@ export function score(band, stream, A, meta = {}) {
   // Favourite path = best open path with Top Choice/Good Choice; counsellor can override
   const fav = paths.find(p => p.scenario !== 'Not open') || paths[0];
   return { band, stream, stage: { name: stage, pct: planPct }, personality: { model: 'big5', traits: pers }, interests: theme, motivators: mot, learning: learn, abilities: abl, subjects: sub, clusters, top4, paths, streamAdvice, favourite: fav.id, flags };
+}
+// What a student (or the report) may see: for Class XI-XII, careers closed by the chosen subjects are removed completely (no scores shown).
+// Class VIII-X keeps every career, because the stream is not chosen yet.
+export function visible(result) {
+  if (!result || result.band !== '1112' || !Array.isArray(result.paths)) return result;
+  const paths = result.paths.filter(p => p.scenario !== 'Not open');
+  return { ...result, paths, closedCount: result.paths.length - paths.length };
 }
 export const pathInfo = id => PATHS.find(p => p.id === id);
 export const clusterInfo = id => CLUSTERS.find(c => c.id === id);
