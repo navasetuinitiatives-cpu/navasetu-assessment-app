@@ -245,14 +245,52 @@ export function createCareerRouter(pool) {
     fail(res, 401, 'Invalid login or password.');
   }));
 
-  // A signed-in student gets their own saved result back (login id + password, same as the other two apps)
-  router.get('/me', requireAuth, wrap(async (req, res) => {
-    const r = (await pool.query('SELECT * FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [req.user.userId])).rows[0];
-    if (!r) return res.json({ lead: null });
-    res.json({ lead: { studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null } });
+  // eduWatch: short education updates the team posts; shown on every student's dashboard
+  router.get('/updates', wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT id, category, title, link, created_at FROM cd_updates WHERE published = true ORDER BY created_at DESC, id DESC LIMIT 6')).rows;
+    res.json({ updates: rows.map(r => ({ id: String(r.id), category: r.category, title: r.title, link: r.link || '', at: r.created_at })) });
+  }));
+  router.get('/admin/updates', adminOnly, wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT * FROM cd_updates ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
+    res.json({ updates: rows.map(r => ({ id: String(r.id), category: r.category, title: r.title, link: r.link || '', published: r.published, at: r.created_at })) });
+  }));
+  router.post('/admin/updates', adminOnly, wrap(async (req, res) => {
+    const b = req.body || {}, title = s(b.title, 160).trim(), cat = ['Exam', 'Scholarship', 'Admissions', 'Career', 'Policy'].includes(b.category) ? b.category : 'Career', link = s(b.link, 300).trim();
+    if (title.length < 5) return fail(res, 400, 'Please write the update (at least 5 characters).');
+    if (link && !/^https?:\/\//i.test(link)) return fail(res, 400, 'The link must start with http:// or https://');
+    const r = (await pool.query('INSERT INTO cd_updates (category, title, link) VALUES ($1,$2,$3) RETURNING id', [cat, title, link || null])).rows[0];
+    res.json({ ok: true, id: String(r.id) });
+  }));
+  router.delete('/admin/updates/:id', adminOnly, wrap(async (req, res) => {
+    await pool.query('DELETE FROM cd_updates WHERE id=$1', [Number(req.params.id)]); res.json({ ok: true });
   }));
 
-  // Staff set a new temporary password for a student's account; shown once, the student changes nothing else
+  // A signed-in student gets their own saved result back (login id + password, same as the other two apps)
+  router.get('/me', requireAuth, wrap(async (req, res) => {
+    const r = (await pool.query('SELECT l.*, a.full_name AS c_name, a.display_title AS c_title, a.profile_photo AS c_photo FROM cd_leads l LEFT JOIN users a ON a.id = l.assigned_to WHERE l.user_id=$1 ORDER BY l.id DESC LIMIT 1', [req.user.userId])).rows[0];
+    if (!r) return res.json({ lead: null, counsellor: null });
+    res.json({
+      lead: { studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
+      counsellor: r.c_name ? { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo || '' } : null
+    });
+  }));
+
+  // Admin: counsellor display profile (title + photo) shown to the students they are assigned to
+  router.get('/admin/counsellor-profiles', adminOnly, wrap(async (req, res) => {
+    const rows = (await pool.query("SELECT id, full_name, email, role, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') ORDER BY role, full_name")).rows;
+    res.json({ staff: rows.map(u => ({ id: u.id, name: u.full_name, email: u.email, role: u.role, title: u.display_title || '', photo: u.profile_photo || '' })) });
+  }));
+  router.put('/admin/counsellor-profiles/:id', adminOnly, wrap(async (req, res) => {
+    const b = req.body || {}, title = s(b.title, 80).trim(); let photo = b.photo === undefined ? undefined : String(b.photo || '');
+    if (photo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 160000)) return fail(res, 400, 'The photo must be a small JPEG, PNG or WebP image.');
+    const u = (await pool.query("SELECT id FROM users WHERE id=$1 AND role IN ('counsellor','platform_admin')", [req.params.id])).rows[0];
+    if (!u) return fail(res, 404, 'Not found');
+    if (photo === undefined) await pool.query('UPDATE users SET display_title=$1 WHERE id=$2', [title || null, u.id]);
+    else await pool.query('UPDATE users SET display_title=$1, profile_photo=$2 WHERE id=$3', [title || null, photo || null, u.id]);
+    res.json({ ok: true });
+  }));
+
+  // Staff set a new temporary password for a student's account; shown once
   router.post('/admin/leads/:id/reset-password', staff, wrap(async (req, res) => {
     const l = (await pool.query('SELECT * FROM cd_leads WHERE id=$1', [Number(req.params.id)])).rows[0];
     if (!l || (isCouns(req) && l.assigned_to !== req.user.userId)) return fail(res, 404, 'Not found');

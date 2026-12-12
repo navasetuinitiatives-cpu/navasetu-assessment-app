@@ -21,7 +21,7 @@
 
   window.loadCareer = async function () {
     if (!E) { document.getElementById('tab-career').innerHTML = '<div class="card">Career engine failed to load.</div>'; return; }
-    const tabs = [['schools', 'Schools'], ['review', 'Review & approve'], ['report', 'School report'], ['leads', 'Student leads']];
+    const tabs = [['schools', 'Schools'], ['review', 'Review & approve'], ['report', 'School report'], ['leads', 'Student leads']].concat(isAdmin() ? [['counsellors', 'Counsellor photos'], ['updates', 'eduWatch']] : []);
     root().innerHTML = `<style>
       .cd input,.cd select{width:auto}.cd .cdw{min-width:200px}.cd .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end}.cd .row label{margin-top:0}
       .cd .tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}.cd .tabs button{border:1px solid var(--border);background:#fff;border-radius:99px;padding:.35rem .9rem;cursor:pointer;font-size:.85rem;margin:0}.cd .tabs button.on{background:var(--primary);color:#fff}
@@ -33,9 +33,42 @@
       .cd .rep h3{margin:16px 0 6px;font-size:1rem}.cd .note{background:#f1f3fb;border:1px solid #dde1f3;border-radius:8px;padding:8px 10px;font-size:.82rem}
     </style><div class="cd"><div class="tabs">${tabs.map(([k, l]) => `<button data-cdt="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cdBody"></div></div>`;
     $$('[data-cdt]').forEach(b => b.onclick = () => { st.tab = b.dataset.cdt; window.loadCareer(); });
-    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, review: vReview, report: vReport, leads: vLeads })[st.tab](); }
+    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, review: vReview, report: vReport, leads: vLeads, counsellors: vCounsellors, updates: vUpdates })[st.tab](); }
     catch (e) { $('#cdBody').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
   };
+
+  /* ---------- counsellor photo + title shown on each student's dashboard ---------- */
+  const shrink = file => new Promise((ok, no) => {
+    const img = new Image(), fr = new FileReader();
+    fr.onload = () => { img.onload = () => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); ok(c.toDataURL('image/jpeg', 0.82)); }; img.onerror = () => no(new Error('Could not read that image.')); img.src = fr.result; };
+    fr.onerror = () => no(new Error('Could not read that file.')); fr.readAsDataURL(file);
+  });
+  async function vCounsellors() {
+    const d = await A('/counsellor-profiles');
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Counsellor photos</h2><p class="muted" style="margin:0 0 10px">A student sees the photo, name and title of the counsellor assigned to them (set in Student leads). Students with no counsellor assigned see Dr Vibhuti Jasrotia.</p>
+      <div class="scroll"><table><thead><tr><th>Photo</th><th>Name</th><th>Title shown to students</th><th></th></tr></thead><tbody>
+      ${d.staff.map(u => `<tr data-id="${u.id}"><td><div style="width:56px;height:56px;border-radius:50%;overflow:hidden;background:#ece7d3;border:2px solid #D4AF37">${u.photo ? `<img class="cdph" src="${esc(u.photo)}" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="display:block;text-align:center;padding-top:18px;font-size:.7rem">none</span>'}</div></td>
+        <td><b>${esc(u.name)}</b><div class="muted">${esc(u.email)}</div></td>
+        <td><input class="cdttl" value="${esc(u.title)}" placeholder="Career Counsellor, NavaSetu" maxlength="80" style="width:260px"></td>
+        <td><input type="file" class="cdfile" accept="image/*" style="width:190px"> <button class="btn cdsv" style="margin:0;padding:.3rem .8rem">Save</button> ${u.photo ? '<button class="btn secondary cdrm" style="margin:0;padding:.3rem .8rem">Remove photo</button>' : ''}<div class="err cdmsg"></div></td></tr>`).join('')}
+      </tbody></table></div></div>`;
+    $$('#cdBody tr[data-id]').forEach(tr => {
+      const id = tr.dataset.id, msg = tr.querySelector('.cdmsg'), put = async body => { try { await A('/counsellor-profiles/' + id, { method: 'PUT', body: JSON.stringify(body) }); vCounsellors(); } catch (e) { msg.textContent = e.message; } };
+      tr.querySelector('.cdsv').onclick = async () => { const f = tr.querySelector('.cdfile').files[0], title = tr.querySelector('.cdttl').value; try { put(f ? { title, photo: await shrink(f) } : { title }); } catch (e) { msg.textContent = e.message; } };
+      const rm = tr.querySelector('.cdrm'); if (rm) rm.onclick = () => put({ title: tr.querySelector('.cdttl').value, photo: '' });
+    });
+  }
+
+  /* ---------- eduWatch: latest education updates on every student dashboard ---------- */
+  async function vUpdates() {
+    const d = await A('/updates'), CATS = ['Exam', 'Scholarship', 'Admissions', 'Career', 'Policy'];
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">eduWatch</h2><p class="muted" style="margin:0 0 10px">The latest six published updates show on every student's dashboard. Always check dates on the official site before posting.</p>
+      <div class="row"><div><label>Category</label><select id="cduc">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div><div><label>Update</label><input id="cdut" maxlength="160" style="width:380px" placeholder="e.g. Board exam date sheets announced"></div><div><label>Official link (optional)</label><input id="cdul" style="width:260px" placeholder="https://"></div><button class="btn" id="cdusv" style="margin:0">Post update</button></div><div class="err" id="cduerr"></div></div>
+      <div class="card"><div class="scroll"><table><thead><tr><th>Posted</th><th>Category</th><th>Update</th><th></th></tr></thead><tbody>
+      ${d.updates.map(u => `<tr><td>${fmtD(u.at)}</td><td><span class="tag">${esc(u.category)}</span></td><td>${esc(u.title)}${u.link ? ` <a href="${esc(u.link)}" target="_blank" rel="noopener">link</a>` : ''}</td><td><button class="btn danger cdudel" data-id="${u.id}" style="margin:0;padding:.25rem .6rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No updates yet.</td></tr>'}</tbody></table></div></div>`;
+    $('#cdusv').onclick = async () => { try { await A('/updates', J({ category: $('#cduc').value, title: $('#cdut').value, link: $('#cdul').value })); vUpdates(); } catch (e) { $('#cduerr').textContent = e.message; } };
+    $$('.cdudel').forEach(b => b.onclick = async () => { if (!confirm('Delete this update?')) return; await A('/updates/' + b.dataset.id, { method: 'DELETE' }); vUpdates(); });
+  }
 
   /* ---------- schools ---------- */
   function vSchools() {
