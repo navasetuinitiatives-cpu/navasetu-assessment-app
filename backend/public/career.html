@@ -463,6 +463,7 @@ function viewResult() {
     <p class="muted">${b === '1112' ? `Areas that stay open with ${esc(STREAM_NAME[S.stream])}, best fit first.` : 'Best fit first. At this stage these are areas to explore, not careers to choose.'}</p>
     ${top5.map((r, i) => { const [l, c] = lab(r); return `<div class="arow"><span>${i + 1}. ${esc(r.a.name)}</span><span class="tag ${c}">${l}</span></div>`; }).join('')}
   </div>
+  ${b === '810' && R.streams && R.streams[0] ? `<div class="card"><h2>Best stream for you to explore</h2><p style="font-size:1.15em;margin:6px 0 0"><b>${esc(STREAM810[R.streams[0][0]])}</b></p></div>` : ''}
   <div class="card">
     <h2>What you enjoy most</h2>
     ${themes.map(([t, v]) => meter(THEMES[t].name, v, 'gold')).join('')}
