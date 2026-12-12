@@ -48,6 +48,17 @@ main{max-width:760px;margin:0 auto;padding:18px 14px 60px}
 .dsh .ew .cat{font-size:.7rem;border-radius:6px;padding:2px 8px;min-width:84px;text-align:center}.dsh .ew a{color:#e9e6dc;text-decoration:none}.dsh .ew a:hover{color:#e8c36a}.dsh .ew small{color:#8d96c0;margin-left:auto;white-space:nowrap}
 .dsh .card{background:#121a38;border-color:#2f3760;color:#e9e6dc;margin:0}.dsh .card .btn.ghost{color:#e8c36a;border-color:#e8c36a}
 @media(max-width:620px){.dsh{padding:12px}.dsh .hero{grid-template-columns:1fr}.dsh .hero svg{display:none}}
+
+.arow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{display:inline-block;width:auto;margin:0;border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:.9rem}
+.gdtabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.gdtabs button{border:1px solid #d5d8ea;background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:.86rem;color:var(--ink);cursor:pointer}.gdtabs button.on{background:var(--navy);color:#e8c36a;border-color:var(--navy)}
+.gdpane{display:none}.gdpane.on{display:block}.gdpane ul{padding-left:20px;margin:8px 0}
+.shot{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0;cursor:zoom-in}.shot img{display:block;width:100%;height:auto}
+.stamp{position:absolute;top:8px;right:8px;background:#e8c36a;color:#12183d;font-size:.68rem;font-weight:600;letter-spacing:.08em;padding:2px 9px;border-radius:6px}
+.stamp.sm{font-size:.55rem;padding:1px 5px;top:4px;right:4px;letter-spacing:.04em}.stamp.inl{position:static;display:inline-block}
+.pgs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.pgs .shot{margin:0}
+@media(min-width:620px){.pgs{grid-template-columns:repeat(3,1fr)}}
+#lbx{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;overflow:auto;padding:12px;text-align:center;cursor:zoom-out}#lbx img{max-width:100%;width:820px;height:auto;background:#fff}#lbx b{display:block;color:#fff;margin:6px 0;font-weight:500}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(10,14,39,.04)}
 .hero{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;border:0}
 .hero h1,.hero h2{color:#fff}.hero p{color:#d6d9f2}.hero .gold{color:var(--gold)}
@@ -333,58 +344,55 @@ const compute = () => Engine.compute(S.ans, band(), S.stream);
 const band3 = p => p >= 70 ? ['Strong match', 's'] : p >= 55 ? ['Good match', 'g'] : ['Worth exploring', 'w'];
 const meter = (label, v, cls) => `<div class="meter"><span>${esc(label)}</span><div class="bar ${cls || ''}"><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
 
-function nextStepCard() {
+const GD_TABS = [['rep', 'Detailed report'], ['dash', 'Your dashboard'], ['lib', 'Career library'], ['boo', 'Career boosters'], ['adm', 'Admissions'], ['ew', 'EduWatch']];
+function gdPages(pre, n, tag, label) {
+  return '<div class="pgs">' + Array.from({ length: n }, (_, i) => { const f = pre + '-' + String(i + 1).padStart(2, '0'); return `<div class="shot" data-zoom="/previews/${f}-hd.jpg"><img loading="lazy" src="/previews/${f}.jpg" alt="${label} page ${i + 1}"><span class="stamp sm">${tag}</span></div>`; }).join('') + '</div>';
+}
+function gdShot(file, alt, tag) { return `<div class="shot" data-zoom="/previews/${file}"><img loading="lazy" src="/previews/${file}" alt="${alt}"><span class="stamp">${tag}</span></div>`; }
+function goDeeperCard() {
   if (S.review) return '';
-  const wa = `Hello NavaSetu, I am ${S.name} (Class ${S.cls}). I have seen my Career Discovery result and would like to talk to a counsellor.`;
-  return `<div class="card noprint"><h2>Your next step</h2>
-    <p class="muted">Talk through your result with a career counsellor, or keep exploring on your own. All three are open to you.</p>
-    <div class="actions">
-      <a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${CONFIG.BOOK_URL}">Book a free 15-minute call</a>
-      <a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(wa)}">WhatsApp us: 8556840001</a>
-      <a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="${CONFIG.LIBRARY_URL}">Explore the Career Library</a>
-    </div></div>`;
+  const rep = band() === '1112' ? gdPages('rep1112', 10, 'SAMPLE REPORT', 'Sample report') : gdPages('rep810', 11, 'SAMPLE REPORT', 'Sample report');
+  const panes = {
+    rep: `<p><span class="stamp inl">SAMPLE REPORT &middot; FOR PREVIEW</span></p><p class="muted">The complete sample detailed report, every page. Tap a page to enlarge. You receive your full report as a PDF, reviewed by your counsellor.</p>${rep}`,
+    dash: `<p class="muted">You get a personalised dashboard like this one, with everything in one place. The headlines shown here are samples.</p>${gdShot('dashboard.jpg', 'Personalised dashboard preview', 'DASHBOARD &middot; PREVIEW')}<ul><li>Your top career matches and your detailed Career analysis</li><li>Your counsellor on WhatsApp, call or a 15-minute booking</li><li>Your next 30 days: a simple plan to follow</li><li>EduWatch: the latest news from the education world</li><li>India colleges, abroad colleges, abroad applications, Career library and Career boosters</li></ul>`,
+    lib: `<p class="muted">Career library: roles, growth scope and the steps to become each one, across 3000+ careers.</p>${gdShot('career-library.jpg', 'Career library preview', 'PREVIEW')}`,
+    boo: `<p class="muted">Career boosters: virtual internships, test-prep demos, certification programs and more.</p>${gdShot('career-boosters.jpg', 'Career boosters preview', 'PREVIEW')}`,
+    adm: `<p class="muted">India and overseas admissions: one platform for applications across 22+ countries.</p>${gdShot('admissions.jpg', 'Admissions preview', 'PREVIEW')}`,
+    ew: `<p><span class="stamp inl">OLD EDITION &middot; FOR PREVIEW</span> <span class="small muted">Edition 2, 26 October 2026</span></p><p class="muted">NavaSetu EduWatch is a weekly watch on boards, exams, universities and study abroad, with every item linked to the official source. You receive the latest edition on your dashboard. Tap a page to enlarge.</p><div class="pgs">${['1', '2', '4'].map(n => `<div class="shot" data-zoom="/previews/edu-${n}-hd.jpg"><img loading="lazy" src="/previews/edu-${n}.jpg" alt="EduWatch page ${n}"><span class="stamp sm">OLD EDITION</span></div>`).join('')}</div><p class="small muted">Pages 1, 2 and 4 of 6. Dates are from October 2026 and may have changed.</p>`
+  };
+  return `<div class="card noprint gd"><h2 style="margin:0 0 4px">Go deeper: your full career roadmap</h2>
+    <p class="muted">Here is what we build with you next. Tap each one to preview it. All previews are samples.</p>
+    <div class="gdtabs">${GD_TABS.map((t, i) => `<button type="button" data-gd="${t[0]}" class="${i ? '' : 'on'}">${t[1]}</button>`).join('')}</div>
+    ${GD_TABS.map((t, i) => `<div class="gdpane${i ? '' : ' on'}" id="gd_${t[0]}">${panes[t[0]]}</div>`).join('')}</div>`;
 }
 
-function dashPromoCard() {
+function planCard() {
   if (S.review) return '';
-  const wa = encodeURIComponent('Hello NavaSetu, I am ' + S.name + ' (Class ' + S.cls + '). I would like career guidance and access to the AI-enabled personalised dashboard.');
-  return `<div class="card noprint" style="border-color:var(--gold)">
-    <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin:0">NavaSetu career guidance</p>
-    <h2 style="margin-top:4px">Get your own AI-enabled personalised career dashboard</h2>
-    <p class="muted">This snapshot is the first step. The dashboard turns it into a plan, with a counsellor beside you. Reach out to us and we will set you up.</p>
-    <img src="/ns-dashboard-2.jpg" onerror="this.remove()" alt="NavaSetu student dashboard on desktop" style="width:100%;height:auto;border-radius:10px;border:1px solid #ddd;margin-bottom:.75rem">
-    <img src="/ns-dashboard.jpg" alt="NavaSetu AI-powered student dashboard showing career profiling, counsellor connect and AI assistant" style="width:100%;height:auto;border-radius:10px;border:1px solid #E5E7EB;margin:6px 0 10px" loading="lazy">
-    <ul style="margin:0 0 10px;padding-left:20px"><li>A personalised AI career report of 30+ pages, built from your assessment</li><li>Your own counsellor, on WhatsApp, call or review, from the dashboard</li><li>An AI career assistant for instant answers to any career question</li><li>10,000+ Indian colleges and 8,000+ universities abroad, with admission prediction and shortlisting</li><li>1,400+ entrance exams and a library of 3,300+ careers</li><li>Scholarships, free virtual internships, online courses and your own personal website</li></ul>
+  const wa = encodeURIComponent('Hello NavaSetu, I am ' + S.name + ' (Class ' + S.cls + '). I would like to understand which plan suits me best.');
+  return `<div class="card noprint plan">
+    <h2 style="margin:0 0 4px">Connect with us to find the plan that suits you</h2>
+    <p class="muted">We offer a few plans, each built around a different need and stage. Book a free 15-minute consultation with your counsellor, tell us what you are looking for, and together we will choose the plan that fits you best.</p>
     <div class="actions">
-      <a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${CONFIG.BOOK_URL}">Book a free 15-minute call</a>
-      <a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.WHATSAPP}?text=${wa}">WhatsApp us: 8556840001</a>
-      <a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://navasetu.edumilestones.com">See the platform</a>
+      <a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${CONFIG.BOOK_URL}">Book a free 15-minute consultation</a>
+      <a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.WHATSAPP}?text=${wa}">WhatsApp ${esc(Brand.phone || '8448835109')}</a>
     </div>
+    <p class="small muted" style="margin:8px 0 0">You can also reach us on ${esc(Brand.phone2 || '8556840001')}.</p>
     ${S.authed ? `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
-      <h3 style="margin:0 0 4px">Already have an access code?</h3>
-      <p class="small muted" style="margin:0 0 8px">Call or WhatsApp us on 8556840001, and we will guide you and issue a code. Enter it here: you only answer the extra questions (about 25–30 minutes, and your free answers are reused), and your detailed report and dashboard open as soon as you finish.</p>
-      <div class="row" style="grid-template-columns:minmax(0,260px) auto;align-items:center"><input id="ucode" type="text" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="NS-XXXX-XXXX"><button class="btn" id="ubtn">Unlock</button></div>
+      <h3 style="margin:0 0 6px">Already have an access code?</h3>
+      <div class="row" style="grid-template-columns:minmax(0,260px) auto;align-items:center"><input id="ucode" type="text" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="Enter your code"><button class="btn" id="ubtn">Continue</button></div>
       <div class="err" id="uerr"></div></div>` : ''}</div>`;
 }
 
 const DEFAULT_COUNSELLOR = { name: 'Dr Vibhuti Jasrotia', title: 'Career Counsellor, NavaSetu', photo: '' };
-// Menu links: point these at the pages on the main website when ready.
-const MENU_LINKS = () => ({
-  india: CONFIG.SITE, abroad: CONFIG.SITE, applications: CONFIG.SITE, boosters: CONFIG.SITE, library: CONFIG.LIBRARY_URL
-});
-const EW_COL = { Exam: ['#3b2f0d', '#f3dca0'], Scholarship: ['#0f3a2c', '#8cf0c4'], Admissions: ['#2a2358', '#c9c2ff'], Career: ['#10304a', '#9fd6ff'], Policy: ['#3d1f2e', '#ffb3cf'] };
 const PLAN = ['Finish Career Discovery', 'Read your top 3 career paths', 'Talk to your counsellor', 'Shortlist 3 colleges or courses'];
 function planState() { try { return JSON.parse(localStorage.getItem('ns_plan_' + (S.loginEmail || S.name)) || '[]'); } catch (e) { return []; } }
-function ago(d) { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n < 1 ? 'Today' : n < 2 ? 'Yesterday' : n < 14 ? n + ' days ago' : new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
 function viewDash() {
   const R = compute(), top3 = R.rows.filter(r => r.open).slice(0, 3), C = S.counsellor || DEFAULT_COUNSELLOR, first = esc(String(S.name).split(' ')[0]);
   const ini = n => String(n || '').replace(/^Dr\.?\s+/i, '').split(/\s+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase();
   const call = encodeURIComponent(`Hello NavaSetu, I am ${S.name} (Class ${S.cls}). I would like to talk to my counsellor.`);
-  const ext = (k, label) => `<a href="${MENU_LINKS()[k]}" target="_blank" rel="noopener">${label}</a>`;
   const colors = ['#e8c36a', '#3ddc97', '#9a8cff'], done = planState().concat([0]);
-  const ups = S.updates || [];
   return `<div class="dsh">
-    <div class="tabs"><a class="on" data-nav="dash">Dashboard</a><a data-nav="report">Career analysis</a><a href="/premium.html" style="color:var(--gold)">★ Detailed report</a>${ext('india', 'India colleges')}${ext('abroad', 'Abroad colleges')}${ext('applications', 'Abroad applications')}${ext('library', 'Career library')}${ext('boosters', 'Career boosters')}</div>
+    <div class="tabs"><a class="on" data-nav="dash">Dashboard</a><a data-nav="report">Career analysis</a></div>
     <div class="pnl hero"><div>
       <div class="eyebrow">Welcome back</div>
       <h2>${first}, your future has a <em>direction</em> now</h2>
@@ -396,18 +404,67 @@ function viewDash() {
     <div class="two">
       <div class="pnl"><div class="eyebrow">Your counsellor</div>
         <div class="cn"><div class="ph">${C.photo ? `<img src="${esc(C.photo)}" alt="" onerror="this.remove()">` : esc(ini(C.name))}</div><div><b>${esc(C.name)}</b><span>${esc(C.title || '')}</span></div></div>
-        <div class="cta"><a style="background:#1d9e75;color:#fff" href="https://wa.me/${CONFIG.WHATSAPP}?text=${call}" target="_blank" rel="noopener">WhatsApp</a><a style="border:1px solid #5560a0;color:#e9e6dc" href="tel:+918556840001">Call</a><a style="background:#e8c36a;color:#0a0f1f" href="${CONFIG.BOOK_URL}" target="_blank" rel="noopener">Book 15 min</a></div></div>
+        <div class="cta"><a style="background:#1d9e75;color:#fff" href="https://wa.me/${CONFIG.WHATSAPP}?text=${call}" target="_blank" rel="noopener">WhatsApp</a><a style="border:1px solid #5560a0;color:#e9e6dc" href="tel:+918448835109">Call</a><a style="background:#e8c36a;color:#0a0f1f" href="${CONFIG.BOOK_URL}" target="_blank" rel="noopener">Book 15 min</a></div></div>
       <div class="pnl"><div class="eyebrow">Your next 30 days</div>
         ${PLAN.map((x, i) => `<div class="ck${done[i] || i === 0 ? ' done' : ''}" data-plan="${i}"><i>${done[i] || i === 0 ? '&#10003;' : ''}</i><span>${x}</span></div>`).join('')}</div>
     </div>
-    <div class="pnl"><div class="eyebrow" style="color:#e8c36a">NavaSetu eduWatch &middot; latest</div>
-      ${ups.length ? ups.map(u => { const c = EW_COL[u.category] || EW_COL.Career; return `<div class="ew"><span class="cat" style="background:${c[0]};color:${c[1]}">${esc(u.category)}</span>${u.link ? `<a href="${esc(u.link)}" target="_blank" rel="noopener">${esc(u.title)}</a>` : `<span>${esc(u.title)}</span>`}<small>${ago(u.at)}</small></div>`; }).join('') : '<p class="small muted" style="margin:0">Fresh education news, exam dates and scholarships will appear here.</p>'}
-    </div>
-    ${dashPromoCard()}
+    ${planCard()}
   </div>`;
 }
 
+// The free snapshot: a lean, honest first look. Staff reviewing an old school submission still see the full version.
 function viewResult() {
+  if (S.review) return viewResultFull();
+  const R = compute(), b = band();
+  const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  const top5 = R.rows.filter(r => r.open).slice(0, 5);
+  const themes = R.themeRank.slice(0, 3);
+  const motTop = Object.entries(R.mot).sort((x, y) => y[1] - x[1]).slice(0, 2);
+  const L = LEARN_TXT[R.lead[0]];
+  const strTop = Object.entries(R.str).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  const checked = Object.keys(S.ans).some(k => k.indexOf('o_') === 0);
+  const summary = `NavaSetu Career Discovery snapshot for ${S.name} (Class ${S.cls}). Top interests: ${themes.map(([t]) => THEMES[t].name).join(', ')}. Career areas to explore: ${top5.slice(0, 3).map(r => r.a.name).join(', ')}. ${CONFIG.SITE}`;
+  const lab = r => r.score >= 70 ? ['Strong', 's'] : r.score >= 55 ? ['Good', 'g'] : ['Worth exploring', 'w'];
+  return `
+  ${S.info && S.authed ? `<div class="card noprint" style="border-color:#e8c36a;background:#fffbea"><p style="margin:0">${esc(S.info)}</p></div>` : ''}
+  <div class="card hero">
+    <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Career snapshot</p>
+    <h1>${esc(S.name)}</h1>
+    <p style="margin-top:6px">Class ${esc(S.cls)}${b === '1112' ? ' &middot; ' + esc(STREAM_NAME[S.stream]) : ''} &middot; ${esc(date)}</p>
+    <p class="small" style="margin:8px 0 0">A reliable first look at your interests and strengths. The detailed report adds personality, ability scores and a full career-by-career analysis. It shows where to explore next; it is not a prediction or a decision.</p>
+  </div>
+  ${R.flat ? `<div class="card note"><b>A note first.</b> Your answers did not show strong likes yet. That is completely normal at this age. Talk to your counsellor about ways to find out what you enjoy by doing.</div>` : ''}
+  <div class="card">
+    <h2>Your top 5 career areas</h2>
+    <p class="muted">${b === '1112' ? `Areas that stay open with ${esc(STREAM_NAME[S.stream])}, best fit first.` : 'Best fit first. At this stage these are areas to explore, not careers to choose.'}</p>
+    ${top5.map((r, i) => { const [l, c] = lab(r); return `<div class="arow"><span>${i + 1}. ${esc(r.a.name)}</span><span class="tag ${c}">${l}</span></div>`; }).join('')}
+  </div>
+  <div class="card">
+    <h2>What you enjoy most</h2>
+    ${themes.map(([t, v]) => meter(THEMES[t].name, v, 'gold')).join('')}
+    <p class="small muted" style="margin:8px 0 0">${themes.map(([t]) => esc(THEMES[t].name) + ': ' + esc(THEMES[t].d)).join(' ')}</p>
+  </div>
+  <div class="card">
+    <h2>Your strengths</h2>
+    <div class="chips">${strTop.map(([k]) => `<span>${esc(STRENGTH.find(x => x[0] === k)[1])}</span>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 0">${checked ? 'Checked against your four quick questions, not just your own rating.' : 'These are self-ratings. The detailed report measures skills directly.'}</p>
+  </div>
+  <div class="card">
+    <h2>What drives you and how you learn</h2>
+    <p>You are motivated most by <b>${motTop.map(([k]) => esc(MOTIV_TXT[k][0]).toLowerCase()).join('</b> and <b>')}</b>. ${R.lead.length > 1 ? 'You learn in more than one way: ' + R.lead.map(k => esc(LEARN_TXT[k][0]).toLowerCase()).join(' and ') + '.' : esc(L[1])}</p>
+  </div>
+  ${goDeeperCard()}
+  ${planCard()}
+  <div class="actions noprint">
+    <button class="btn" id="print">Save as PDF / Print</button>
+    <a class="btn wa" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(summary)}">Share on WhatsApp</a>
+    <button class="btn ghost" id="restart">Start over</button>
+  </div>
+  <p class="small muted" style="margin-top:14px">This is an indicative, self-reported snapshot built on well-known interest and learning-preference ideas. It is not a clinical or diagnostic tool and does not predict exam results or selection.</p>`;
+}
+
+
+function viewResultFull() {
   const R = compute(), b = band();
   const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   const open = R.rows.filter(r => r.open), top3 = open.slice(0, 3), next3 = open.slice(3, 6);
@@ -447,7 +504,6 @@ function viewResult() {
   </div>
   ${R.flat ? `<div class="card note"><b>A note first.</b> Your answers did not show strong likes yet. That is completely normal at this age. Use the "Try this week" ideas to find out what you enjoy by doing.</div>` : ''}
 
-  ${nextStepCard()}
   <div class="card">
     <h2>1. Your interest profile</h2>
     <p class="muted">Six kinds of work people enjoy. Your top three shape most of what follows.</p>
@@ -497,7 +553,6 @@ function viewResult() {
     <ul style="margin:4px 0 0;padding-left:20px">${stepsBy.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
   </div>
 
-  ${dashPromoCard()}
   <div class="card lock">
     <h2>Go deeper with the full NavaSetu Career Assessment</h2>
     <p style="margin-top:6px">Your snapshot shows where to look. The full assessment tells you what to do about it, and includes:</p>
@@ -637,7 +692,6 @@ async function loadMine(tok, fullName) {
     Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], stream: l.stream || '', parent: l.parentName, phone: l.mobile, paid: true, authed: true, ans: {}, page: 0, consentAt: new Date().toISOString() });
     S.step = band() === '1112' && !S.stream ? 'stream' : 'quiz'; return render();
   }
-  try { S.updates = (await (await fetch('/api/career/updates')).json()).updates || []; } catch (e) { S.updates = []; }
   if (l && l.answers) { Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], stream: l.stream || '', ans: l.answers, step: 'dash' }); return render(); }
   if (l) Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], parent: l.parentName, phone: l.mobile });
   else S.name = fullName || '';
@@ -676,7 +730,7 @@ async function useCode() {
     if (r.ok) { location.replace('/premium.html'); return; }
     if (e) e.textContent = j.error || 'This code could not be used.';
   } catch (x) { if (e) e.textContent = 'Could not reach the server. Please try again.'; }
-  if (b) { b.disabled = false; b.textContent = 'Unlock'; }
+  if (b) { b.disabled = false; b.textContent = 'Continue'; }
 }
 function sendLead() {
   if (!CONFIG.LEAD_ENDPOINT) return Promise.resolve();
@@ -688,6 +742,10 @@ function sendLead() {
 }
 
 document.addEventListener('click', e => {
+  const gdb = e.target.closest('[data-gd]');
+  if (gdb) { document.querySelectorAll('[data-gd]').forEach(x => x.classList.toggle('on', x === gdb)); document.querySelectorAll('.gdpane').forEach(x => x.classList.toggle('on', x.id === 'gd_' + gdb.dataset.gd)); return; }
+  const zm = e.target.closest('[data-zoom]');
+  if (zm) { let lb = document.getElementById('lbx'); if (!lb) { lb = document.createElement('div'); lb.id = 'lbx'; lb.innerHTML = '<b>Tap to close</b><img alt="">'; lb.addEventListener('click', () => { lb.style.display = 'none'; }); document.body.appendChild(lb); } lb.querySelector('img').src = zm.dataset.zoom; lb.style.display = 'block'; return; }
   const pk = e.target.closest('[data-plan]'); if (pk) { const i = Number(pk.dataset.plan), a = planState(); a[i] = !a[i]; try { localStorage.setItem('ns_plan_' + (S.loginEmail || S.name), JSON.stringify(a)); } catch (x) {} return render(); }
   const nv = e.target.closest('[data-nav]');
   if (nv) { const k = nv.dataset.nav; if (k === 'logout') { const lo = $('#logoutLink'); return lo.click(); } S.step = k === 'report' ? 'result' : 'dash'; return render(); }

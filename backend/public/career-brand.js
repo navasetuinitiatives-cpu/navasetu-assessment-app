@@ -1,5 +1,5 @@
 /* Branding for the student app, taken from the main app's existing settings (org name + uploaded logo from the HR Panel). */
-window.Brand = { orgName: 'NavaSetu', tagline: 'Every Journey Needs a Setu', whatsapp: '918556840001', site: 'https://www.navasetu.online', email: 'navasetuinitiatives@gmail.com', hasLogo: false, logoUrl: '' };
+window.Brand = { orgName: 'NavaSetu', tagline: 'Every Journey Needs a Setu', whatsapp: '918448835109', phone: '8448835109', phone2: '8556840001', site: 'https://www.navasetu.online', email: 'navasetuinitiatives@gmail.com', hasLogo: false, logoUrl: '' };
 window.applyBrand = function () {
   const B = window.Brand;
   document.querySelectorAll('[data-brand]').forEach(el => { const v = B[el.dataset.brand]; if (v) el.textContent = v; });
