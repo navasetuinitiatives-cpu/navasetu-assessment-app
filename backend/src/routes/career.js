@@ -9,6 +9,7 @@ import { requireAuth, requireAdmin, requireStaff, optionalAuth } from '../middle
 import { buildReport } from '../utils/careerReport.js';
 import { reportToXlsx } from '../utils/careerXlsx.js';
 import { registerDetailed } from './careerDetailed.js';
+import { freeStatus } from '../utils/detailed.js';
 
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: children copy these by hand
@@ -87,6 +88,52 @@ export function createCareerRouter(pool) {
   /* ---------- PUBLIC: lead capture (name, mobile, email) ---------- */
   const insertLead = l => pool.query(`INSERT INTO cd_leads (source,school_id,contact_name,mobile,email,student_name,class_label,stream,top_areas,consent_at,assigned_to,answers,school_name,user_id)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [l.source, l.schoolId || null, l.contactName, l.mobile, l.email || null, l.studentName || null, l.classLabel || null, l.stream || null, JSON.stringify(l.topAreas || []), l.consentAt || null, l.assignedTo || null, l.answers ? JSON.stringify(l.answers) : null, l.schoolName || null, l.userId || null]);
+
+  /* ---------- SCHOOL LINKS ARE PAID: the student registers, answers Part A (free questions) then Part B, and a counsellor approves ---------- */
+  const signFor = u => jwt.sign({ userId: u.id, email: u.email, role: u.role }, process.env.JWT_SECRET || 'test-secret', { expiresIn: process.env.JWT_EXPIRY || '24h' });
+  const cleanRoll = v => s(v, 10).trim().toUpperCase().replace(/[^A-Z0-9\-/]/g, ''), cleanSec = v => s(v, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // The student's login is school + class + section + roll + their own password, kept in an internal address nobody has to know.
+  const schoolEmail = (sc, cls, sec, roll) => (sc.code + '.' + cls + '.' + sec + '.' + roll).toLowerCase().replace(/[^a-z0-9.\-]/g, '') + '@school.navasetu.local';
+  router.post('/school-join', wrap(async (req, res) => {
+    if (hit('sjoin:' + req.ip, 1500, 3600e3)) return fail(res, 429, 'Too many requests. Please try again shortly.');
+    const b = req.body || {}, sc = await getSchool(b.schoolCode);
+    if (!sc || !sc.is_open || !sc.consent_at) return fail(res, 403, 'This activity is not open right now.');
+    const name = s(b.name, 60).trim(), cls = s(b.classLabel, 5), sec = cleanSec(b.section), roll = cleanRoll(b.roll), pw = s(b.password, 100), pm = s(b.parentMobile, 10).replace(/\D/g, '');
+    if (name.length < 2 || !E.CLASSES.includes(cls) || !sec || !roll) return fail(res, 400, 'Please check your name, class, section and roll number.');
+    if (pw.length < 6) return fail(res, 400, 'Please choose a password of at least 6 characters. You will need it to log in again.');
+    if (pm && !MOBILE.test(pm)) return fail(res, 400, 'That parent mobile number does not look right. You can leave it blank.');
+    if (!b.consent) return fail(res, 400, 'Please tick the box to confirm you have read this.');
+    const email = schoolEmail(sc, cls, sec, roll), id = crypto.randomUUID();
+    if ((await pool.query('SELECT id FROM users WHERE email=$1', [email])).rows[0]) return fail(res, 409, 'This class, section and roll number is already registered. Please use "Already registered: log in".');
+    try { await pool.query("INSERT INTO users (id,email,password_hash,full_name,phone_number,role) VALUES ($1,$2,$3,$4,$5,'individual')", [id, email, await bcrypt.hash(pw, 10), name, pm || null]); }
+    catch (e) { if (isUnique(e)) return fail(res, 409, 'This class, section and roll number is already registered. Please use "Already registered: log in".'); throw e; }
+    const lr = await insertLead({ source: 'school', schoolId: sc.id, contactName: 'Via school', mobile: pm, studentName: name, schoolName: sc.name, classLabel: cls + '-' + sec, consentAt: new Date(), userId: id });
+    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,band,stream,answers,status) VALUES ($1,$2,$3,$4,$5,$6)', [lr.rows[0].id, id, E.bandOf(cls), '', '{}', 'draft']);
+    res.json({ success: true, accessToken: signFor({ id, email, role: 'individual' }) });
+  }));
+  router.post('/school-login', wrap(async (req, res) => {
+    const b = req.body || {}, sc = await getSchool(b.schoolCode), cls = s(b.classLabel, 5), sec = cleanSec(b.section), roll = cleanRoll(b.roll);
+    if (hit('sslogin:' + req.ip, 600, 600e3) || hit('sslogin:' + (sc ? sc.code : '') + roll, 10, 600e3)) return fail(res, 429, 'Too many attempts. Please wait a few minutes and try again.');
+    if (!sc || !E.CLASSES.includes(cls) || !sec || !roll || !b.password) return fail(res, 400, 'Please enter your class, section, roll number and password.');
+    const u = (await pool.query("SELECT * FROM users WHERE email=$1 AND role='individual'", [schoolEmail(sc, cls, sec, roll)])).rows[0];
+    if (!u || !u.password_hash || !(await bcrypt.compare(s(b.password, 100), u.password_hash))) return fail(res, 401, 'Class, section, roll number or password is not right.');
+    if (u.status === 'inactive') return fail(res, 403, 'This account has been blocked. Please contact NavaSetu support.');
+    res.json({ success: true, accessToken: signFor(u) });
+  }));
+  // Save the free questionnaire (Part A) for a signed-in student who is on the paid path (school link or access code)
+  router.put('/free', requireAuth, wrap(async (req, res) => {
+    const lead = (await pool.query('SELECT * FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [req.user.userId])).rows[0];
+    if (!lead) return fail(res, 400, 'Please complete your registration first.');
+    const b = req.body || {}, cls = String(lead.class_label || '').split('-')[0], band = E.bandOf(cls);
+    if (!E.CLASSES.includes(cls)) return fail(res, 400, 'Your class is not set.');
+    const stream = band === '1112' ? (s(b.stream, 6) || lead.stream || '') : '';
+    if (band === '1112' && !E.STREAM_NAME[stream]) return fail(res, 400, 'Please choose your subject combination.');
+    if (!E.validAnswers(b.answers, band, stream)) return fail(res, 400, 'Some answers are missing. Please go back and complete every question.');
+    const sum = E.summarize(b.answers, cls, stream, null);
+    await pool.query('UPDATE cd_leads SET answers=$2, stream=$3, top_areas=$4, updated_at=CURRENT_TIMESTAMP WHERE id=$1', [lead.id, JSON.stringify(b.answers), stream || null, JSON.stringify(sum.topAreas.map(a => ({ name: a.name, score: a.score })))]);
+    await pool.query("UPDATE cd_detailed SET stream=$2 WHERE lead_id=$1 AND status IN ('draft','returned')", [lead.id, stream]);
+    res.json({ ok: true });
+  }));
 
   const demoAnswers = b => { // keep the demo student's answers so staff can open their report; only if they are a complete, valid set
     try { const cls = s(b.classLabel, 5), st = E.bandOf(cls) === '1112' ? s(b.stream, 6) : ''; return E.CLASSES.includes(cls) && E.validAnswers(b.answers, E.bandOf(cls), st) ? b.answers : null; } catch (e) { return null; }
@@ -274,7 +321,7 @@ export function createCareerRouter(pool) {
     if (!r) return res.json({ lead: null, counsellor: null, detailed: 'none' });
     const dd = (await pool.query('SELECT status FROM cd_detailed WHERE lead_id=$1', [r.id])).rows[0];
     res.json({
-      detailed: dd ? dd.status : 'none',
+      detailed: dd ? dd.status : 'none', freeDone: freeStatus(r).ok, source: r.source,
       lead: { studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
       counsellor: r.c_name ? { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo || '' } : null
     });

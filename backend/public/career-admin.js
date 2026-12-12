@@ -69,19 +69,21 @@
   async function vDetailed() {
     const [q, c] = await Promise.all([A('/detailed' + (st.dq ? '?status=' + st.dq : '')), A('/detailed/codes')]);
     $('#cdBody').innerHTML = `
-    <div class="card"><h2>Create access codes</h2><p class="muted">Give a code to a student after payment, or create a batch for a school section. A code opens the detailed questionnaire once. Clean answers open the student's dashboard automatically; flagged ones wait here for you.</p>
+    <div class="card"><h2>Create access codes</h2><p class="muted">For one client: choose <i>Separate single-use codes</i>, enter the client's name and mobile, and generate. When the client enters the code while registering, their details are captured against it and they continue as a paid client. School links are always paid, so a school does not need codes. Clean answers open the student's dashboard automatically; flagged ones wait here for you.</p>
       <div class="row"><div><label>Type</label><select id="dcM"><option value="unique">Separate single-use codes</option><option value="shared">One shared code (limited uses)</option></select></div>
       <div><label id="dcCl">How many codes</label><input id="dcN" type="number" min="1" value="1" style="width:90px"></div>
       <div><label>School (optional)</label><select id="dcS"><option value="">Individual student</option>${st.schools.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
       <div><label>Class</label><select id="dcC"><option value="">Any</option>${['VIII', 'IX', 'X', 'XI', 'XII'].map(x => `<option>${x}</option>`).join('')}</select></div>
       <div><label>Section</label><input id="dcSe" style="width:70px" maxlength="5"></div>
-      <div><label>Note</label><input id="dcNo" style="width:180px" placeholder="e.g. paid Rs ..., receipt no."></div>
+      <div><label>Client name</label><input id="dcCn" style="width:150px" maxlength="60" placeholder="optional"></div>
+      <div><label>Client mobile</label><input id="dcCm" style="width:120px" maxlength="10" inputmode="numeric" placeholder="optional"></div>
+      <div><label>Note</label><input id="dcNo" style="width:170px" placeholder="e.g. paid Rs ..., receipt no."></div>
       <button class="btn" id="dcGo" style="margin:0">Generate</button></div><div class="err" id="dcE"></div><div id="dcOut"></div></div>
     <div class="card"><h2>Reports to review</h2><div class="row"><div><label>Status</label><select id="dqS"><option value="">All</option>${['submitted', 'approved', 'returned', 'draft'].map(x => `<option${st.dq === x ? ' selected' : ''}>${x}</option>`).join('')}</select></div></div>
       <div class="scroll"><table><thead><tr><th>Submitted</th><th>Student</th><th>Class</th><th>School</th><th>Status</th><th>Checks</th><th></th></tr></thead><tbody>
       ${q.items.map(i => `<tr><td>${i.submittedAt ? fmtD(i.submittedAt) : '-'}</td><td><b>${esc(i.student)}</b><div class="muted">${esc(i.parent)} ${esc(i.mobile)}</div></td><td>${esc(i.classLabel)}</td><td>${esc(i.school)}</td><td><span class="tag ${i.status}">${i.status === 'approved' && !i.reviewed ? 'auto-released' : i.status}</span></td><td>${i.flags.length ? '<span style="color:#c26a00">' + i.flags.length + ' flag(s)</span>' : ''}</td><td><button class="btn secondary dcOpen" data-id="${i.id}" style="margin:0;padding:.25rem .6rem">${i.status === 'submitted' || (i.status === 'approved' && !i.reviewed) ? 'Review' : 'Open'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nothing yet.</td></tr>'}</tbody></table></div></div>
-    <div class="card"><h2>Codes issued</h2><div class="scroll"><table><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Status</th><th>Created</th><th>Note</th><th></th></tr></thead><tbody>
-      ${c.codes.map(x => `<tr><td><code>${esc(x.code)}</code></td><td>${esc(x.school)} ${esc(x.classLabel)} ${esc(x.section)}</td><td>${x.uses}/${x.maxUses}</td><td><span class="tag">${x.status}</span></td><td>${fmtD(x.createdAt)}</td><td>${esc(x.note)}</td><td><button class="btn secondary dcRev" data-id="${x.id}" data-s="${x.status === 'revoked' ? 'issued' : 'revoked'}" style="margin:0;padding:.2rem .5rem">${x.status === 'revoked' ? 'Restore' : 'Revoke'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No codes yet.</td></tr>'}</tbody></table></div></div>`;
+    <div class="card"><h2>Codes issued</h2><div class="scroll"><table><thead><tr><th>Code</th><th>For</th><th>Used</th><th>Used by</th><th>Status</th><th>Created</th><th>Note</th><th></th></tr></thead><tbody>
+      ${c.codes.map(x => `<tr><td><code>${esc(x.code)}</code></td><td>${esc(x.school)} ${esc(x.classLabel)} ${esc(x.section)}</td><td>${x.uses}/${x.maxUses}</td><td>${esc(x.usedBy)}</td><td><span class="tag">${x.status}</span></td><td>${fmtD(x.createdAt)}</td><td>${esc(x.note)}</td><td><button class="btn secondary dcRev" data-id="${x.id}" data-s="${x.status === 'revoked' ? 'issued' : 'revoked'}" style="margin:0;padding:.2rem .5rem">${x.status === 'revoked' ? 'Restore' : 'Revoke'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No codes yet.</td></tr>'}</tbody></table></div></div>`;
     const sync = () => { const sh = $('#dcM').value === 'shared'; $('#dcCl').textContent = sh ? 'Max students' : 'How many codes'; }; $('#dcM').onchange = sync;
     $('#dqS').onchange = () => { st.dq = $('#dqS').value; vDetailed(); };
     $$('.dcOpen').forEach(b => b.onclick = () => showDetailed(Number(b.dataset.id)));
@@ -90,7 +92,7 @@
       $('#dcE').textContent = '';
       const shared = $('#dcM').value === 'shared', n = Number($('#dcN').value) || 1;
       try {
-        const r = await A('/detailed/codes', J({ mode: $('#dcM').value, count: shared ? 1 : n, maxUses: shared ? n : 1, schoolId: $('#dcS').value, classLabel: $('#dcC').value, section: $('#dcSe').value, note: $('#dcNo').value }));
+        const r = await A('/detailed/codes', J({ mode: $('#dcM').value, count: shared ? 1 : n, maxUses: shared ? n : 1, schoolId: $('#dcS').value, classLabel: $('#dcC').value, section: $('#dcSe').value, note: [$('#dcCn').value.trim() && 'For ' + $('#dcCn').value.trim(), $('#dcCm').value.trim(), $('#dcNo').value.trim()].filter(Boolean).join(' · ') }));
         const txt = r.codes.join('\n');
         $('#dcOut').innerHTML = `<p><b>${r.codes.length} code(s) created.</b> ${shared ? 'This one code works for up to ' + r.maxUses + ' students.' : ''}</p><textarea readonly rows="${Math.min(10, r.codes.length + 1)}" style="width:100%;font-family:monospace">${esc(txt)}</textarea><button class="btn secondary" id="dcCp">Copy</button> <button class="btn secondary" id="dcCsv">Download CSV</button>`;
         $('#dcCp').onclick = () => navigator.clipboard.writeText(txt);
@@ -138,7 +140,7 @@
     ${st.schools.map(s => `<div class="card">
       <div class="row"><h2 style="margin:0">${esc(s.name)}</h2><span class="tag ${s.isOpen ? 'open' : 'closed'}">${s.isOpen ? 'Open' : 'Closed'}</span><span class="muted">${esc(s.city || '')}</span>
         <span class="muted" style="margin-left:auto">${s.counts.pending} pending · ${s.counts.approved} approved · ${s.counts.held} held</span></div>
-      <p class="muted" style="margin:8px 0 2px">Student link:</p><div class="link">${esc(link(s.code))}</div>
+      <p class="muted" style="margin:8px 0 2px">Student link (paid reports: students register, answer, and you approve them under <i>Detailed reports</i>):</p><div class="link">${esc(link(s.code))}</div>
       ${isAdmin() ? `<div class="row" style="margin-top:8px">
         <div><label>Parental consent confirmed by (name and role at school)</label><input class="cdby" data-id="${s.id}" style="width:280px" value="${esc(s.consentBy || '')}"></div>
         <div><label>Note (e.g. circular no. / date)</label><input class="cdnote" data-id="${s.id}" style="width:240px" value="${esc(s.consentNote || '')}"></div>

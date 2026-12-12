@@ -214,12 +214,40 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 400, '
   ok(sh.j.codes.length === 1 && sh.j.maxUses === 2, 'admin creates a shared section code with 2 uses');
   ok((await call('POST', '/career/code/check', { code: 'NS-NOPE-NOPE' })).s === 400 && (await call('POST', '/career/code/check', { code: mkc.j.codes[2] })).j.classLabel === 'XI', 'a code can be checked at registration without being used up');
   ok((await call('POST', '/career/detailed/redeem', { code: sh.j.codes[0] }, SH)).s === 400, 'code for a different class is refused');
-  { // the detailed report builds on the free questionnaire: no free answers on file -> no redeem
+  { // a client's code entered at registration: the lead is captured against it, Part A is answered afterwards
     const nid = crypto.randomUUID(), NH = { 'Content-Type': 'application/json', Authorization: tok({ id: nid }, 'individual') };
     await pool.query('INSERT INTO users (id,email,full_name,role) VALUES ($1,$2,$3,$4)', [nid, 'nofree@x.com', 'No Free', 'individual']);
-    await call('POST', '/career/lead', { studentName: 'No Free', schoolName: 'Hill School', classLabel: 'XI', stream: 'PCM', parentName: 'Parent Q', parentPhone: '9833300078', consentAt: new Date().toISOString(), topAreas: [], answers: { i_R1: 1 } }, NH);
-    const nr = await call('POST', '/career/detailed/redeem', { code: mkc.j.codes[2] }, NH);
-    ok(nr.s === 400 && /free/i.test(nr.j.error) && (await call('GET', '/career/detailed/me', null, NH)).j.freeDone === false, 'redeem needs the free questionnaire first');
+    const one = (await call('POST', '/career/admin/detailed/codes', { mode: 'unique', count: 1, classLabel: 'XI', note: 'For Mr Sharma · 9811100099' }, TA)).j.codes[0];
+    await call('POST', '/career/lead', { studentName: 'No Free', schoolName: 'Hill School', classLabel: 'XI', stream: '', parentName: 'Parent Q', parentPhone: '9833300078', consentAt: new Date().toISOString(), topAreas: [], answers: null }, NH);
+    ok((await call('POST', '/career/detailed/redeem', { code: one }, NH)).j.status === 'draft', 'code used at registration opens the paid path before any answers exist');
+    let nm = (await call('GET', '/career/detailed/me', null, NH)).j;
+    ok(nm.status === 'draft' && nm.freeDone === false && !nm.items && (await call('POST', '/career/detailed/submit', { answers: {} }, NH)).s === 400, 'Part A must be answered before Part B opens');
+    ok((await call('PUT', '/career/free', { answers: mk('XI', 'PCM', 'rand'), stream: 'PCM' }, NH)).j.ok, 'free answers saved for the paid student');
+    nm = (await call('GET', '/career/detailed/me', null, NH)).j; ok(nm.freeDone === true && nm.stream === 'PCM' && nm.items && nm.items.int.length === 30, 'Part B opens with the chosen subject combination');
+    const nl = (await call('GET', '/career/admin/leads?q=No%20Free', null, TA)).j.leads[0]; ok(nl && nl.note.includes(one) && nl.detailed, 'the lead carries the code that was used');
+    ok((await call('GET', '/career/admin/detailed/codes', null, TA)).j.codes.find(c => c.code === one).usedBy === 'No Free', 'staff see who used each code');
+  }
+  { // school links are paid: register -> Part A -> Part B -> counsellor approves by hand
+    const sj = (b) => call('POST', '/career/school-join', { schoolCode: 'TPS1', name: 'School Kid', classLabel: 'IX', section: 'a', roll: '77', password: 'secret1', consent: true, ...b });
+    ok((await sj({ consent: false })).s === 400 && (await sj({ password: 'abc' })).s === 400, 'school registration needs consent and a password');
+    const jn = await sj({}); ok(jn.s === 200 && jn.j.accessToken, 'student registers through the school link');
+    ok((await sj({})).s === 409, 'same class, section and roll cannot register twice');
+    ok((await call('POST', '/career/school-login', { schoolCode: 'TPS1', classLabel: 'IX', section: 'A', roll: '77', password: 'wrong' })).s === 401, 'wrong school password refused');
+    const lg = await call('POST', '/career/school-login', { schoolCode: 'TPS1', classLabel: 'IX', section: 'A', roll: '77', password: 'secret1' }); ok(lg.j.accessToken, 'student logs in again with class, section, roll and password');
+    const KH = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + lg.j.accessToken };
+    let me2 = (await call('GET', '/career/me', null, KH)).j; ok(me2.detailed === 'draft' && me2.freeDone === false && me2.source === 'school', 'school student is on the paid path from the start');
+    ok((await call('PUT', '/career/free', { answers: mk('IX', '', 'rand') }, KH)).j.ok, 'school student saves the free questions');
+    const dm = (await call('GET', '/career/detailed/me', null, KH)).j, it = dm.items, B = {};
+    it.plan.forEach(([id]) => B['p_' + id] = 4); it.big.forEach(x => B['b_' + x[0]] = 2 + (x[0].charCodeAt(1) % 3)); it.int.forEach(x => B['i_' + x[0]] = 1 + (x[0].charCodeAt(1) % 5));
+    it.mot.forEach(m => m.qs.forEach((_, k) => B['m_' + m.id + k] = 3 + (k % 2))); it.learn.forEach((x, i) => B['l_' + x.id] = 'VARK'[i % 4]); it.ablSelf.forEach((x, i) => B['a_' + x[0]] = 2 + (i % 3));
+    it.subj.forEach(([id], i) => B['u_' + id] = 2 + (i % 4)); it.ablObj.forEach(x => B['o_' + x.id] = I.ABL_OBJ.find(q => q.id === x.id).k);
+    const sb = await call('POST', '/career/detailed/submit', { answers: B, durationSec: 2400 }, KH);
+    ok(sb.j.status === 'submitted', 'school student always waits for the counsellor, even with clean answers');
+    ok((await call('GET', '/career/detailed/me', null, KH)).j.result === undefined, 'no report before approval');
+    const qd = (await call('GET', '/career/admin/detailed?status=submitted', null, TA)).j.items.find(x => x.student === 'School Kid');
+    ok(qd && qd.school, 'it appears in the counsellor queue with the school name');
+    ok((await call('POST', '/career/admin/detailed/' + qd.id + '/review', { action: 'approve', note: 'ok' }, TA)).j.ok, 'counsellor approves');
+    ok((await call('GET', '/career/me', null, KH)).j.detailed === 'approved', 'after approval the student goes to the premium dashboard');
   }
   ok((await call('POST', '/career/detailed/redeem', { code: mkc.j.codes[0].toLowerCase() }, SH)).j.status === 'draft', 'redeem returns draft');
   ok((await call('GET', '/career/detailed/me', null, SH)).j.status === 'draft', 'valid code (any case) opens the questionnaire');
@@ -246,7 +274,7 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 400, '
   ok((await call('POST', '/career/admin/detailed/' + did + '/review', { action: 'return', note: 'Please redo the quick checks carefully' }, TA)).j.ok, 'counsellor returns the report');
   me = (await call('GET', '/career/detailed/me', null, SH)).j; ok(me.status === 'returned' && me.note.includes('quick checks') && me.items, 'student sees the note and can edit again');
   ok((await call('POST', '/career/detailed/submit', { answers: A, durationSec: 1500 }, SH)).j.status === 'approved', 'clean answers open the dashboard automatically');
-  { const aq = (await call('GET', '/career/admin/detailed?status=approved', null, TA)).j.items; ok(aq.length === 1 && aq[0].reviewed === false, 'auto-released report is marked as awaiting counsellor review'); }
+  { const aq = (await call('GET', '/career/admin/detailed?status=approved', null, TA)).j.items; const dk = aq.filter(x => x.student === 'Detail Kid'); ok(dk.length === 1 && dk[0].reviewed === false, 'auto-released report is marked as awaiting counsellor review'); }
   { const fr = (await call('GET', '/career/admin/detailed/' + did, null, TA)).j.result, lsum = Object.values(fr.learning).reduce((a, b) => a + b, 0);
     ok(lsum >= 98 && lsum <= 102 && fr.interests.I > fr.interests.R, 'free (Part A) and extra (Part B) answers are combined: learning shares add up, strong theme leads'); }
   ok((await call('POST', '/career/admin/detailed/' + did + '/review', { action: 'approve', favourite: 'psy', note: 'Well done' }, TA)).j.ok, 'counsellor approves with a favourite path');
@@ -254,8 +282,8 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 400, '
   ok(me.status === 'approved' && me.result && me.favourite === 'psy', 'approved report is released to the student');
   ok((await call('GET', '/career/me', null, SH)).j.detailed === 'approved', '/me flags approved so login goes straight to the premium dashboard');
   ok((await call('POST', '/career/detailed/redeem', { code: mkc.j.codes[1] }, SH)).j.status === 'approved', 'a second code cannot create a second report');
-  const used = (await call('GET', '/career/admin/detailed/codes', null, TA)).j.codes.filter(c => c.uses === 1);
-  ok(used.length === 1, 'used code is marked used');
+  const used = (await call('GET', '/career/admin/detailed/codes', null, TA)).j.codes.filter(c => c.uses === 1 && mkc.j.codes.includes(c.code));
+  ok(used.filter(c => mkc.j.codes.includes(c.code)).length === 1, 'used code is marked used');
   ok((await call('PATCH', '/career/admin/detailed/codes/' + used[0].id, { status: 'revoked' }, TA)).j.ok, 'a code can be revoked');
   // scoring sanity: 8-10 band
   const it8 = D.itemsFor('810', ''); ok(it8.int.length === 18 && it8.ablObj.length === 12 && it8.subj.length === 8, 'Class VIII-X gets the age-appropriate shorter item set'); ok(D.itemsFor('1112', 'PCM').int.length === 30 && it8.learn.length === 8, 'Part B asks only what the free questionnaire did not');

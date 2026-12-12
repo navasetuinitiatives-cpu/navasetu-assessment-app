@@ -103,6 +103,7 @@ async function load(){try{
  if(PREVIEW){const d=await api('/api/career/admin/detailed/'+encodeURIComponent(PREVIEW));S.data=d;if(!d.result){app.innerHTML=head()+'<main><div class="card">No report yet (status: '+esc(d.status)+').</div></main>';return}S.coun=d.counsellor||null;return viewDash()}
  const [d,me]=await Promise.all([api('/api/career/detailed/me'),api('/api/career/me').catch(()=>({}))]);S.coun=me.counsellor;S.data=d;
  if(d.status==='none')return viewRedeem();
+ if((d.status==='draft'||d.status==='returned')&&d.freeDone===false){location.replace('/career.html');return}
  if(d.status==='draft'||d.status==='returned'){S.answers=Object.assign({},d.answers||{});if(S.sec===undefined||S.state==='load')S.sec=0;S.state='q';return viewQ()}
  if(d.status==='submitted')return viewWait();
  viewDash();

@@ -14,10 +14,15 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   router.get('/detailed/me', requireAuth, wrap(async (req, res) => {
     const lead = await myLead(req.user.userId);
     if (!lead) return res.json({ status: 'none', freeDone: false });
-    const d = await lastDetailed(lead.id);
-    if (!d) return res.json({ status: 'none', freeDone: freeStatus(lead).ok, classLabel: lead.class_label || '', stream: lead.stream || '' });
+    let d = await lastDetailed(lead.id);
+    const fs = freeStatus(lead);
+    if (!d) return res.json({ status: 'none', freeDone: fs.ok, classLabel: lead.class_label || '', stream: lead.stream || '' });
+    if (fs.ok && d.band === '1112' && d.stream !== fs.stream && ['draft', 'returned'].includes(d.status)) { // the subject combination is chosen while answering Part A
+      await pool.query('UPDATE cd_detailed SET stream=$2 WHERE id=$1', [d.id, fs.stream]); d = { ...d, stream: fs.stream };
+    }
     const out = shape(d);
-    if (['draft', 'returned'].includes(d.status)) { out.items = itemsFor(d.band, d.stream); out.answers = d.answers || {}; }
+    out.freeDone = fs.ok;
+    if (['draft', 'returned'].includes(d.status) && fs.ok) { out.items = itemsFor(d.band, d.stream); out.answers = d.answers || {}; }
     if (d.status === 'approved') { out.result = d.result; out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
     out.student = { name: lead.student_name || '', classLabel: lead.class_label || '', school: lead.school_name || '' };
     res.json(out);
@@ -42,15 +47,15 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (!lead) return fail(res, 400, 'Please complete your registration first.');
     const existing = await lastDetailed(lead.id);
     if (existing) return res.json({ status: existing.status });
-    const fs = freeStatus(lead);
-    if (!fs.ok) return fail(res, 400, 'Please complete the free Career Discovery questionnaire first. The detailed report builds on it.');
     const c = await usable((req.body || {}).code);
     if (!c) return fail(res, 400, 'This code is not valid or has already been used. Please check it, or contact NavaSetu on 8556840001.');
-    const cls = String(lead.class_label).split('-')[0];
+    const cls = String(lead.class_label).split('-')[0], band = bandOfClass(cls);
+    if (!band) return fail(res, 400, 'Your class is not set. Please contact NavaSetu on 8556840001.');
     if (c.class_label && c.class_label !== cls) return fail(res, 400, 'This code was issued for Class ' + c.class_label + '.');
     const claim = await pool.query('UPDATE cd_codes SET uses = uses + 1, redeemed_at = CURRENT_TIMESTAMP, used_by_lead = $2 WHERE id=$1 AND uses < max_uses AND status=$3 RETURNING id', [c.id, lead.id, 'issued']);
     if (!claim.rows[0]) return fail(res, 400, 'This code has already been used.');
-    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,code_id,band,stream,answers,status) VALUES ($1,$2,$3,$4,$5,$6,$7)', [lead.id, req.user.userId, c.id, fs.band, fs.stream, J({}), 'draft']);
+    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,code_id,band,stream,answers,status) VALUES ($1,$2,$3,$4,$5,$6,$7)', [lead.id, req.user.userId, c.id, band, lead.stream || '', J({}), 'draft']);
+    if (!lead.note) await pool.query('UPDATE cd_leads SET note=$2 WHERE id=$1', [lead.id, 'Access code ' + c.code + (c.note ? ' (' + c.note + ')' : '')]); // the lead is tied to the code that was used
     res.json({ status: 'draft' });
   }));
 
@@ -72,8 +77,8 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (bad) return fail(res, 400, bad);
     const dur = Number.isFinite(b.durationSec) ? Math.max(0, Math.round(b.durationSec)) : null;
     const result = score(d.band, d.stream, { ...fromFree(fs.answers), ...B }, { durationSec: dur });
-    // Clean answers open the dashboard at once. Anything the checks flag (rushed, same answer throughout, free/detailed answers clashing...) waits for a counsellor.
-    const status = result.flags.length ? 'submitted' : 'approved';
+    // Individuals with a clean result open the dashboard at once; school-link students are always approved by a counsellor. Anything the checks flag (rushed, same answer throughout, free/detailed answers clashing...) waits for a counsellor.
+    const status = result.flags.length || lead.source === 'school' ? 'submitted' : 'approved'; // school-link students are always approved by hand
     await pool.query("UPDATE cd_detailed SET answers=$2, result=$3, status=$4, submitted_at=CURRENT_TIMESTAMP, counsellor_note=NULL, reviewed_by=NULL, reviewed_at=NULL WHERE id=$1", [d.id, J(B), J(result), status]);
     res.json({ status });
     warm(pool, result.paths.filter(p => p.scenario !== 'Not open').slice(0, 6).map(p => p.id)).catch(() => {}); // background: fetch library facts for the top paths
@@ -103,8 +108,8 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   }));
 
   router.get('/admin/detailed/codes', staff, wrap(async (req, res) => {
-    const rows = (await pool.query(`SELECT c.*, u.full_name AS issuer FROM cd_codes c LEFT JOIN users u ON u.id=c.issued_by ${isCouns(req) ? 'WHERE c.issued_by=$1' : ''} ORDER BY c.id DESC LIMIT 1000`, isCouns(req) ? [req.user.userId] : [])).rows;
-    res.json({ codes: rows.map(r => ({ id: r.id, code: r.code, school: r.school_name || '', classLabel: r.class_label || '', section: r.section || '', batch: r.batch, note: r.note || '', status: r.status, maxUses: r.max_uses, uses: r.uses, createdAt: r.created_at, issuer: r.issuer || '' })) });
+    const rows = (await pool.query(`SELECT c.*, u.full_name AS issuer, l.student_name AS used_by FROM cd_codes c LEFT JOIN users u ON u.id=c.issued_by LEFT JOIN cd_leads l ON l.id=c.used_by_lead ${isCouns(req) ? 'WHERE c.issued_by=$1' : ''} ORDER BY c.id DESC LIMIT 1000`, isCouns(req) ? [req.user.userId] : [])).rows;
+    res.json({ codes: rows.map(r => ({ id: r.id, code: r.code, school: r.school_name || '', classLabel: r.class_label || '', section: r.section || '', batch: r.batch, note: r.note || '', status: r.status, maxUses: r.max_uses, uses: r.uses, createdAt: r.created_at, issuer: r.issuer || '', usedBy: r.used_by || '' })) });
   }));
   router.patch('/admin/detailed/codes/:id', staff, wrap(async (req, res) => {
     const st = (req.body || {}).status;

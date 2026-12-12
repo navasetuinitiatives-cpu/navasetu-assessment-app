@@ -158,7 +158,7 @@ function buildPages() {
   pages.push({ title: 'What matters to you?', intro: 'When you think of your future work, how important is each of these?', items: MOTIV.map(([id, t]) => ({ id: 'm_' + id, t, o: OPT.imp })) });
   pages.push({ title: 'How do you learn?', intro: 'Pick the one that sounds most like you.', items: LEARN.map(([id, t, o]) => ({ id: 'l_' + id, t, o: o.map(([k, l]) => [l, k]), stack: true })) });
   pages.push({ title: 'Your strengths', intro: 'How comfortable are you with…  (This is how you see yourself today. It is not a test, and it can grow.)', items: STRENGTH.map(([id, , t]) => ({ id: 's_' + id, t, o: OPT.comf })) });
-  if (S.mode !== 'school') pages.push({ title: 'Four quick checks', intro: 'Short questions, no marks and no pressure. They help us read your strengths more accurately. Rough work on paper is fine.', items: OBJ.map(([id, q, o]) => ({ id: 'o_' + id, t: q, o: o.map((x, i) => [x, i]), stack: true })) });
+  pages.push({ title: 'Four quick checks', intro: 'Short questions, no marks and no pressure. They help us read your strengths more accurately. Rough work on paper is fine.', items: OBJ.map(([id, q, o]) => ({ id: 'o_' + id, t: q, o: o.map((x, i) => [x, i]), stack: true })) });
   const key = band() === '810' ? '810' : S.stream;
   pages.push({ title: 'Careers you are curious about', intro: 'How curious are you about careers in…', items: FIELDS[key].map(id => ({ id: 'f_' + id, t: AREA[id].fq, o: OPT.cur })) });
   return pages;
@@ -224,26 +224,29 @@ function viewIntro() {
 }
 
 function viewIntroSchool() {
+  const reg = S.auth !== 'login';
   return `
   <div class="card hero">
     <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">${esc(S.schoolName)}</p>
-    <h1>Career Discovery <span class="gold">for Class VIII–XII</span></h1>
-    <p style="margin-top:8px">A 10–12 minute activity about your interests, what matters to you and how you learn. There are no right or wrong answers, and nothing is marked. Answer for yourself, not for what others expect.</p>
+    <h1>Career Discovery <span class="gold">&amp; Detailed Career Report</span></h1>
+    <p style="margin-top:8px">Your school has arranged a full career assessment for you: your interests, personality, what matters to you, how you learn and your strengths. It takes about 40 minutes, and you can stop and continue later. There are no right or wrong answers. Answer for yourself, not for what others expect.</p>
   </div>
   <div class="card">
-    <h2>Your details</h2>
+    <div class="actions" style="margin-bottom:10px"><button class="btn${reg ? '' : ' ghost'}" id="tabreg">New student: register</button><button class="btn${reg ? ' ghost' : ''}" id="tablogin">Already registered: log in</button></div>
     <div class="row">
-      <div><label for="name">Your full name</label><input id="name" type="text" maxlength="60" autocomplete="off" value="${esc(S.name)}"></div>
+      ${reg ? `<div><label for="name">Your full name</label><input id="name" type="text" maxlength="60" autocomplete="off" value="${esc(S.name)}"></div>` : ''}
       <div><label for="cls">Class</label><select id="cls"><option value="">Select…</option>${CLASSES.map(c => `<option${S.cls === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
     </div>
     <div class="row">
       <div><label for="section">Section</label><input id="section" type="text" maxlength="3" autocomplete="off" placeholder="e.g. A" value="${esc(S.section)}"></div>
       <div><label for="roll">Roll number</label><input id="roll" type="text" maxlength="10" autocomplete="off" value="${esc(S.roll)}"></div>
     </div>
+    <label for="spw">${reg ? 'Choose a password' : 'Your password'} ${reg ? '<span class="muted">(at least 6 characters; you need it to log in again)</span>' : ''}</label><input id="spw" type="password" maxlength="100" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    ${reg ? `<label for="pmob">Parent mobile number <span class="muted">(optional)</span></label><input id="pmob" type="tel" inputmode="numeric" maxlength="10" style="max-width:240px" value="${esc(S.phone || '')}">
     <label class="check"><input id="consent" type="checkbox"${S.consent ? ' checked' : ''}>
-      <span>I understand that my school has arranged this activity with my parents' permission. My answers go to NavaSetu, who prepare my result. My result is shared with me after it has been reviewed. My school only receives combined class-level summaries, not my individual answers.</span></label>
+      <span>I understand that my school has arranged this assessment with my parents' permission. My answers go to NavaSetu, whose counsellor reviews my report before it is released to me. My school receives only combined class-level summaries, not my individual answers.</span></label>` : ''}
     <div class="err" id="err">${esc(S.err)}</div>
-    <div class="actions"><button class="btn" id="go">Start</button><button class="btn ghost" id="tocheck">Already done? Check my result</button></div>
+    <div class="actions"><button class="btn" id="go">${reg ? 'Register and start' : 'Log in'}</button></div>
   </div>`;
 }
 
@@ -518,17 +521,30 @@ function viewResult() {
 /* ====================== ACTIONS ====================== */
 function fail(m) { S.err = m; const e = $('#err'); if (e) e.textContent = m; }
 
-function startQuizSchool() {
-  S.name = $('#name').value.trim(); S.cls = $('#cls').value; S.section = $('#section').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  S.roll = $('#roll').value.trim().replace(/[^A-Za-z0-9\-\/]/g, ''); S.consent = $('#consent').checked;
-  if (S.name.length < 2) return fail('Please enter your full name.');
+async function startQuizSchool() {
+  if (S.busy) return;
+  S.cls = $('#cls').value; S.section = $('#section').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); S.roll = $('#roll').value.trim().replace(/[^A-Za-z0-9\-\/]/g, '');
+  const pw = $('#spw').value, reg = S.auth !== 'login';
   if (!S.cls) return fail('Please select your class.');
   if (!S.section) return fail('Please enter your section.');
   if (!S.roll) return fail('Please enter your roll number.');
-  if (!S.consent) return fail('Please tick the box to confirm you have read this.');
-  S.err = ''; S.consentAt = S.consentAt || new Date().toISOString(); S.startedAt = S.startedAt || Date.now(); S.page = 0;
-  S.step = band() === '1112' ? 'stream' : 'quiz';
-  render();
+  if (reg) {
+    S.name = $('#name').value.trim(); S.phone = $('#pmob').value.replace(/\D/g, ''); S.consent = $('#consent').checked;
+    if (S.name.length < 2) return fail('Please enter your full name.');
+    if (pw.length < 6) return fail('Please choose a password of at least 6 characters.');
+    if (S.phone && !/^[6-9]\d{9}$/.test(S.phone)) return fail('That parent mobile number does not look right. You can leave it blank.');
+    if (!S.consent) return fail('Please tick the box to confirm you have read this.');
+  } else if (!pw) return fail('Please enter your password.');
+  S.busy = true; fail('');
+  try {
+    const r = await fetch('/api/career/' + (reg ? 'school-join' : 'school-login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schoolCode: S.schoolCode, name: S.name, classLabel: S.cls, section: S.section, roll: S.roll, password: pw, parentMobile: S.phone, consent: S.consent }) });
+    const j = await r.json().catch(() => ({})); S.busy = false;
+    if (!r.ok) return fail(j.error || 'Something went wrong. Please try again.');
+    try { localStorage.setItem(TOK, j.accessToken); } catch (e) {}
+    S.authed = true; S.paid = true; S.err = '';
+    if (!reg) return await loadMine(j.accessToken); // goes straight to where they left off
+    S.consentAt = new Date().toISOString(); S.page = 0; S.step = band() === '1112' ? 'stream' : 'quiz'; render();
+  } catch (e) { S.busy = false; fail('No internet connection. Please try again.'); }
 }
 
 async function submitSchool() {
@@ -597,6 +613,7 @@ async function startQuiz() {
     } catch (e) { return fail(/already registered/i.test(e.message) ? 'This email is already registered. Please use "Already registered: log in".' : e.message); }
   }
   S.err = ''; S.consentAt = S.consentAt || new Date().toISOString(); S.page = 0;
+  if (S.code && !S.paid) await startWithCode();
   S.step = band() === '1112' ? 'stream' : 'quiz';
   render();
 }
@@ -614,8 +631,12 @@ async function doLogin() {
 async function loadMine(tok, fullName) {
   const r = await fetch('/api/career/me', { headers: { Authorization: 'Bearer ' + tok } }); const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(r.status === 401 ? 'Please log in again.' : (j.error || 'Could not load your report.'));
-  if (['draft', 'returned', 'submitted', 'approved'].includes(j.detailed)) { location.replace('/premium.html'); return; } // paid students go straight to the detailed questions / their premium dashboard
   const l = j.lead; S.counsellor = j.counsellor || null;
+  if (['submitted', 'approved'].includes(j.detailed) || (['draft', 'returned'].includes(j.detailed) && j.freeDone)) { location.replace('/premium.html'); return; } // paid students go straight to the detailed questions / their premium dashboard
+  if (['draft', 'returned'].includes(j.detailed) && l) { // paid student who has not finished the first (free) questions: carry on with them
+    Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], stream: l.stream || '', parent: l.parentName, phone: l.mobile, paid: true, authed: true, ans: {}, page: 0, consentAt: new Date().toISOString() });
+    S.step = band() === '1112' && !S.stream ? 'stream' : 'quiz'; return render();
+  }
   try { S.updates = (await (await fetch('/api/career/updates')).json()).updates || []; } catch (e) { S.updates = []; }
   if (l && l.answers) { Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], stream: l.stream || '', ans: l.answers, step: 'dash' }); return render(); }
   if (l) Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], parent: l.parentName, phone: l.mobile });
@@ -623,17 +644,26 @@ async function loadMine(tok, fullName) {
   S.auth = 'register'; render();
 }
 
-// A student who came in with a code: save the free answers (Part A), use the code, and carry straight on to the detailed questions (Part B).
-async function finishWithCode() {
+// Paid path: Part A (the free questions) is saved, then the student carries straight on to the extra questions (Part B).
+async function finishPaidPartA() {
   S.busy = true; const g = $('#go'); if (g) { g.disabled = true; g.textContent = 'Saving your answers…'; }
-  await sendLead();
   const tk = (function () { try { return localStorage.getItem(TOK); } catch (e) { return null; } })();
   try {
-    const r = await fetch('/api/career/detailed/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ code: S.code }) }), j = await r.json().catch(() => ({}));
+    const r = await fetch('/api/career/free', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ answers: S.ans, stream: band() === '1112' ? S.stream : '' }) }), j = await r.json().catch(() => ({}));
     if (r.ok) { location.replace('/premium.html'); return; }
-    S.info = (j.error || 'The code could not be used.') + ' Your free snapshot is below; you can enter a code again from this page.';
-  } catch (e) { S.info = 'Could not use the code just now. Your free snapshot is below; you can enter the code again from this page.'; }
-  S.busy = false; S.code = ''; S.step = 'result'; render();
+    S.busy = false; if (g) { g.disabled = false; g.textContent = 'Continue'; } return fail(j.error || 'Could not save your answers. Please try again.');
+  } catch (e) { S.busy = false; if (g) { g.disabled = false; g.textContent = 'Continue'; } fail('No internet connection. Your answers are kept; please try again.'); }
+}
+// Registration with a code: capture the lead against the code and open the paid path straight away.
+async function startWithCode() {
+  const tk = (function () { try { return localStorage.getItem(TOK); } catch (e) { return null; } })(), H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk };
+  try {
+    const lr = await fetch(CONFIG.LEAD_ENDPOINT, { method: 'POST', headers: H, body: JSON.stringify({ studentName: S.name, schoolName: S.school, classLabel: S.cls, stream: '', parentName: S.parent, parentPhone: S.phone, parentEmail: S.email, consentAt: S.consentAt, topAreas: [], answers: null }) });
+    if (!lr.ok) throw new Error('lead');
+    const r = await fetch('/api/career/detailed/redeem', { method: 'POST', headers: H, body: JSON.stringify({ code: S.code }) }), j = await r.json().catch(() => ({}));
+    if (!r.ok) { S.info = (j.error || 'The code could not be used.') + ' You can continue with the free snapshot and enter a code later from your dashboard.'; S.code = ''; return false; }
+    S.paid = true; return true;
+  } catch (e) { S.info = 'Could not use the code just now. You can continue with the free snapshot and enter it later from your dashboard.'; S.code = ''; return false; }
 }
 // The "Have a code?" box on the free dashboard and report
 async function useCode() {
@@ -661,7 +691,7 @@ document.addEventListener('click', e => {
   const pk = e.target.closest('[data-plan]'); if (pk) { const i = Number(pk.dataset.plan), a = planState(); a[i] = !a[i]; try { localStorage.setItem('ns_plan_' + (S.loginEmail || S.name), JSON.stringify(a)); } catch (x) {} return render(); }
   const nv = e.target.closest('[data-nav]');
   if (nv) { const k = nv.dataset.nav; if (k === 'logout') { const lo = $('#logoutLink'); return lo.click(); } S.step = k === 'report' ? 'result' : 'dash'; return render(); }
-  if (e.target.closest('#logoutLink')) { e.preventDefault(); try { localStorage.removeItem(TOK); } catch (x) {} Object.assign(S, { authed: false, auth: 'login', step: 'intro', page: 0, ans: {}, name: '', school: '', cls: '', parent: '', phone: '', email: '', consent: false, consentAt: null, stream: '', err: '', loginEmail: '' }); return render(); }
+  if (e.target.closest('#logoutLink')) { e.preventDefault(); try { localStorage.removeItem(TOK); } catch (x) {} Object.assign(S, { paid: false, code: '', authed: false, auth: 'login', step: 'intro', page: 0, ans: {}, name: '', school: '', cls: '', parent: '', phone: '', email: '', consent: false, consentAt: null, stream: '', err: '', loginEmail: '' }); return render(); }
   const t = e.target.closest('button,.chip'); if (!t) return;
   if (t.dataset.q) { // answer
     const v = isNaN(t.dataset.v) ? t.dataset.v : Number(t.dataset.v);
@@ -674,8 +704,7 @@ document.addEventListener('click', e => {
     if (S.step === 'quiz') {
       const pages = buildPages(); if (!pages[S.page].items.every(i => S.ans[i.id] !== undefined)) return fail('Please answer every question on this page.');
       if (S.page < pages.length - 1) { S.page++; return render(); }
-      if (S.mode === 'school') return submitSchool();
-      if (S.code && S.authed) return finishWithCode();
+      if (S.paid) return finishPaidPartA();
       S.step = 'result'; sendLead(); return render();
     }
   }
@@ -713,7 +742,7 @@ document.addEventListener('click', e => {
   }
   const code = (new URLSearchParams(location.search).get('school') || '').trim().toUpperCase();
   if (!code) { let tk = null; try { tk = localStorage.getItem(TOK); } catch (e) {} if (tk) { try { S.authed = true; return await loadMine(tk); } catch (e) { S.authed = false; try { localStorage.removeItem(TOK); } catch (x) {} } } return render(); }
-  S.mode = 'school'; S.schoolCode = code; S.step = 'loading'; const bd = document.querySelector('header.top .demo'); if (bd) bd.textContent = 'School activity'; render();
+  S.mode = 'school'; S.schoolCode = code; S.step = 'loading'; const bd = document.querySelector('header.top .demo'); if (bd) bd.textContent = 'School assessment'; render();
   try {
     const r = await fetch('/api/career/school/' + encodeURIComponent(code)); const j = await r.json().catch(() => ({}));
     if (!r.ok) { S.step = 'bad'; S.err = j.error || 'We could not find this school link.'; return render(); }
