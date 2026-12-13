@@ -85,7 +85,7 @@ details.dd summary{cursor:pointer;font-weight:600;color:var(--navy);padding:6px 
 const params=new URLSearchParams(location.search),PREVIEW=params.get('preview');
 const TK=PREVIEW?'navasetu_admin_token':'ns_career_token';
 let token=localStorage.getItem(TK),S={state:'load',tab:'dash',logo:'',err:'',sec:0,answers:{},t0:Date.now()};
-const $=s=>document.querySelector(s),esc=DView.esc,app=$('#app');
+const $=s=>document.querySelector(s),esc=DView.esc,app=$('#app'),pn=v=>String(v||'').replace(/\s+/g,' ').trim().toLowerCase().replace(/(^|[\s\-'.])([a-z\u00c0-\u024f])/g,(m,a,b)=>a+b.toUpperCase());
 const LINK='https://navasetu.edumilestones.com',BOOK=LINK+'/career-counsellor/Dr-Vibhuti-Jasrotia';
 async function api(p,o){o=o||{};const h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
   const r=await fetch(p,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined});let j={};try{j=await r.json()}catch(e){}
@@ -139,7 +139,7 @@ function viewRedeem(){
 function viewWait(){app.innerHTML=head()+`<main><div class="card" style="text-align:center;padding:40px"><h1>Submitted &#10003;</h1><p>Thank you. A few of your answers need a quick look by your counsellor before your report is released, so that it is as accurate as possible. Your dashboard opens here as soon as that is done.</p><p class="mute">Questions? Call or WhatsApp 8556840001.</p><button class="btn s" id="rf">Check status</button></div></main>`;wire();$('#rf').onclick=load}
 
 /* ---------- dashboard ---------- */
-const NAV=[['My journey',[['dash','Dashboard','#1F2F5C'],['book','Book a session','#2E8B77'],['rep','Detailed report','#C8952A'],['paths','Career analysis','#5B3F86']]],['Explore and apply',[['in','India admissions','#2F6DB5',1],['ab','Study abroad','#1E8A9A',1],['mbbs','Overseas MBBS','#C0503A',1,'New'],['lib','Career library','#8C6A3F',1],['boost','Career boosters','#D9822B',1]]],['Updates',[['ew','EduWatch','#4F7F2F'],['res','Resources','#4B6584'],['rev','Reviews','#B0487A',1]]]];
+const NAV=[['My journey',[['dash','Dashboard','#1F2F5C'],['book','Book a session','#2E8B77'],['rep','Detailed report','#C8952A'],['paths','Career analysis','#5B3F86'],['lib','Career library','#8C6A3F',1],['boost','Career boosters','#D9822B',1]]],['Explore and apply',[['in','India admissions','#2F6DB5',1],['ab','Study abroad','#1E8A9A',1],['mbbs','Overseas MBBS','#C0503A',1,'New']]],['Updates',[['ew','EduWatch','#4F7F2F'],['res','Resources','#4B6584'],['rev','Reviews','#B0487A',1]]]];
 const LINKS={in:LINK+'/login/global-admissions/',ab:LINK+'/abroad-studies/',app:LINK+'/login/global-admissions/',lib:LINK+'/global-career-library/',boost:LINK+'/career-boosters/',mbbs:'https://careertest.edumilestones.com/overseas-mbbs/?channel_id=NDk3Mg==',rev:BOOK};
 const EWC={Exam:['#FBF3E0','#8A5F0E'],Scholarship:['#E7F5EF','#1E6B57'],Admissions:['#EFEAFB','#4B3A8A'],Career:['#E8EEF9','#1F2F5C'],Policy:['#FBEAF0','#8A2A52']};
 function agoD(d){const n=Math.floor((Date.now()-new Date(d))/864e5);return n<1?'Today':n<2?'Yesterday':n<14?n+' days ago':new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}
@@ -311,8 +311,8 @@ async function load(){try{
  try{S.ew=await (await fetch('/api/career/eduwatch/edition')).json()}catch(e){}
  try{S.updates=(await (await fetch('/api/career/updates')).json()).updates||[]}catch(e){S.updates=[]}
  if(!token){location.replace('/career.html');return}
- if(PREVIEW){const d=await api('/api/career/admin/detailed/'+encodeURIComponent(PREVIEW));S.data=d;if(!d.result){app.innerHTML=head()+'<main><div class="card">No report yet (status: '+esc(d.status)+').</div></main>';return}S.coun=d.counsellor||null;S.ew=d.eduwatch||S.ew;return viewDash()}
- const [d,me]=await Promise.all([api('/api/career/detailed/me'),api('/api/career/me').catch(()=>({}))]);S.coun=d.counsellor||me.counsellor;S.data=d;window.__nsd=d.student;S.ew=d.eduwatch||S.ew;
+ if(PREVIEW){const d=await api('/api/career/admin/detailed/'+encodeURIComponent(PREVIEW));if(d.student)d.student.name=pn(d.student.name);S.data=d;if(!d.result){app.innerHTML=head()+'<main><div class="card">No report yet (status: '+esc(d.status)+').</div></main>';return}S.coun=d.counsellor||null;S.ew=d.eduwatch||S.ew;return viewDash()}
+ const [d,me]=await Promise.all([api('/api/career/detailed/me'),api('/api/career/me').catch(()=>({}))]);S.coun=d.counsellor||me.counsellor;if(d.student)d.student.name=pn(d.student.name);S.data=d;window.__nsd=d.student;S.ew=d.eduwatch||S.ew;
  if(d.status==='none')return viewRedeem();
  if((d.status==='draft'||d.status==='returned')&&d.freeDone===false){location.replace('/career.html');return}
  if(d.status==='draft'||d.status==='returned'){S.answers=Object.assign({},d.answers||{});if(S.sec===undefined||S.state==='load')S.sec=0;S.state='q';return viewQ()}

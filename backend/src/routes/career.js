@@ -5,6 +5,7 @@ import express from 'express';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { properName } from '../utils/name.js';
 import E from '../utils/careerEngine.js'; // same file the browser loads, so client and server scoring are identical
 import { requireAuth, requireAdmin, requireStaff, optionalAuth } from '../middleware/auth.js';
 import { buildReport } from '../utils/careerReport.js';
@@ -45,7 +46,7 @@ export function createCareerRouter(pool) {
     if (hit('sub:' + req.ip, 3000, 3600e3)) return fail(res, 429, 'Too many requests. Please try again shortly.');
     const b = req.body || {}, sc = await getSchool(b.schoolCode);
     if (!sc || !sc.is_open || !sc.consent_at) return fail(res, 403, 'This activity is not open right now.');
-    const name = s(b.name, 60).trim(), cls = s(b.classLabel, 5), section = s(b.section, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const name = properName(s(b.name, 60)), cls = s(b.classLabel, 5), section = s(b.section, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
     const roll = s(b.roll, 10).trim().toUpperCase().replace(/[^A-Z0-9\-/]/g, '');
     if (name.length < 2 || !E.CLASSES.includes(cls) || !section || !roll) return fail(res, 400, 'Please check your name, class, section and roll number.');
     const band = E.bandOf(cls), stream = band === '1112' ? s(b.stream, 6) : '';
@@ -88,7 +89,7 @@ export function createCareerRouter(pool) {
 
   /* ---------- PUBLIC: lead capture (name, mobile, email) ---------- */
   const insertLead = l => pool.query(`INSERT INTO cd_leads (source,school_id,contact_name,mobile,email,student_name,class_label,stream,top_areas,consent_at,assigned_to,answers,school_name,user_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [l.source, l.schoolId || null, l.contactName, l.mobile, l.email || null, l.studentName || null, l.classLabel || null, l.stream || null, JSON.stringify(l.topAreas || []), l.consentAt || null, l.assignedTo || null, l.answers ? JSON.stringify(l.answers) : null, l.schoolName || null, l.userId || null]);
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [l.source, l.schoolId || null, l.contactName, l.mobile, l.email || null, l.studentName ? properName(l.studentName) : null, l.classLabel || null, l.stream || null, JSON.stringify(l.topAreas || []), l.consentAt || null, l.assignedTo || null, l.answers ? JSON.stringify(l.answers) : null, l.schoolName || null, l.userId || null]);
 
   /* ---------- SCHOOL LINKS ARE PAID: the student registers, answers Part A (free questions) then Part B, and a counsellor approves ---------- */
   const signFor = u => jwt.sign({ userId: u.id, email: u.email, role: u.role }, process.env.JWT_SECRET || 'test-secret', { expiresIn: process.env.JWT_EXPIRY || '24h' });
@@ -99,7 +100,7 @@ export function createCareerRouter(pool) {
     if (hit('sjoin:' + req.ip, 1500, 3600e3)) return fail(res, 429, 'Too many requests. Please try again shortly.');
     const b = req.body || {}, sc = await getSchool(b.schoolCode);
     if (!sc || !sc.is_open || !sc.consent_at) return fail(res, 403, 'This activity is not open right now.');
-    const name = s(b.name, 60).trim(), cls = s(b.classLabel, 5), sec = cleanSec(b.section), roll = cleanRoll(b.roll), pw = s(b.password, 100), pm = s(b.parentMobile, 10).replace(/\D/g, '');
+    const name = properName(s(b.name, 60)), cls = s(b.classLabel, 5), sec = cleanSec(b.section), roll = cleanRoll(b.roll), pw = s(b.password, 100), pm = s(b.parentMobile, 10).replace(/\D/g, '');
     if (name.length < 2 || !E.CLASSES.includes(cls) || !sec || !roll) return fail(res, 400, 'Please check your name, class, section and roll number.');
     if (pw.length < 6) return fail(res, 400, 'Please choose a password of at least 6 characters. You will need it to log in again.');
     if (pm && !MOBILE.test(pm)) return fail(res, 400, 'That parent mobile number does not look right. You can leave it blank.');
@@ -145,7 +146,7 @@ export function createCareerRouter(pool) {
     if (!b.consentAt || !MOBILE.test(s(b.parentPhone, 10)) || s(b.parentName, 80).trim().length < 2 || s(b.studentName, 80).trim().length < 2 || s(b.schoolName, 100).trim().length < 3) return fail(res, 400, 'consent, the student name, the school, a parent name and a valid mobile are required');
     const email = s(b.parentEmail, 120).trim();
     const uid = req.user && UUID.test(String(req.user.userId)) ? req.user.userId : null;
-    const lead = { source: 'demo', contactName: s(b.parentName, 80).trim(), mobile: s(b.parentPhone, 10), email: EMAIL.test(email) ? email : '', studentName: s(b.studentName, 80), schoolName: s(b.schoolName, 100).trim(), classLabel: s(b.classLabel, 20),
+    const lead = { source: 'demo', contactName: s(b.parentName, 80).trim(), mobile: s(b.parentPhone, 10), email: EMAIL.test(email) ? email : '', studentName: properName(s(b.studentName, 80)), schoolName: s(b.schoolName, 100).trim(), classLabel: s(b.classLabel, 20),
       stream: s(b.stream, 40), topAreas: (Array.isArray(b.topAreas) ? b.topAreas : []).slice(0, 3).map(a => ({ name: s(a.area || a.name, 60), score: Number(a.score) || 0 })), consentAt: new Date(b.consentAt), answers: demoAnswers(b), userId: uid };
     const prev = uid ? (await pool.query('SELECT id FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [uid])).rows[0] : null;
     if (prev) await pool.query('UPDATE cd_leads SET contact_name=$1,mobile=$2,email=$3,student_name=$4,class_label=$5,stream=$6,top_areas=$7,answers=$8,school_name=$9,updated_at=CURRENT_TIMESTAMP WHERE id=$10', [lead.contactName, lead.mobile, lead.email || null, lead.studentName, lead.classLabel || null, lead.stream || null, JSON.stringify(lead.topAreas), lead.answers ? JSON.stringify(lead.answers) : null, lead.schoolName || null, prev.id]);
@@ -324,7 +325,7 @@ export function createCareerRouter(pool) {
     let email = (l.email && /^[^@\s]+@[^@\s]+$/.test(l.email) ? String(l.email).toLowerCase() : 'm' + lm + '@students.navasetu.local');
     if ((await pool.query('SELECT 1 FROM users WHERE email=$1', [email])).rows[0]) email = 'm' + lm + '.' + l.id + '@students.navasetu.local';
     const id = crypto.randomUUID();
-    await pool.query("INSERT INTO users (id,email,password_hash,full_name,phone_number,role) VALUES ($1,$2,$3,$4,$5,'individual')", [id, email, await bcrypt.hash(pw, 10), s(l.student_name || l.contact_name || 'Student', 100), lm]);
+    await pool.query("INSERT INTO users (id,email,password_hash,full_name,phone_number,role) VALUES ($1,$2,$3,$4,$5,'individual')", [id, email, await bcrypt.hash(pw, 10), s(properName(l.student_name) || l.contact_name || 'Student', 100), lm]);
     await pool.query('UPDATE cd_leads SET user_id=$2 WHERE id=$1', [l.id, id]);
     await pool.query('UPDATE cd_detailed SET user_id=$2 WHERE lead_id=$1', [l.id, id]);
     await pool.query('UPDATE password_resets SET used_at=CURRENT_TIMESTAMP WHERE id=$1', [r.id]);
@@ -360,7 +361,7 @@ export function createCareerRouter(pool) {
     const dd = (await pool.query('SELECT status FROM cd_detailed WHERE lead_id=$1', [r.id])).rows[0];
     res.json({
       detailed: dd ? dd.status : 'none', freeDone: freeStatus(r).ok, source: r.source,
-      lead: { studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
+      lead: { studentName: properName(r.student_name || ''), classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
       counsellor: await (async () => { if (r.c_name && r.c_photo) return { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo }; const f = (await pool.query("SELECT full_name, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND profile_photo IS NOT NULL ORDER BY (role = 'platform_admin') DESC, (display_title IS NOT NULL) DESC LIMIT 1")).rows[0]; if (r.c_name) return { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: (f && f.profile_photo) || '' }; return f ? { name: f.full_name, title: f.display_title || 'Career Counsellor, NavaSetu', photo: f.profile_photo } : null; })()
     });
   }));
@@ -392,7 +393,7 @@ export function createCareerRouter(pool) {
   }));
 
   const leadOut = r => ({ id: String(r.id), createdAt: r.created_at, source: r.source, schoolId: r.school_id, schoolName: r.school_label || null, contactName: r.contact_name, mobile: r.mobile, email: r.email || '',
-    studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', topAreas: r.top_areas || [], status: r.status, note: r.note || '', assignedTo: r.assigned_to, assignedName: r.assigned_name || null, hasAnswers: !!r.answers, hasAccount: !!r.user_id, loginEmail: r.login_email || '' });
+    studentName: properName(r.student_name || ''), classLabel: r.class_label || '', stream: r.stream || '', topAreas: r.top_areas || [], status: r.status, note: r.note || '', assignedTo: r.assigned_to, assignedName: r.assigned_name || null, hasAnswers: !!r.answers, hasAccount: !!r.user_id, loginEmail: r.login_email || '' });
   const leadRows = async (q, req) => {
     const args = [], w = [];
     if (isCouns(req)) { args.push(req.user.userId); w.push('l.assigned_to=$' + args.length); }
@@ -413,12 +414,12 @@ export function createCareerRouter(pool) {
   router.get('/admin/leads/:id', staff, wrap(async (req, res) => { // one lead with the answers, so staff can open the student's report
     const r = (await pool.query('SELECT * FROM cd_leads WHERE id=$1', [Number(req.params.id)])).rows[0];
     if (!r || (isCouns(req) && r.assigned_to !== req.user.userId)) return fail(res, 404, 'Not found');
-    res.json({ lead: { id: String(r.id), studentName: r.student_name || '', classLabel: r.class_label || '', stream: r.stream || '', answers: r.answers || null } });
+    res.json({ lead: { id: String(r.id), studentName: properName(r.student_name || ''), classLabel: r.class_label || '', stream: r.stream || '', answers: r.answers || null } });
   }));
   router.get('/admin/leads.csv', staff, wrap(async (req, res) => {
     const rows = await leadRows(req.query, req);
     res.type('text/csv').attachment('career-leads.csv').send(toCsv(['Date', 'Source', 'School', 'Contact name', 'Mobile', 'Email', 'Student', 'Class', 'Stream', 'Status', 'Assigned to', 'Note', 'Top areas'],
-      rows.map(r => [new Date(r.created_at).toISOString().slice(0, 10), r.source, r.school_label || '', r.contact_name, r.mobile, r.email || '', r.student_name || '', r.class_label || '', r.stream || '', r.status, r.assigned_name || '', r.note || '', (r.top_areas || []).map(a => a.name).join('; ')])));
+      rows.map(r => [new Date(r.created_at).toISOString().slice(0, 10), r.source, r.school_label || '', r.contact_name, r.mobile, r.email || '', properName(r.student_name || ''), r.class_label || '', r.stream || '', r.status, r.assigned_name || '', r.note || '', (r.top_areas || []).map(a => a.name).join('; ')])));
   }));
   router.post('/admin/leads', staff, wrap(async (req, res) => { // staff add a lead from a call, event or walk-in
     const b = req.body || {}, name = s(b.contactName, 80).trim(), mobile = s(b.mobile, 10).replace(/\D/g, ''), email = s(b.email, 120).trim();
@@ -426,7 +427,7 @@ export function createCareerRouter(pool) {
     if (s(b.studentName, 80).trim().length < 2) return fail(res, 400, "The student's name is required.");
     if (!MOBILE.test(mobile)) return fail(res, 400, 'Enter a valid 10-digit mobile number.');
     if (email && !EMAIL.test(email)) return fail(res, 400, 'That email address does not look right.');
-    const r = await insertLead({ source: 'manual', schoolId: b.schoolId ? Number(b.schoolId) : null, contactName: name, mobile, email, studentName: s(b.studentName, 80), classLabel: s(b.classLabel, 20), assignedTo: isCouns(req) ? req.user.userId : null });
+    const r = await insertLead({ source: 'manual', schoolId: b.schoolId ? Number(b.schoolId) : null, contactName: name, mobile, email, studentName: properName(s(b.studentName, 80)), classLabel: s(b.classLabel, 20), assignedTo: isCouns(req) ? req.user.userId : null });
     if (b.note) await pool.query('UPDATE cd_leads SET note=$1 WHERE id=$2', [s(b.note, 500), r.rows[0].id]);
     res.json({ id: String(r.rows[0].id) });
   }));

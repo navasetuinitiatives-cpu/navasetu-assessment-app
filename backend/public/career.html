@@ -364,6 +364,7 @@ const compute = () => Engine.compute(S.ans, band(), S.stream);
 const band3 = p => p >= 70 ? ['Strong match', 's'] : p >= 55 ? ['Good match', 'g'] : ['Worth exploring', 'w'];
 const meter = (label, v, cls) => `<div class="meter"><span>${esc(label)}</span><div class="bar ${cls || ''}"><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
 
+const pnm = v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|[\s\-'.])([a-z\u00c0-\u024f])/g, (m, a, b) => a + b.toUpperCase());
 const GD_TABS = [['rep', 'Detailed report'], ['dash', 'Your dashboard'], ['ana', 'Career assessment'], ['lib', 'Career library'], ['boo', 'Career boosters'], ['adm', 'Admissions'], ['ew', 'EduWatch']];
 function gdPages(pre, n, tag, label) {
   return '<div class="pgs">' + Array.from({ length: n }, (_, i) => { const f = pre + '-' + String(i + 1).padStart(2, '0'); return `<div class="shot" data-zoom="/previews/${f}-hd.jpg"><img loading="lazy" src="/previews/${f}.jpg" alt="${label} page ${i + 1}"><span class="stamp sm">${tag}</span></div>`; }).join('') + '</div>';
@@ -611,7 +612,7 @@ async function startQuizSchool() {
   if (!S.section) return fail('Please enter your section.');
   if (!S.roll) return fail('Please enter your roll number.');
   if (reg) {
-    S.name = $('#name').value.trim(); S.phone = $('#pmob').value.replace(/\D/g, ''); S.consent = $('#consent').checked;
+    S.name = pnm($('#name').value); S.phone = $('#pmob').value.replace(/\D/g, ''); S.consent = $('#consent').checked;
     if (S.name.length < 2) return fail('Please enter your full name.');
     if (pw.length < 6) return fail('Please choose a password of at least 6 characters.');
     if (S.phone && !/^[6-9]\d{9}$/.test(S.phone)) return fail('That parent mobile number does not look right. You can leave it blank.');
@@ -664,7 +665,7 @@ async function authCall(path, body) {
 }
 async function startQuiz() {
   if (S.mode === 'school') return startQuizSchool();
-  S.name = $('#name').value.trim(); S.cls = $('#cls').value; S.parent = $('#parent').value.trim(); S.school = $('#school').value.trim();
+  S.name = pnm($('#name').value); S.cls = $('#cls').value; S.parent = $('#parent').value.trim(); S.school = $('#school').value.trim();
   S.phone = $('#phone').value.replace(/\D/g, ''); S.consent = $('#consent').checked;
   if ($('#email')) S.email = $('#email').value.trim().toLowerCase();
   const pw = $('#pw') ? $('#pw').value : null;
@@ -722,7 +723,7 @@ async function loadMine(tok, fullName) {
   }
   if (l && l.answers) { Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], stream: l.stream || '', ans: l.answers, step: 'dash' }); return render(); }
   if (l) Object.assign(S, { name: l.studentName, school: l.schoolName, cls: String(l.classLabel).split('-')[0], parent: l.parentName, phone: l.mobile });
-  else S.name = fullName || '';
+  else S.name = pnm(fullName || '');
   S.auth = 'register'; render();
 }
 

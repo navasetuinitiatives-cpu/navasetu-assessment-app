@@ -429,4 +429,8 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   ok((await call('DELETE', '/career/admin/resources/' + add.j.id, null, TA)).s === 403, 'resource delete needs the delete password');
   ok((await call('DELETE', '/career/admin/resources/' + add.j.id, null, { ...TA, 'x-delete-password': 'del-pass' })).s === 200 && (await call('GET', '/career/resources', null, SU)).j.resources.length === 0, 'resource deleted');
 }
+{ // names are always in initial capitals
+  const { properName } = await import('../src/utils/name.js');
+  ok(properName('  aarav   SHARMA ') === 'Aarav Sharma' && properName("riya o'neil-singh") === "Riya O'Neil-Singh" && properName('') === '', 'a child\'s name is always saved in initial capitals');
+}
 console.log('\nALL PASSED'); srv.close(); process.exit(0);

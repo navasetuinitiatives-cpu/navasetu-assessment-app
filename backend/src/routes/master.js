@@ -2,6 +2,7 @@
 // "Leads" live in four places (CRM individuals, Career Discovery students, school-programme students, Teacher Wellness schools);
 // this router presents them as one sheet. It is a live view over those tables, so a status change made anywhere shows everywhere.
 import express from 'express';
+import { properName } from '../utils/name.js';
 import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware/auth.js';
 import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
@@ -128,7 +129,7 @@ export function createMasterRouter(pool) {
       lead = leadId ? (await pool.query('SELECT id, student_name, mobile, email FROM cd_leads WHERE id=$1', [Number(leadId)])).rows[0] : null;
       const m = lead && String(lead.mobile || '').replace(/\D/g, '').slice(-10);
       if (!lead || !/^[6-9]\d{9}$/.test(m || '')) return res.status(400).json({ error: 'This student has no login yet and the lead has no valid 10-digit mobile number. Add the mobile number first, or ask the student to register on the student page.' });
-      name = lead.student_name || '';
+      name = properName(lead.student_name || '');
     }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let raw = ''; for (const b of crypto.randomBytes(8)) raw += A[b % A.length];
     const code = raw.slice(0, 4) + '-' + raw.slice(4);

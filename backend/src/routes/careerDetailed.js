@@ -1,5 +1,6 @@
 // Detailed (paid) career report layer: access codes, the long questionnaire, counsellor approval, premium dashboard data.
 import { itemsFor, missing, score, bandOfClass, STREAM_KEYS, pathInfo, fromFree, freeStatus, visible } from '../utils/detailed.js';
+import { properName } from '../utils/name.js';
 import { requireAuth } from '../middleware/auth.js';
 import { needDeletePw } from '../utils/deletePw.js';
 import { warm, libFor } from '../utils/careerLibrary.js';
@@ -44,7 +45,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     out.freeDone = fs.ok;
     if (['draft', 'returned'].includes(d.status) && fs.ok) { out.items = itemsFor(d.band, d.stream); out.answers = d.answers || {}; }
     if (d.status === 'approved' && d.result) { out.result = visible(d.result); out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
-    out.student = { name: lead.student_name || '', classLabel: lead.class_label || '', school: lead.school_name || '' };
+    out.student = { name: properName(lead.student_name || ''), classLabel: lead.class_label || '', school: lead.school_name || '' };
     out.plan = planView(d); out.counsellor = await counsellorOf(lead.assigned_to); out.eduwatch = await eduwatch();
     res.json(out);
   }));
@@ -152,7 +153,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (['draft', 'submitted', 'approved', 'returned'].includes(st)) { p.push(st); w.push('d.status=$' + p.length); }
     if (isCouns(req)) { p.push(req.user.userId); w.push('l.assigned_to=$' + p.length); }
     const rows = (await pool.query(`${queueSql} ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY d.submitted_at DESC NULLS LAST, d.id DESC LIMIT 500`, p)).rows;
-    res.json({ items: rows.map(r => ({ id: r.id, leadId: String(r.lead_id), status: r.status, student: r.student_name || '', classLabel: r.class_label || '', school: r.school_name || '', parent: r.contact_name || '', mobile: r.mobile || '', submittedAt: r.submitted_at, reviewed: !!r.reviewed_at, flags: (r.result && r.result.flags) || [], favourite: r.favourite || (r.result && r.result.favourite) || '' })) });
+    res.json({ items: rows.map(r => ({ id: r.id, leadId: String(r.lead_id), status: r.status, student: properName(r.student_name || ''), classLabel: r.class_label || '', school: r.school_name || '', parent: r.contact_name || '', mobile: r.mobile || '', submittedAt: r.submitted_at, reviewed: !!r.reviewed_at, flags: (r.result && r.result.flags) || [], favourite: r.favourite || (r.result && r.result.favourite) || '' })) });
   }));
   const loadOne = async (req, id) => {
     const r = (await pool.query(`${queueSql} WHERE d.id=$1`, [id])).rows[0];
@@ -164,7 +165,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const r = await loadOne(req, Number(req.params.id));
     if (!r) return fail(res, 404, 'Not found');
     const lib = r.result ? await libFor(pool, r.result, r.favourite || r.result.favourite) : {};
-    res.json({ ...shape(r), result: visible(r.result) || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r), eduwatch: await eduwatch(), student: { name: r.student_name || '', classLabel: r.class_label || '', school: r.school_name || '' } });
+    res.json({ ...shape(r), result: visible(r.result) || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r), eduwatch: await eduwatch(), student: { name: properName(r.student_name || ''), classLabel: r.class_label || '', school: r.school_name || '' } });
   }));
 
   // Plans the admin can pick when making a code (filtered by class); counsellors mark the counselling stages; EduWatch edition + WhatsApp channel
