@@ -40,12 +40,14 @@
   };
 
   /* ---------- counsellor photo + title shown on each student's dashboard ---------- */
-  const shrink = file => new Promise((ok, no) => {
+  const shrinkOld = file => new Promise((ok, no) => {
     const img = new Image(), fr = new FileReader();
     fr.onload = () => { img.onload = () => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); ok(c.toDataURL('image/jpeg', 0.82)); }; img.onerror = () => no(new Error('Could not read that image.')); img.src = fr.result; };
     fr.onerror = () => no(new Error('Could not read that file.')); fr.readAsDataURL(file);
   });
   
+  const shrink = file => window.shrinkImg(file);
+
   /* ---------- Detailed (paid) reports: access codes + approval ---------- */
   async function showDetailed(id) {
     let d; try { d = await A('/detailed/' + id); } catch (e) { return alert(e.message); }
@@ -139,7 +141,7 @@
       </tbody></table></div></div>`;
     $$('#cdBody tr[data-id]').forEach(tr => {
       const id = tr.dataset.id, msg = tr.querySelector('.cdmsg'), put = async body => { try { await A('/counsellor-profiles/' + id, { method: 'PUT', body: JSON.stringify(body) }); vCounsellors(); } catch (e) { msg.textContent = e.message; } };
-      tr.querySelector('.cdsv').onclick = async () => { const f = tr.querySelector('.cdfile').files[0], title = tr.querySelector('.cdttl').value; try { put(f ? { title, photo: await shrink(f) } : { title }); } catch (e) { msg.textContent = e.message; } };
+      tr.querySelector('.cdsv').onclick = async () => { const f = tr.querySelector('.cdfile').files[0], title = tr.querySelector('.cdttl').value; try { if (f) { const ph = await shrink(f); if (!ph) return; put({ title, photo: ph }); } else put({ title }); } catch (e) { msg.textContent = e.message; } };
       const rm = tr.querySelector('.cdrm'); if (rm) rm.onclick = () => put({ title: tr.querySelector('.cdttl').value, photo: '' });
     });
   }
@@ -172,17 +174,17 @@
   async function vResources() {
     const d = await A('/resources');
     $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Add a resource for students</h2><p class="muted" style="margin:0 0 10px">Upload a PDF (up to 10 MB). It appears at once in every student's Resources tab with a green "New" capsule until they open it, and a notice goes to their bell.</p>
-      <div class="row"><div><label>Title</label><input id="cdrt" maxlength="140" style="width:280px" placeholder="e.g. NEET UG 2027 preparation roadmap"></div><div><label>Short note (optional)</label><input id="cdrd" maxlength="300" style="width:300px" placeholder="One line about what is inside"></div><div><label>PDF file</label><input type="file" id="cdrf" accept="application/pdf"></div><button class="btn" id="cdrsv" style="margin:0">Upload</button></div><div class="err" id="cdrerr"></div></div>
+      <div class="row"><div><label>Title <span class="muted">(optional, the file name is used if empty)</span></label><input id="cdrt" maxlength="140" style="width:280px" placeholder="e.g. Class XII career planning guide"></div><div><label>Short note (optional)</label><input id="cdrd" maxlength="300" style="width:300px" placeholder="One line about what is inside"></div><div><label>PDF file</label><input type="file" id="cdrf" accept="application/pdf"></div><button class="btn" id="cdrsv" style="margin:0">Upload</button></div><div class="err" id="cdrerr"></div></div>
       <div class="card"><div class="scroll"><table><thead><tr><th>Added</th><th>Title</th><th>Size</th><th></th></tr></thead><tbody>
       ${d.resources.map(r => `<tr><td>${fmtD(r.at)}</td><td><b>${esc(r.title)}</b>${r.description ? `<div class="muted">${esc(r.description)}</div>` : ''}</td><td>${Math.max(1, Math.round(r.size / 1024))} KB</td><td><button class="btn danger cdrdel" data-id="${r.id}" style="margin:0;padding:.25rem .6rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No resources yet.</td></tr>'}</tbody></table></div></div>`;
     $('#cdrsv').onclick = async () => {
-      const f = $('#cdrf').files[0], er = $('#cdrerr'); er.style.color = '';
-      if (!$('#cdrt').value.trim()) { er.textContent = 'Please type a title.'; return; }
-      if (!f) { er.textContent = 'Choose a PDF first.'; return; }
-      if (f.size > 10 * 1024 * 1024) { er.textContent = 'That PDF is over 10 MB. Compress it first.'; return; }
-      try { $('#cdrsv').disabled = true; const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read the file.')); r.readAsDataURL(f); });
-        await A('/resources', J({ title: $('#cdrt').value, description: $('#cdrd').value, name: f.name, data })); vResources(); }
-      catch (e) { er.textContent = e.message; $('#cdrsv').disabled = false; }
+      const f = $('#cdrf').files[0], er = $('#cdrerr'), say = (t, ok) => { er.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:600;background:' + (ok ? '#E7F5EF;color:#1E6B57' : '#FCE9E6;color:#9F1239'); er.textContent = t; };
+      if (!f) { say('Choose a PDF file first (use the "Choose File" button), then press Upload.'); return; }
+      if (f.size > 10 * 1024 * 1024) { say('That PDF is over 10 MB. Compress it first (for example at ilovepdf.com).'); return; }
+      const title = $('#cdrt').value.trim() || f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+      try { $('#cdrsv').disabled = true; say('Uploading ' + f.name + '. Please wait...', true); const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read the file.')); r.readAsDataURL(f); });
+        await A('/resources', J({ title, description: $('#cdrd').value, name: f.name, data })); await vResources(); const e2 = $('#cdrerr'); if (e2) { e2.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:600;background:#E7F5EF;color:#1E6B57'; e2.textContent = 'Uploaded: "' + title + '". Students can see it now.'; } }
+      catch (e) { say('Upload failed: ' + e.message); $('#cdrsv').disabled = false; }
     };
     $$('.cdrdel').forEach(b => b.onclick = async () => { try { if (await permDelete('/career/admin/resources/' + b.dataset.id, 'Delete this resource? Students will no longer see it.')) vResources(); } catch (e) { alert(e.message); } });
   }

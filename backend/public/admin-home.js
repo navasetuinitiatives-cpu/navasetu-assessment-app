@@ -141,10 +141,29 @@
   };
 
   /* ---------------- Staff: title + photo ---------------- */
+  // Photo picker with crop: drag to position, slide to zoom, then "Use photo" (returns a 256px square JPEG, or null if cancelled)
   window.shrinkImg = file => new Promise((ok, no) => {
-    const img = new Image(), fr = new FileReader();
-    fr.onload = () => { img.onload = () => { const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); ok(c.toDataURL('image/jpeg', 0.82)); }; img.onerror = () => no(new Error('That file is not a picture.')); img.src = fr.result; };
-    fr.onerror = () => no(new Error('Could not read that file.')); fr.readAsDataURL(file);
+    const fr = new FileReader();
+    fr.onerror = () => no(new Error('Could not read that file.'));
+    fr.onload = () => { const img = new Image(); img.onerror = () => no(new Error('Could not read that image.')); img.onload = () => {
+      const V = 300, ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,20,40,.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
+      ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px;width:360px;max-width:100%;text-align:center;font-family:inherit"><h3 style="margin:0 0 4px">Adjust photo</h3><div style="color:#5B6577;font-size:.85rem;margin-bottom:10px">Drag the photo to position it. Use the slider to zoom. The circle is what students see.</div><div id="crW" style="position:relative;width:' + V + 'px;height:' + V + 'px;margin:0 auto;overflow:hidden;background:#222;border-radius:10px;touch-action:none;cursor:grab"><canvas id="crC" width="' + V + '" height="' + V + '" style="display:block"></canvas><div style="position:absolute;inset:0;pointer-events:none;border-radius:50%;box-shadow:0 0 0 400px rgba(255,255,255,.62);border:2px solid #C8952A"></div></div><div style="margin:12px 0 4px;display:flex;gap:8px;align-items:center;justify-content:center"><span style="font-size:.8rem">Zoom</span><input type="range" id="crZ" min="100" max="300" value="100" style="width:200px"></div><div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" id="crOk" class="btn" style="margin:0">Use photo</button><button type="button" id="crNo" class="btn secondary" style="margin:0">Cancel</button></div></div>';
+      document.body.appendChild(ov);
+      const cv = ov.querySelector('#crC'), cx = cv.getContext('2d'), z = ov.querySelector('#crZ'), s0 = V / Math.min(img.width, img.height);
+      let sc = s0, ox = (V - img.width * sc) / 2, oy = (V - img.height * sc) / 2;
+      const clamp = () => { ox = Math.min(0, Math.max(V - img.width * sc, ox)); oy = Math.min(0, Math.max(V - img.height * sc, oy)); };
+      const draw = () => { clamp(); cx.fillStyle = '#222'; cx.fillRect(0, 0, V, V); cx.drawImage(img, ox, oy, img.width * sc, img.height * sc); };
+      const zoomTo = (f, px, py) => { const old = sc; sc = s0 * f; ox = px - (px - ox) * sc / old; oy = py - (py - oy) * sc / old; draw(); };
+      z.oninput = () => zoomTo(z.value / 100, V / 2, V / 2);
+      let drag = null; const w = ov.querySelector('#crW');
+      w.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, ox, oy }; w.setPointerCapture(e.pointerId); w.style.cursor = 'grabbing'; };
+      w.onpointermove = e => { if (!drag) return; ox = drag.ox + e.clientX - drag.x; oy = drag.oy + e.clientY - drag.y; draw(); };
+      w.onpointerup = () => { drag = null; w.style.cursor = 'grab'; };
+      w.onwheel = e => { e.preventDefault(); z.value = Math.min(300, Math.max(100, Number(z.value) - Math.sign(e.deltaY) * 10)); const r = w.getBoundingClientRect(); zoomTo(z.value / 100, e.clientX - r.left, e.clientY - r.top); };
+      ov.querySelector('#crNo').onclick = () => { ov.remove(); ok(null); };
+      ov.querySelector('#crOk').onclick = () => { const o = document.createElement('canvas'); o.width = o.height = 256; const x = o.getContext('2d'); x.drawImage(img, ox * 256 / V, oy * 256 / V, img.width * sc * 256 / V, img.height * sc * 256 / V); ov.remove(); ok(o.toDataURL('image/jpeg', 0.85)); };
+      draw();
+    }; img.src = fr.result; }; fr.readAsDataURL(file);
   });
   window.loadStaffProfile = async function (id) {
     try {
@@ -158,7 +177,7 @@
     if (!title && !f) return;
     if (!id) { const l = await api('/admin/admins'); const a = l.admins.find(x => String(x.email).toLowerCase() === String(email).toLowerCase()); id = a && a.id; }
     if (!id) return;
-    const body = { title }; if (f) body.photo = await shrinkImg(f);
+    const body = { title }; if (f) { const ph = await shrinkImg(f); if (ph) body.photo = ph; }
     await api('/career/admin/counsellor-profiles/' + id, J('PUT', body));
   };
   document.addEventListener('change', e => { if (e.target && e.target.id === 'adminFormPhoto' && e.target.files[0]) { const pv = document.getElementById('adminFormPhotoPrev'); pv.src = URL.createObjectURL(e.target.files[0]); pv.style.display = ''; } });
@@ -264,4 +283,38 @@
     $('#emGo').onclick = async () => { $('#emE').textContent = ''; $('#emGo').disabled = true; try { await M('/leads/' + d.key + '/email', J('POST', { to: $('#emTo').value, subject: $('#emS').value, body: $('#emB').value })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; $('#emGo').disabled = false; } };
     $('#emLog').onclick = async () => { try { await M('/leads/' + d.key + '/comms', J('POST', { type: 'email', direction: 'out', summary: 'Email: ' + ($('#emS').value || '(no subject)'), body: 'To: ' + $('#emTo').value + '\n\n' + $('#emB').value })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; } };
   }
+})();
+
+/* Acknowledgement toast: every save, upload, post or delete in the admin panel confirms (or reports the error) at the bottom of the screen. */
+(function () {
+  const install = () => {
+  if (typeof window.api !== 'function' || window.__ackOn) return false; window.__ackOn = true;
+  const raw = window.api;
+  let box, timer;
+  const toast = (msg, kind, ms) => {
+    if (!box) { box = document.createElement('div'); box.setAttribute('role', 'status'); box.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:10000;max-width:92vw;padding:11px 18px;border-radius:12px;font:600 .92rem Inter,system-ui,sans-serif;color:#fff;box-shadow:0 8px 26px rgba(20,30,70,.28);transition:opacity .2s;pointer-events:none'; document.body.appendChild(box); }
+    clearTimeout(timer); box.style.background = kind === 'err' ? '#B3261E' : kind === 'wait' ? '#1F2F5C' : '#1E7A4A'; box.textContent = (kind === 'ok' ? '✓ ' : '') + msg; box.style.opacity = '1';
+    if (ms) timer = setTimeout(() => { box.style.opacity = '0'; }, ms);
+  };
+  const label = (path, method, body) => {
+    const p = String(path);
+    if (/eduwatch\/upload/.test(p)) return ['Uploading the EduWatch PDF...', 'EduWatch PDF uploaded'];
+    if (/eduwatch\/edition/.test(p)) return ['Saving...', 'EduWatch edition saved'];
+    if (/\/resources$/.test(p) && method === 'POST') return ['Uploading the resource...', 'Resource uploaded. Students can see it now'];
+    if (/\/updates$/.test(p) && method === 'POST') return ['Posting...', 'Update posted'];
+    if (/counsellor-profiles/.test(p)) return ['Saving...', 'Counsellor photo and title saved'];
+    if (method === 'DELETE') return ['Deleting...', 'Deleted'];
+    if (method === 'POST') return ['Working...', 'Done'];
+    return ['Saving...', 'Saved'];
+  };
+  window.api = async function (path, options) {
+    const o = options || {}, method = String(o.method || 'GET').toUpperCase(), p = String(path);
+    if (method === 'GET' || /login|logout|refresh|search|preview|forgot|reset/i.test(p)) return raw.apply(this, arguments);
+    const [busy, done] = label(p, method), big = o.body && String(o.body).length > 150000;
+    if (big) toast(busy, 'wait');
+    try { const r = await raw.apply(this, arguments); toast(done, 'ok', 3200); return r; }
+    catch (e) { toast(e && e.message ? e.message : 'That did not work. Please try again.', 'err', 5000); throw e; }
+  };
+  return true; };
+  if (!install()) { window.addEventListener('load', install); setTimeout(install, 500); }
 })();

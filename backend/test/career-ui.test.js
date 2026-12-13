@@ -76,6 +76,9 @@ const adminFlow = async (tok, isAdm) => {
     ad.querySelector('[data-cdt="codes"]').click(); await wait(800); ok(txt().includes('Create access codes') && txt().includes('Codes issued') && !ad.getElementById('cdBody').textContent.includes('Reports to review'), 'Access codes section');
     ad.querySelector('[data-cdt="review"]').click(); await wait(800); ok(txt().includes('Riya Sharma') && !txt().includes('Create access codes'), 'Reports to review section lists the student');
     ad.querySelector('[data-cdt="updates"]').click(); await wait(800); ok(txt().includes('EduWatch') || txt().length > 0, 'EduWatch section opens');
+    ad.querySelector('[data-cdt="resources"]').click(); await wait(800); ok(!!ad.getElementById('cdrsv'), 'Resources section opens');
+    { const W = aw, f = new W.File(['%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF'], 'guide.pdf', { type: 'application/pdf' }); ad.getElementById('cdrt').value = 'UI Guide'; Object.defineProperty(ad.getElementById('cdrf'), 'files', { value: [f] });
+      ad.getElementById('cdrsv').click(); await wait(1500); ok(txt().includes('UI Guide'), 'a PDF uploaded from the admin panel appears in the Resources list: ' + txt().slice(-300)); ok(ad.body.textContent.includes('Resource uploaded'), 'every admin save or upload shows an acknowledgement toast'); }
   } else {
     ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Reports to review' && !ad.getElementById('cdadd'), 'counsellor only gets Reports to review');
   }
