@@ -72,7 +72,7 @@ const adminFlow = async (tok, isAdm) => {
   if (isAdm) {
     ok(txt().includes('Demo School') && txt().includes('/career.html?school=DEMO'), 'Career tab lists the school and its student link');
     ok(!!ad.getElementById('cdadd'), 'admin sees "Add a school"');
-    ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Schools|Access codes|Reports to review|EduWatch', 'Career tab has the four simple sections');
+    ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Schools|Access codes|Reports to review|EduWatch|Resources', 'Career tab has its five sections');
     ad.querySelector('[data-cdt="codes"]').click(); await wait(800); ok(txt().includes('Create access codes') && txt().includes('Codes issued') && !ad.getElementById('cdBody').textContent.includes('Reports to review'), 'Access codes section');
     ad.querySelector('[data-cdt="review"]').click(); await wait(800); ok(txt().includes('Riya Sharma') && !txt().includes('Create access codes'), 'Reports to review section lists the student');
     ad.querySelector('[data-cdt="updates"]').click(); await wait(800); ok(txt().includes('EduWatch') || txt().length > 0, 'EduWatch section opens');
@@ -115,7 +115,7 @@ const w4 = await open('/career.html?review=sub:' + subRow.id); ok(w4.document.ge
   const ap = w5.document.getElementById('app'), rt = ap.textContent;
   ok(rt.includes('Your top 5 career areas') && rt.includes('What you enjoy most') && rt.includes('Your strengths') && rt.includes('What drives you and how you learn'), 'dashboard opens the lean free snapshot');
   ok(!rt.includes('Based on your answers to') && !/\bpaid\b/i.test(rt), 'no question counts and no "paid" wording');
-  ok(rt.includes('Go deeper: your full career roadmap') && ['Detailed report', 'Your dashboard', 'Career library', 'Career boosters', 'Admissions', 'EduWatch'].every(x => [...ap.querySelectorAll('.gdtabs button')].some(b => b.textContent === x)), 'preview tabs include the report, dashboard, library, boosters, admissions and EduWatch');
+  ok(rt.includes('Go deeper: your full career roadmap') && ['Detailed report', 'Your dashboard', 'Career assessment', 'Career library', 'Career boosters', 'Admissions', 'EduWatch'].every(x => [...ap.querySelectorAll('.gdtabs button')].some(b => b.textContent === x)), 'preview tabs include the report, dashboard, library, boosters, admissions and EduWatch');
   ok(ap.querySelectorAll('#gd_rep .shot').length === 11 && /OLD EDITION/.test(ap.querySelector('#gd_ew').textContent) && /SAMPLE REPORT/.test(ap.querySelector('#gd_rep').textContent), 'full sample report pages and the old EduWatch edition are marked as previews');
   ok(!ap.querySelector('a[href*="global-career-library"],a[href*="career-boosters"]'), 'no live links to the library or boosters from the free page');
   ok(rt.includes('Connect with us to find the plan that suits you') && rt.includes('8556840001') && !rt.includes('Based on'), 'free page invites a consultation and shows both numbers');

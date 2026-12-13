@@ -119,7 +119,7 @@ input:focus,select:focus{outline:2px solid var(--gold);border-color:var(--gold)}
 hr.gold{border:0;height:2px;background:linear-gradient(90deg,var(--gold),transparent);margin:14px 0}
 footer{text-align:center;color:var(--mute);font-size:.78rem;padding:10px 14px 30px}
 @media print{
- body{background:#fff}header.top .demo,.actions,.noprint,footer{display:none!important}
+ body{background:#fff}header.top .demo,.actions,.noprint{display:none!important}
  .card{box-shadow:none;break-inside:avoid;border-color:#ccc}.lock{background:#fff!important;color:#000!important;border:1px solid #999!important}
  .lock h2,.lock h3{color:#000!important}.lock li{border-color:#ccc!important}.lock .small{color:#333!important}
  .hero{background:#fff!important;color:#000!important;border:1px solid #999!important}.hero h1,.hero h2,.hero p,.hero .gold{color:#000!important}
@@ -134,7 +134,8 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:10px 14px 30
    <circle cx="40" cy="36" r="7" fill="#E6B800"/>
    <path d="M14 70q6-5 13 0t13 0 13 0 13 0" stroke="#D4AF37" fill="none" stroke-width="2.2"/><path d="M18 77q6-4 11 0t11 0 11 0 11 0" stroke="#D4AF37" fill="none" stroke-width="1.6" opacity=".7"/></svg>
   <div><div class="brand" data-brand="orgName">NavaSetu</div><div class="sub" data-brand="tagline">Every Journey Needs a Setu</div></div>
-  <a href="/welcome.html" class="demo" style="text-decoration:none;margin-left:auto" id="homeLink">&#8962; Home</a>
+  <a href="https://www.navasetu.online" target="_blank" rel="noopener" class="demo" style="text-decoration:none;margin-left:auto">www.navasetu.online</a>
+  <a href="/welcome.html" class="demo" style="text-decoration:none;margin-left:8px" id="homeLink">&#8962; Home</a>
   <a href="#" class="demo" style="text-decoration:none;margin-left:8px;display:none" id="logoutLink">Log out</a>
 </header>
 <main id="app"></main>
@@ -363,7 +364,7 @@ const compute = () => Engine.compute(S.ans, band(), S.stream);
 const band3 = p => p >= 70 ? ['Strong match', 's'] : p >= 55 ? ['Good match', 'g'] : ['Worth exploring', 'w'];
 const meter = (label, v, cls) => `<div class="meter"><span>${esc(label)}</span><div class="bar ${cls || ''}"><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
 
-const GD_TABS = [['rep', 'Detailed report'], ['dash', 'Your dashboard'], ['lib', 'Career library'], ['boo', 'Career boosters'], ['adm', 'Admissions'], ['ew', 'EduWatch']];
+const GD_TABS = [['rep', 'Detailed report'], ['dash', 'Your dashboard'], ['ana', 'Career assessment'], ['lib', 'Career library'], ['boo', 'Career boosters'], ['adm', 'Admissions'], ['ew', 'EduWatch']];
 function gdPages(pre, n, tag, label) {
   return '<div class="pgs">' + Array.from({ length: n }, (_, i) => { const f = pre + '-' + String(i + 1).padStart(2, '0'); return `<div class="shot" data-zoom="/previews/${f}-hd.jpg"><img loading="lazy" src="/previews/${f}.jpg" alt="${label} page ${i + 1}"><span class="stamp sm">${tag}</span></div>`; }).join('') + '</div>';
 }
@@ -373,7 +374,8 @@ function goDeeperCard() {
   const rep = band() === '1112' ? gdPages('rep1112', 10, 'SAMPLE REPORT', 'Sample report') : gdPages('rep810', 11, 'SAMPLE REPORT', 'Sample report');
   const panes = {
     rep: `<p><span class="stamp inl">SAMPLE REPORT &middot; FOR PREVIEW</span></p><p class="muted">The complete sample detailed report, every page. Tap a page to enlarge. You receive your full report as a PDF, reviewed by your counsellor.</p>${rep}`,
-    dash: `<p class="muted">You get a personalised dashboard like this one, with everything in one place. The headlines shown here are samples.</p>${gdShot('dashboard.jpg', 'Personalised dashboard preview', 'DASHBOARD &middot; PREVIEW')}<ul><li>Your top career matches and your detailed Career analysis</li><li>Your counsellor on WhatsApp, call or a 15-minute booking</li><li>Your next 30 days: a simple plan to follow</li><li>EduWatch: the latest news from the education world</li><li>India colleges, abroad colleges, abroad applications, Career library and Career boosters</li></ul>`,
+    dash: `<p class="muted">You get a personalised dashboard like this one, with everything in one place. The headlines shown here are samples.</p>${gdShot('dashboard.jpg', 'Personalised dashboard preview', 'DASHBOARD &middot; PREVIEW')}<ul><li>Your top career matches and your detailed Career analysis</li><li>Your counsellor on WhatsApp, call or a 15-minute booking</li><li>Your next 30 days: a simple plan to follow</li><li>EduWatch: the latest news from the education world</li><li>India admissions, study abroad, Overseas MBBS, Career library and Career boosters, one tap away</li><li>Resources and EduWatch, with a bell that tells you about sessions and new uploads</li></ul>`,
+    ana: `<p><span class="stamp inl">SAMPLE &middot; FOR PREVIEW</span></p><p class="muted">Your Career analysis tab: a clear picture of your personality, interests, skills and best-fit careers, with the entrance exams to plan for. Tap a page to enlarge.</p>${gdPages('analysis', 3, 'SAMPLE', 'Career assessment')}`,
     lib: `<p class="muted">Career library: roles, growth scope and the steps to become each one, across 3000+ careers.</p>${gdShot('career-library.jpg', 'Career library preview', 'PREVIEW')}`,
     boo: `<p class="muted">Career boosters: virtual internships, test-prep demos, certification programs and more.</p>${gdShot('career-boosters.jpg', 'Career boosters preview', 'PREVIEW')}`,
     adm: `<p class="muted">India and overseas admissions: one platform for applications across 22+ countries.</p>${gdShot('admissions.jpg', 'Admissions preview', 'PREVIEW')}`,

@@ -1,6 +1,7 @@
 // Detailed (paid) career report layer: access codes, the long questionnaire, counsellor approval, premium dashboard data.
 import { itemsFor, missing, score, bandOfClass, STREAM_KEYS, pathInfo, fromFree, freeStatus, visible } from '../utils/detailed.js';
 import { requireAuth } from '../middleware/auth.js';
+import { needDeletePw } from '../utils/deletePw.js';
 import { warm, libFor } from '../utils/careerLibrary.js';
 import { PLANS, planOf, plansForClass, journey, deliverables, validUntil, SESSION_SLOTS, MAX_RESCHEDULES } from '../utils/plans.js';
 
@@ -231,6 +232,70 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (!f) return fail(res, 404, 'No edition has been published yet.');
     const nm = String(f.name || 'EduWatch.pdf').replace(/[^\w. -]/g, '_');
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="' + nm + '"', 'Cache-Control': 'public, max-age=300' }).send(Buffer.from(f.data, 'base64'));
+  }));
+
+  /* ---------------- RESOURCES (PDFs uploaded by the team) + BELL NOTIFICATIONS ---------------- */
+  const resRow = (r, seen) => ({ id: r.id, title: r.title, description: r.description || '', fileName: r.file_name || '', size: r.size_bytes || 0, at: r.created_at, isNew: seen ? !seen.has(r.id) : undefined });
+  router.get('/resources', requireAuth, wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,created_at FROM cd_resources WHERE published=true ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
+    const seen = new Set((await pool.query('SELECT resource_id FROM cd_resource_seen WHERE user_id=$1', [req.user.userId])).rows.map(x => x.resource_id));
+    res.json({ resources: rows.map(r => resRow(r, seen)) });
+  }));
+  router.get('/resources/:id/file', requireAuth, wrap(async (req, res) => {
+    const id = Number(req.params.id), f = (await pool.query('SELECT file_name,title,data FROM cd_resources WHERE id=$1 AND published=true', [id])).rows[0];
+    if (!f) return fail(res, 404, 'This resource is no longer available.');
+    await pool.query('INSERT INTO cd_resource_seen (user_id,resource_id) VALUES ($1,$2) ON CONFLICT (user_id,resource_id) DO NOTHING', [req.user.userId, id]);
+    const nm = String(f.file_name || f.title || 'Resource.pdf').replace(/[^\w. -]/g, '_');
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="' + nm + '"', 'Cache-Control': 'private, max-age=60' }).send(Buffer.from(f.data, 'base64'));
+  }));
+  router.post('/resources/:id/seen', requireAuth, wrap(async (req, res) => {
+    await pool.query('INSERT INTO cd_resource_seen (user_id,resource_id) VALUES ($1,$2) ON CONFLICT (user_id,resource_id) DO NOTHING', [req.user.userId, Number(req.params.id)]);
+    res.json({ ok: true });
+  }));
+  // The bell: session reminders (until the session is marked done), a new EduWatch edition, and new resources. Built on the fly; only the "read" marks are stored.
+  const readKeys = async uid => { const r = (await pool.query('SELECT read_keys FROM cd_notif_state WHERE user_id=$1', [uid])).rows[0]; try { return new Set(JSON.parse((r && r.read_keys) || '[]')); } catch (e) { return new Set(); } };
+  router.get('/notifications', requireAuth, wrap(async (req, res) => {
+    const read = await readKeys(req.user.userId), items = [], today = new Date().toISOString().slice(0, 10);
+    const lead = await myLead(req.user.userId), d = lead && await lastDetailed(lead.id), plan = d && planView(d);
+    if (plan) for (const x of plan.journey) if (x.status === 'scheduled' && x.at) {
+      const days = Math.round((new Date(x.at + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5);
+      items.push({ key: 'sess:' + x.key + ':' + x.at + ':' + (x.slot || ''), type: 'session', title: (days === 0 ? 'Today: ' : days === 1 ? 'Tomorrow: ' : days < 0 ? 'Awaiting completion: ' : 'Upcoming: ') + x.label, text: 'Confirmed for ' + new Date(x.at + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + (x.slot ? ', ' + x.slot : '') + (days < 0 ? '. It stays here until your counsellor marks it done.' : '.'), at: x.at + 'T00:00:00', tab: 'book', pin: true });
+    }
+    const ew = await eduwatch();
+    if (ew.link && ew.at) items.push({ key: 'ew:' + ew.at, type: 'eduwatch', title: 'New EduWatch edition' + (ew.title ? ': ' + ew.title : ''), text: 'The latest EduWatch is ready to download.', at: ew.at, tab: 'ew' });
+    const rs = (await pool.query("SELECT id,title,created_at FROM cd_resources WHERE published=true AND created_at > $1 ORDER BY created_at DESC LIMIT 30", [new Date(Date.now() - 45 * 864e5).toISOString()])).rows;
+    for (const r of rs) items.push({ key: 'res:' + r.id, type: 'resource', title: 'New resource: ' + r.title, text: 'Open it in the Resources tab.', at: r.created_at, tab: 'res' });
+    items.forEach(i => { i.read = read.has(i.key); });
+    items.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || new Date(b.at) - new Date(a.at));
+    res.json({ items: items.slice(0, 40), unread: items.filter(i => !i.read).length });
+  }));
+  router.post('/notifications/read', requireAuth, wrap(async (req, res) => {
+    const b = req.body || {}, cur = await readKeys(req.user.userId), add = Array.isArray(b.keys) ? b.keys.map(k => s(k, 120)).filter(Boolean).slice(0, 100) : [];
+    add.forEach(k => cur.add(k));
+    const out = J([...cur].slice(-300));
+    await pool.query('INSERT INTO cd_notif_state (user_id, read_at, read_keys) VALUES ($1, now(), $2) ON CONFLICT (user_id) DO UPDATE SET read_at=now(), read_keys=EXCLUDED.read_keys', [req.user.userId, out]);
+    res.json({ ok: true });
+  }));
+  router.get('/admin/resources', staff, wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,published,created_at FROM cd_resources ORDER BY created_at DESC, id DESC LIMIT 300')).rows;
+    res.json({ resources: rows.map(r => ({ ...resRow(r), published: r.published })) });
+  }));
+  router.post('/admin/resources', staff, wrap(async (req, res) => {
+    if (isCouns(req)) return fail(res, 403, 'Only an administrator can add resources.');
+    const b = req.body || {}, m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || '')), title = s(b.title, 140).trim();
+    if (title.length < 3) return fail(res, 400, 'Please give the resource a title (at least 3 characters).');
+    if (!m) return fail(res, 400, 'Please choose a PDF file.');
+    if (m[1].length > 13.4e6) return fail(res, 400, 'That PDF is over 10 MB. Compress it first (for example at ilovepdf.com).');
+    if (Buffer.from(m[1].slice(0, 12), 'base64').toString('latin1').slice(0, 4) !== '%PDF') return fail(res, 400, 'That file is not a PDF.');
+    const r = (await pool.query('INSERT INTO cd_resources (title,description,file_name,size_bytes,data,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [title, s(b.description, 300).trim() || null, s(b.name, 120) || 'Resource.pdf', Math.floor(m[1].length * 0.75), m[1], req.user.userId])).rows[0];
+    res.json({ ok: true, id: r.id });
+  }));
+  router.delete('/admin/resources/:id', staff, wrap(async (req, res) => {
+    if (isCouns(req)) return fail(res, 403, 'Only an administrator can delete resources.');
+    if (!(await needDeletePw(pool, req, res))) return;
+    const id = Number(req.params.id);
+    await pool.query('DELETE FROM cd_resources WHERE id=$1', [id]); await pool.query('DELETE FROM cd_resource_seen WHERE resource_id=$1', [id]);
+    res.json({ ok: true });
   }));
   router.get('/admin/leads/:leadId/detailed', staff, wrap(async (req, res) => {
     const r = (await pool.query(`${queueSql} WHERE d.lead_id=$1`, [Number(req.params.leadId)])).rows[0];

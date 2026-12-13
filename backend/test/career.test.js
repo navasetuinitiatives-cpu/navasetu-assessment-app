@@ -408,4 +408,25 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   const f = await fetch(base + '/career/eduwatch/file'); ok(f.status === 200 && f.headers.get('content-type') === 'application/pdf' && (await f.text()).startsWith('%PDF'), 'students can download the uploaded PDF');
   ok((await call('POST', '/career/admin/eduwatch/upload', { name: 'e9.pdf', data: pdf }, TC)).s === 403, 'counsellor cannot upload');
 }
+{ // Resources (PDFs for students) and the bell
+  const pdf = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF').toString('base64');
+  const SU = { 'Content-Type': 'application/json', Authorization: tok({ id: crypto.randomUUID() }, 'individual') };
+  ok((await call('GET', '/career/resources', null, SU)).j.resources.length === 0, 'no resources at first');
+  ok((await call('POST', '/career/admin/resources', { title: 'NEET Guide', name: 'n.pdf', data: pdf }, TC)).s === 403, 'counsellor cannot add a resource');
+  ok((await call('POST', '/career/admin/resources', { title: 'NEET Guide', name: 'n.txt', data: 'data:text/plain;base64,aGk=' }, TA)).s === 400, 'resource must be a PDF');
+  ok((await call('POST', '/career/admin/resources', { title: 'x', name: 'n.pdf', data: pdf }, TA)).s === 400, 'resource needs a title');
+  const add = await call('POST', '/career/admin/resources', { title: 'NEET Guide', description: 'Plan your prep', name: 'n.pdf', data: pdf }, TA);
+  ok(add.s === 200 && add.j.id, 'admin adds a resource');
+  let L = (await call('GET', '/career/resources', null, SU)).j.resources;
+  ok(L.length === 1 && L[0].isNew === true && L[0].title === 'NEET Guide', 'student sees it at once with a New flag');
+  let N = (await call('GET', '/career/notifications', null, SU)).j;
+  ok(N.unread >= 1 && N.items.some(i => i.type === 'resource' && i.title === 'New resource: NEET Guide' && !i.read), 'the bell shows the new resource by name');
+  ok(N.items.some(i => i.type === 'eduwatch' && i.title.startsWith('New EduWatch edition')), 'the bell shows the new EduWatch edition');
+  const fr = await fetch(base + '/career/resources/' + add.j.id + '/file', { headers: SU }); ok(fr.status === 200 && (await fr.text()).startsWith('%PDF'), 'student can open the PDF');
+  ok((await fetch(base + '/career/resources/' + add.j.id + '/file')).status === 401, 'file needs sign-in');
+  ok((await call('GET', '/career/resources', null, SU)).j.resources[0].isNew === false, 'New capsule clears once opened');
+  ok((await call('POST', '/career/notifications/read', { keys: N.items.map(i => i.key) }, SU)).s === 200 && (await call('GET', '/career/notifications', null, SU)).j.unread === 0, 'mark all read clears the bell count');
+  ok((await call('DELETE', '/career/admin/resources/' + add.j.id, null, TA)).s === 403, 'resource delete needs the delete password');
+  ok((await call('DELETE', '/career/admin/resources/' + add.j.id, null, { ...TA, 'x-delete-password': 'del-pass' })).s === 200 && (await call('GET', '/career/resources', null, SU)).j.resources.length === 0, 'resource deleted');
+}
 console.log('\nALL PASSED'); srv.close(); process.exit(0);

@@ -22,7 +22,7 @@
 
   window.loadCareer = async function () {
     if (!E) { document.getElementById('tab-career').innerHTML = '<div class="card">Career engine failed to load.</div>'; return; }
-    const tabs = isAdmin() ? [['schools', 'Schools'], ['codes', 'Access codes'], ['review', 'Reports to review'], ['updates', 'EduWatch']] : [['review', 'Reports to review']];
+    const tabs = isAdmin() ? [['schools', 'Schools'], ['codes', 'Access codes'], ['review', 'Reports to review'], ['updates', 'EduWatch'], ['resources', 'Resources']] : [['review', 'Reports to review']];
     if (!tabs.some(x => x[0] === st.tab)) st.tab = tabs[0][0];
     root().innerHTML = `<style>
       .cd input,.cd select{width:auto}.cd .cdw{min-width:200px}.cd .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end}.cd .row label{margin-top:0}
@@ -35,7 +35,7 @@
       .cd .rep h3{margin:16px 0 6px;font-size:1rem}.cd .note{background:#f1f3fb;border:1px solid #dde1f3;border-radius:8px;padding:8px 10px;font-size:.82rem}
     </style><div class="cd"><div class="tabs">${tabs.map(([k, l]) => `<button data-cdt="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cdBody"></div></div>`;
     $$('[data-cdt]').forEach(b => b.onclick = () => { st.tab = b.dataset.cdt; window.loadCareer(); });
-    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, codes: () => vDetailed('codes'), review: () => vDetailed('review'), updates: vUpdates })[st.tab](); }
+    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, codes: () => vDetailed('codes'), review: () => vDetailed('review'), updates: vUpdates, resources: vResources })[st.tab](); }
     catch (e) { $('#cdBody').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
   };
 
@@ -165,6 +165,26 @@
     $('#cdesv').onclick = async () => { try { await A('/eduwatch/edition', J({ title: $('#cdet').value, link: $('#cdel').value, channel: $('#cdec').value })); $('#cdeerr').style.color = '#1f7a55'; $('#cdeerr').textContent = 'Saved.'; } catch (e) { $('#cdeerr').style.color = ''; $('#cdeerr').textContent = e.message; } };
     $('#cdusv').onclick = async () => { try { await A('/updates', J({ category: $('#cduc').value, title: $('#cdut').value, link: $('#cdul').value })); vUpdates(); } catch (e) { $('#cduerr').textContent = e.message; } };
     $$('.cdudel').forEach(b => b.onclick = async () => { try { if (await permDelete('/career/admin/updates/' + b.dataset.id, 'Delete this EduWatch update?')) vUpdates(); } catch (e) { alert(e.message); } });
+  }
+
+
+  /* ---------- resources: PDFs students see in real time, with a New capsule and a bell notice ---------- */
+  async function vResources() {
+    const d = await A('/resources');
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Add a resource for students</h2><p class="muted" style="margin:0 0 10px">Upload a PDF (up to 10 MB). It appears at once in every student's Resources tab with a green "New" capsule until they open it, and a notice goes to their bell.</p>
+      <div class="row"><div><label>Title</label><input id="cdrt" maxlength="140" style="width:280px" placeholder="e.g. NEET UG 2027 preparation roadmap"></div><div><label>Short note (optional)</label><input id="cdrd" maxlength="300" style="width:300px" placeholder="One line about what is inside"></div><div><label>PDF file</label><input type="file" id="cdrf" accept="application/pdf"></div><button class="btn" id="cdrsv" style="margin:0">Upload</button></div><div class="err" id="cdrerr"></div></div>
+      <div class="card"><div class="scroll"><table><thead><tr><th>Added</th><th>Title</th><th>Size</th><th></th></tr></thead><tbody>
+      ${d.resources.map(r => `<tr><td>${fmtD(r.at)}</td><td><b>${esc(r.title)}</b>${r.description ? `<div class="muted">${esc(r.description)}</div>` : ''}</td><td>${Math.max(1, Math.round(r.size / 1024))} KB</td><td><button class="btn danger cdrdel" data-id="${r.id}" style="margin:0;padding:.25rem .6rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No resources yet.</td></tr>'}</tbody></table></div></div>`;
+    $('#cdrsv').onclick = async () => {
+      const f = $('#cdrf').files[0], er = $('#cdrerr'); er.style.color = '';
+      if (!$('#cdrt').value.trim()) { er.textContent = 'Please type a title.'; return; }
+      if (!f) { er.textContent = 'Choose a PDF first.'; return; }
+      if (f.size > 10 * 1024 * 1024) { er.textContent = 'That PDF is over 10 MB. Compress it first.'; return; }
+      try { $('#cdrsv').disabled = true; const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read the file.')); r.readAsDataURL(f); });
+        await A('/resources', J({ title: $('#cdrt').value, description: $('#cdrd').value, name: f.name, data })); vResources(); }
+      catch (e) { er.textContent = e.message; $('#cdrsv').disabled = false; }
+    };
+    $$('.cdrdel').forEach(b => b.onclick = async () => { try { if (await permDelete('/career/admin/resources/' + b.dataset.id, 'Delete this resource? Students will no longer see it.')) vResources(); } catch (e) { alert(e.message); } });
   }
 
   /* ---------- schools ---------- */

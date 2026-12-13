@@ -361,3 +361,8 @@ CREATE TABLE IF NOT EXISTS password_resets (
 CREATE INDEX IF NOT EXISTS idx_password_resets_hash ON password_resets(code_hash);
 ALTER TABLE password_resets ALTER COLUMN user_id DROP NOT NULL;
 ALTER TABLE password_resets ADD COLUMN IF NOT EXISTS lead_id BIGINT;
+
+-- Resources (PDFs the team uploads for students) and per-student notification state
+CREATE TABLE IF NOT EXISTS cd_resources (id SERIAL PRIMARY KEY, title TEXT NOT NULL, description TEXT, file_name TEXT, size_bytes INTEGER, data TEXT, published BOOLEAN NOT NULL DEFAULT true, created_by UUID, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_resource_seen (user_id UUID NOT NULL, resource_id INTEGER NOT NULL, seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, resource_id));
+CREATE TABLE IF NOT EXISTS cd_notif_state (user_id UUID PRIMARY KEY, read_at TIMESTAMP, read_keys TEXT DEFAULT '');
