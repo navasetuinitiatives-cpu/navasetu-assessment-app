@@ -52,7 +52,8 @@ app.use(cors(corsOptions));
 // two-path welcome.html instead. Named files (/index.html, /ssb.html,
 // /admin.html, /welcome.html, etc.) are unaffected and still served
 // normally by the static middleware.
-app.use(express.static(path.join(__dirname, '../public'), { index: false }));
+// Images and fonts rarely change: let browsers keep them for a day. Pages and scripts are re-checked on every visit (a cheap 304 when unchanged).
+app.use(express.static(path.join(__dirname, '../public'), { index: false, setHeaders: (res, file) => { if (/\.(png|jpe?g|webp|gif|svg|ico|woff2?)$/i.test(file)) res.setHeader('Cache-Control', 'public, max-age=86400'); } }));
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/welcome.html'));
 });
