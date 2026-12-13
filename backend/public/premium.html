@@ -6,7 +6,7 @@
 :root{--navy:#1F2F5C;--gold:#C8952A;--gold2:#B07F1E;--ink:#1F2937;--mute:#5B6577;--card:#fff;--line:#DCE3F0;--bg:#F4F7FC;--soft:#E8EEF9;--cream:#FBF3E0;--green:#2E8B77;--serif:"Crimson Text",Georgia,serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
 header{background:#fff;border-bottom:3px solid var(--gold);padding:12px 20px}
-.hd{display:flex;align-items:center;gap:12px;max-width:1000px;margin:0 auto}.hd a{color:var(--navy);font-size:.85rem;margin-left:6px}
+.hd{display:flex;align-items:center;gap:12px;max-width:1000px;margin:0 auto}.hd a{color:var(--navy);font-size:.85rem;margin-left:6px;white-space:nowrap}
 .logo svg,.logo img{height:46px;width:auto;display:block}.brand{font:700 1.45rem var(--serif);color:var(--navy);letter-spacing:.04em;line-height:1.1}.tg{font-size:.8rem;color:var(--mute)}
 .ct{display:flex;flex-wrap:wrap;gap:4px 18px;max-width:1000px;margin:8px auto 0;font-size:.82rem}.ct a{color:var(--navy);text-decoration:none}
 .sp{flex:1}a{color:var(--gold2)}
@@ -46,6 +46,36 @@ details.dd summary{cursor:pointer;font-weight:600;color:var(--navy);padding:6px 
 .wa{display:block;text-align:center;background:#1E9E5A;color:#fff;border-radius:10px;padding:12px;font-weight:600;text-decoration:none;margin-top:10px}.wa.off{background:#B8C1D6;pointer-events:none}
 .msgbox{background:#F4F7FC;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;font-size:.84rem;color:var(--mute);margin-top:8px}
 @media print{body{background:#fff}header,.tabs,.noprint,.prev,.foot{display:none!important}.rep{padding:0;border-radius:0;border:0}}
+
+/* new layout: side menu, centre, counsellor column */
+@media(min-width:900px){.hd,.ct{max-width:1360px}}
+.hd{position:relative}.logo img{height:54px}.brand{font-size:1.6rem}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr) 300px;gap:18px;max-width:1360px;margin:0 auto;padding:18px}
+.mn{min-width:0}.side{position:sticky;top:12px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
+.side h6{margin:10px 8px 4px;font:600 .7rem Inter;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}.side h6:first-child{margin-top:4px}
+.side a{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:10px;color:var(--navy);text-decoration:none;font-weight:500;font-size:.92rem;cursor:pointer;background:color-mix(in srgb,var(--c) 11%,#fff);margin-bottom:4px}
+.side a:hover{background:color-mix(in srgb,var(--c) 20%,#fff)}.side a.on{background:var(--c);color:#fff}
+.side a i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}.side a.on i{background:#fff}
+.side a b{margin-left:auto;font-size:.65rem;background:var(--c);color:#fff;border-radius:99px;padding:1px 7px}.side a.on b{background:#fff;color:var(--c)}
+.menu{display:none;width:100%;background:var(--navy);color:#fff;border:0;border-radius:10px;padding:11px;font:600 .95rem Inter;cursor:pointer;margin-bottom:10px}
+.hero.hf{display:flex;gap:16px;align-items:center}.hero>img{height:64px;width:auto;flex:none;opacity:.95}
+.g2x{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:14px}.g2x .card{margin-bottom:0}
+.right .card{margin-bottom:14px}.rc{text-align:center}.rc .av,.cb .av{width:84px;height:84px;border-radius:50%;background:var(--soft);color:var(--navy);display:flex;align-items:center;justify-content:center;font:700 1.6rem var(--serif);margin:0 auto 8px;border:3px solid var(--gold);object-fit:cover}
+.rc img.av{display:block}.rc a.b{display:block;text-align:center;padding:10px;border-radius:10px;font-size:.92rem;font-weight:600;text-decoration:none;margin-top:8px}
+.nx{background:#E7F5EF;border-color:#BFE2D5}.help{background:var(--cream);border-color:#EAD9A8}
+.cb{display:none;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px;gap:12px;align-items:center}.cb .av{width:48px;height:48px;font-size:1rem;margin:0;flex:none;border-width:2px}
+.cb a.btn{text-decoration:none;display:inline-block}.mobonly{display:none}
+.foot img{height:40px;display:block;margin:0 auto 6px}
+.new{display:inline-block;background:#1E9E5A;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.03em;border-radius:99px;padding:2px 9px}
+.rs{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #EEF2F9}.rs:last-child{border:0}.rs .pdf{width:40px;height:46px;border-radius:8px;background:#FCE9E6;color:#C0392B;font:700 .72rem Inter;display:flex;align-items:center;justify-content:center;flex:none}
+.bell{position:relative;margin-left:6px}.bell>button{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.bell>button svg{width:22px;height:22px;fill:none;stroke:var(--navy);stroke-width:1.8}.bell>button span{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;border-radius:99px;background:#C0392B;color:#fff;font:700 .68rem Inter;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.bell .bp{position:absolute;right:0;top:50px;width:350px;max-width:calc(100vw - 24px);max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px rgba(31,47,92,.2);z-index:30}
+.bph{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}.bph b{font:700 1.05rem var(--serif);color:var(--navy)}.bph button{background:none;border:0;color:var(--gold2);font:600 .8rem Inter;cursor:pointer}
+.bi{display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid #EEF2F9;text-decoration:none;color:var(--ink)}.bi.un{background:#FFFBEF}.bi i{width:9px;height:9px;border-radius:50%;flex:none;margin-top:6px}.bi b{font-size:.88rem;color:var(--navy)}.bi .mute{font-size:.8rem}
+@media(max-width:1060px){.shell{grid-template-columns:200px minmax(0,1fr)}.right{display:none}.cb{display:flex}.mobonly{display:block}}
+@media(max-width:760px){.shell{grid-template-columns:1fr;padding:12px}.menu{display:block}.side{display:none;position:static;margin-bottom:12px}.side.open{display:block}.hero>img{height:46px}.hero h1{font-size:1.5rem}.logo img{height:44px}.brand{font-size:1.3rem}}
+@media print{.shell{display:block;padding:0}.side,.right,.cb,.menu,.bell{display:none!important}}
 </style></head><body>
 <div id="app"></div>
 <script src="/detailed-view.js"></script>
@@ -62,9 +92,10 @@ async function api(p,o){o=o||{};const h={'Content-Type':'application/json'};if(t
   if(r.status===401){if(PREVIEW){throw new Error('Please sign in to the admin panel first.')}localStorage.removeItem(TK);location.replace('/career.html');throw new Error('signin')}
   if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
 const CREST='<svg viewBox="0 0 40 46" aria-label="NavaSetu crest"><path d="M20 2 L37 8 V22 C37 33 29 41 20 44 C11 41 3 33 3 22 V8 Z" fill="#1F2F5C" stroke="#C8952A" stroke-width="2"/><circle cx="20" cy="22" r="5" fill="#C8952A"/><path d="M10 29 Q20 14 30 29" fill="none" stroke="#C8952A" stroke-width="2.5"/><path d="M8 29 H32" stroke="#C8952A" stroke-width="2.5"/></svg>';
-const logoHtml=()=>S.logo?`<img src="${esc(S.logo)}" alt="NavaSetu" onerror="this.outerHTML=window.__crest">`:CREST;window.__crest=CREST;
-const head=(extra)=>`<header><div class="hd"><div class="logo">${logoHtml()}</div><div><div class="brand">NavaSetu</div><div class="tg">Every Journey Needs a Setu</div></div><div class="sp"></div>${extra||''}${PREVIEW?'':'<a href="/career.html" class="noprint">Home</a> <a href="#" id="lo" class="noprint">Log out</a>'}</div><div class="ct"><a href="https://wa.me/918448835109" target="_blank" rel="noopener">WhatsApp 8448835109</a><a href="tel:8556840001">Call 8556840001</a><a href="mailto:navasetuinitiatives@gmail.com">navasetuinitiatives@gmail.com</a></div></header>`;
-const foot=()=>`<div class="foot noprint">NavaSetu Initiatives · WhatsApp <a href="https://wa.me/918448835109">8448835109</a> · <a href="tel:8556840001">8556840001</a><br>navasetuinitiatives@gmail.com · www.navasetu.online</div>`;
+const crestSrc=()=>S.logo||'/navasetu-crest.png';
+const logoHtml=()=>`<img src="${esc(crestSrc())}" alt="NavaSetu crest" onerror="this.outerHTML=window.__crest">`;window.__crest=CREST;
+const head=(extra)=>`<header><div class="hd"><div class="logo">${logoHtml()}</div><div><div class="brand">NavaSetu</div><div class="tg">Every Journey Needs a Setu</div></div><div class="sp"></div>${extra||''}${PREVIEW?'':'<a href="/career.html" class="noprint">Home</a> <a href="#" id="lo" class="noprint">Log out</a>'}</div><div class="ct"><a href="https://wa.me/918448835109" target="_blank" rel="noopener">WhatsApp 8448835109</a><a href="tel:8556840001">Call 8556840001</a><a href="mailto:navasetuinitiatives@gmail.com">navasetuinitiatives@gmail.com</a><a href="https://www.navasetu.online" target="_blank" rel="noopener">www.navasetu.online</a></div></header>`;
+const foot=()=>`<div class="foot noprint"><img src="${esc(crestSrc())}" alt="" onerror="this.style.display='none'"><div style="font:700 1.2rem var(--serif);letter-spacing:.05em">NavaSetu</div><div style="margin-bottom:6px">Every Journey Needs a Setu</div>WhatsApp <a href="https://wa.me/918448835109">8448835109</a> · Call <a href="tel:8556840001">8556840001</a> · <a href="mailto:navasetuinitiatives@gmail.com">navasetuinitiatives@gmail.com</a> · <a href="https://www.navasetu.online" target="_blank" rel="noopener">www.navasetu.online</a></div>`;
 const wire=()=>{const lo=$('#lo');if(lo)lo.onclick=e=>{e.preventDefault();localStorage.removeItem(TK);location.replace('/career.html')}};
 
 /* ---------- questionnaire ---------- */
@@ -108,8 +139,8 @@ function viewRedeem(){
 function viewWait(){app.innerHTML=head()+`<main><div class="card" style="text-align:center;padding:40px"><h1>Submitted &#10003;</h1><p>Thank you. A few of your answers need a quick look by your counsellor before your report is released, so that it is as accurate as possible. Your dashboard opens here as soon as that is done.</p><p class="mute">Questions? Call or WhatsApp 8556840001.</p><button class="btn s" id="rf">Check status</button></div></main>`;wire();$('#rf').onclick=load}
 
 /* ---------- dashboard ---------- */
-const TABS=[['dash','Dashboard'],['book','Book a session'],['rep','Detailed report'],['paths','Career analysis'],['ew','EduWatch'],['rev','Reviews',1]];
-const LINKS={in:LINK+'/login/global-admissions/',ab:LINK+'/abroad-studies/',app:LINK+'/login/global-admissions/',lib:LINK+'/global-career-library/',boost:LINK+'/career-boosters/',rev:BOOK};
+const NAV=[['My journey',[['dash','Dashboard','#1F2F5C'],['book','Book a session','#2E8B77'],['rep','Detailed report','#C8952A'],['paths','Career analysis','#5B3F86']]],['Explore and apply',[['in','India admissions','#2F6DB5',1],['ab','Study abroad','#1E8A9A',1],['mbbs','Overseas MBBS','#C0503A',1,'New'],['lib','Career library','#8C6A3F',1],['boost','Career boosters','#D9822B',1]]],['Updates',[['ew','EduWatch','#4F7F2F'],['res','Resources','#4B6584'],['rev','Reviews','#B0487A',1]]]];
+const LINKS={in:LINK+'/login/global-admissions/',ab:LINK+'/abroad-studies/',app:LINK+'/login/global-admissions/',lib:LINK+'/global-career-library/',boost:LINK+'/career-boosters/',mbbs:'https://careertest.edumilestones.com/overseas-mbbs/?channel_id=NDk3Mg==',rev:BOOK};
 const EWC={Exam:['#FBF3E0','#8A5F0E'],Scholarship:['#E7F5EF','#1E6B57'],Admissions:['#EFEAFB','#4B3A8A'],Career:['#E8EEF9','#1F2F5C'],Policy:['#FBEAF0','#8A2A52']};
 function agoD(d){const n=Math.floor((Date.now()-new Date(d))/864e5);return n<1?'Today':n<2?'Yesterday':n<14?n+' days ago':new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}
 const fmtDay=d=>d?new Date(d+(String(d).length===10?'T00:00:00':'')).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
@@ -225,30 +256,55 @@ function anWire(){app.querySelectorAll('[data-an]').forEach(b=>b.onclick=()=>{S.
  const l=document.getElementById('pkl');if(!l)return;const mark=()=>{l.querySelectorAll('[data-pk]').forEach(b=>b.classList.toggle('on',S.pick.includes(b.dataset.pk)));document.getElementById('pkn').textContent=S.pick.length+' of 3 chosen'};mark();
  l.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const id=b.dataset.pk,i=S.pick.indexOf(id);if(i>=0)S.pick.splice(i,1);else if(S.pick.length<3)S.pick.push(id);else{document.getElementById('pke').textContent='You can choose up to 3. Tap one to remove it first.';return}document.getElementById('pke').textContent='';mark()});
  document.getElementById('pkgo').onclick=()=>{if(!S.pick.length){document.getElementById('pke').textContent='Choose at least one career.';return}S.gen=S.pick.slice();try{localStorage.setItem('ns_pick',JSON.stringify(S.pick))}catch(e){}viewDash();const x=document.querySelector('.card[style*="border-color"]');if(x)x.scrollIntoView({behavior:'smooth'})}}
+/* ---------- resources and the bell ---------- */
+const szTxt=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function resItem(r){return `<div class="rs"><div class="pdf">PDF</div><div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(r.title)}</b>${r.isNew?'<span class="new">New</span>':''}</div>${r.description?`<div class="mute" style="font-size:.85rem">${esc(r.description)}</div>`:''}<div class="mute" style="font-size:.78rem">${fmtDay(String(r.at).slice(0,10))} · ${szTxt(r.size)}</div></div><button class="btn s" data-res="${r.id}" style="padding:8px 14px">Open</button></div>`}
+const resTab=()=>{const L=S.res||[];return `<div class="card"><h3>Resources</h3><div class="mute" style="margin-bottom:6px">Guides and PDFs from your NavaSetu team. New ones appear here the moment they are uploaded.</div>${L.length?L.map(resItem).join(''):'<p class="mute">No resources yet. We will add guides here for you.</p>'}</div>`};
+function resCard(){const A=S.res||[],L=A.slice(0,3);if(!L.length)return'';const n=A.filter(x=>x.isNew).length;return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Resources for you</h3>${n?`<span class="new">${n} New</span>`:''}</div>${L.map(resItem).join('')}<div style="margin-top:8px"><a href="#" data-go="res">See all resources</a></div></div>`}
+async function refreshExtras(){if(PREVIEW)return;try{S.nt=await api('/api/career/notifications')}catch(e){}try{S.res=(await api('/api/career/resources')).resources}catch(e){}}
+const NC={session:'#2E8B77',eduwatch:'#4F7F2F',resource:'#4B6584'};
+const recount=()=>{if(S.nt)S.nt.unread=S.nt.items.filter(x=>!x.read).length};
+const markRead=keys=>{if(keys.length)api('/api/career/notifications/read',{method:'POST',body:{keys}}).catch(()=>{})};
+function bellList(){const it=(S.nt&&S.nt.items)||[];return `<div class="bph"><b>Notifications</b>${it.some(x=>!x.read)?'<button id="bellall">Mark all read</button>':''}</div>`+(it.length?it.map((x,i)=>`<a href="#" class="bi${x.read?'':' un'}" data-ni="${i}"><i style="background:${NC[x.type]||'#999'}"></i><div><b>${esc(x.title)}</b><div class="mute">${esc(x.text)}</div>${x.type==='session'?'':`<small class="mute">${agoD(x.at)}</small>`}</div></a>`).join(''):'<div class="mute" style="padding:16px">You are all caught up. Session reminders, new EduWatch editions and new resources will appear here.</div>')}
+function bellHtml(){if(PREVIEW)return'';const n=(S.nt&&S.nt.unread)||0;return `<div class="bell noprint"><button id="bellb" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg><span id="bellN"${n?'':' hidden'}>${n>9?'9+':n}</span></button><div class="bp" id="bellp" hidden>${bellList()}</div></div>`}
+function bellWire(){const b=$('#bellb'),p=$('#bellp');if(!b)return;
+ b.onclick=e=>{e.stopPropagation();p.hidden=!p.hidden};p.onclick=e=>e.stopPropagation();document.onclick=()=>{p.hidden=true};
+ const all=$('#bellall');if(all)all.onclick=()=>{const k=S.nt.items.filter(x=>!x.read).map(x=>x.key);S.nt.items.forEach(x=>x.read=true);recount();markRead(k);viewDash()};
+ p.querySelectorAll('[data-ni]').forEach(a=>a.onclick=e=>{e.preventDefault();const x=S.nt.items[a.dataset.ni];if(!x.read){x.read=true;recount();markRead([x.key])}S.tab=x.tab||'dash';viewDash();scrollTo(0,0)})}
+async function openRes(id){const w=window.open('','_blank');
+ try{const r=await fetch('/api/career/resources/'+id+'/file',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('This resource is no longer available.');
+  const u=URL.createObjectURL(await r.blob());if(w)w.location=u;else{const a=document.createElement('a');a.href=u;a.download='resource.pdf';document.body.appendChild(a);a.click();a.remove()}
+  const x=(S.res||[]).find(y=>y.id===id);if(x)x.isNew=false;const n=S.nt&&S.nt.items.find(y=>y.key==='res:'+id);if(n&&!n.read){n.read=true;recount();markRead([n.key])}viewDash()}
+ catch(e){if(w)w.close();alert(e.message)}}
+
 function viewDash(){const D=S.data,R=D.result,st=D.student,P=D.plan,fav=R.paths.find(p=>p.id===(D.favourite||R.favourite))||R.paths[0];
- const ini=(S.coun&&S.coun.name||'NS').split(/\s+/).map(w=>w[0]).slice(0,2).join('');
+ const ini=(S.coun&&S.coun.name||'NS').split(/\s+/).filter(w=>!/^(dr|prof|mr|mrs|ms)\.?$/i.test(w)).map(w=>w[0]).slice(0,2).join('')||'NS',cname=S.coun?S.coun.name:'Dr Vibhuti Jasrotia',ctitle=S.coun?S.coun.title:'Career Counsellor, NavaSetu';
+ const avatar=(cls)=>S.coun&&S.coun.photo?`<img class="av" src="${esc(S.coun.photo)}" alt="" onerror="this.outerHTML='<div class=av>${esc(ini)}</div>'">`:`<div class="av">${esc(ini)}</div>`;
+ const I=P?sessInfo(P):null,nx=I&&I.next,sc=nx&&nx.status==='scheduled',newRes=(S.res||[]).filter(x=>x.isNew).length;
+ const right=`<aside class="right"><div class="card rc">${avatar()}<div class="mute" style="font-size:.82rem">Your career counsellor</div><b style="font-size:1.1rem;color:var(--navy)">${esc(cname)}</b><div class="mute" style="font-size:.85rem">${esc(ctitle)}</div>
+  <a class="b" style="background:#E3F4EA;color:#1E7A4A" target="_blank" rel="noopener" href="https://wa.me/918448835109">WhatsApp 8448835109</a><a class="b" style="background:var(--soft);color:var(--navy)" href="tel:8556840001">Call 8556840001</a><a class="b" style="background:var(--navy);color:#fff" href="#" data-go="book">Book a session</a>${D.note?`<p class="mute" style="margin:12px 0 0;font-size:.82rem;text-align:left">Counsellor's note: ${esc(D.note)}</p>`:''}</div>
+  ${nx?`<div class="card ${sc?'nx':''}"><h3 style="margin:0 0 4px;${sc?'color:#1E6B57':''}">${sc?'Your next session is confirmed':'Counselling sessions'}</h3><div class="mute" style="font-size:.88rem">${sc?esc(nx.label)+'<div style="color:var(--ink);font-weight:600;margin-top:4px">'+(nx.at?fmtDay(nx.at):'')+(nx.slot?', '+esc(nx.slot):'')+'</div>':I.done+' of '+I.total+' used. Next: '+esc(nx.label)}</div><button class="btn s" data-go="book" style="margin-top:10px;padding:8px 14px">${sc?'Reschedule or details':'Book next session'}</button></div>`:''}
+  <div class="card help"><h3 style="margin:0 0 4px;font-size:1.05rem">Need help?</h3><div class="mute" style="font-size:.88rem">Message us on WhatsApp 8448835109 or write to navasetuinitiatives@gmail.com</div></div></aside>`;
+ const cb=`<div class="cb">${avatar()}<div style="flex:1;min-width:0"><div class="mute" style="font-size:.8rem">Your career counsellor</div><b style="color:var(--navy)">${esc(cname)}</b></div><a class="btn" target="_blank" rel="noopener" href="https://wa.me/918448835109">WhatsApp</a></div>`;
  let body='';
  if(S.tab==='dash'){const t3=R.paths.filter(p=>p.scenario!=='Not open').slice(0,3),open=R.paths.filter(p=>p.scenario!=='Not open').length;
   const j=P?P.journey:[],jd=j.filter(x=>x.status==='done').length;
   const access=P?(P.months?`Dashboard access: ${P.months} months${P.validUntil?' · valid till '+fmtDay(P.validUntil):''}`:'Dashboard access: unlimited'):'';
-  body=`<div class="hero"><div class="s">Welcome back</div><h1>${esc(st.name)}</h1><span class="badge">${P?esc(P.product)+' · '+esc(P.level):'NavaSetu career report'}</span><div class="d">${st.classLabel?'Class '+esc(st.classLabel):''}${access?' · '+access:''}</div></div>
-  ${P?journeyCard(P):''}
-  ${P&&sessInfo(P).total?bookTeaser(P):''}
-  <div class="card"><div class="cc">${S.coun&&S.coun.photo?`<img src="${esc(S.coun.photo)}" alt="" onerror="this.outerHTML='<div class=av>${esc(ini)}</div>'">`:`<div class="av">${esc(ini)}</div>`}<div><div class="mute" style="font-size:.82rem">Your career counsellor</div><b style="font-size:1.05rem;color:var(--navy)">${esc(S.coun?S.coun.name:'Dr Vibhuti Jasrotia')}</b><div class="mute">${esc(S.coun?S.coun.title:'Career Counsellor, NavaSetu')}</div></div></div><div class="act"><a style="background:#E7F5EF;color:#1E6B57" target="_blank" href="https://wa.me/918448835109">WhatsApp 8448835109</a><a style="background:var(--soft);color:var(--navy)" href="tel:8448835109">Call</a></div>${D.note?`<p class="mute" style="margin:10px 0 0">Counsellor's note: ${esc(D.note)}</p>`:''}</div>
+  body=`<div class="hero hf"><img src="${esc(crestSrc())}" alt="" onerror="this.style.display='none'"><div><div class="s">Welcome back</div><h1>${esc(st.name)}</h1><span class="badge">${P?esc(P.product)+' · '+esc(P.level):'NavaSetu career report'}</span><div class="d">${st.classLabel?'Class '+esc(st.classLabel):''}${access?' · '+access:''}</div></div></div>
+  ${cb}${P&&I.total?`<div class="mobonly">${bookTeaser(P)}</div>`:''}
   <div class="tiles"><div class="tile" style="background:var(--cream)"><small>Best-fit match</small><b style="color:#8A5F0E">${fav.psy}%</b></div><div class="tile" style="background:var(--soft)"><small>Career paths open</small><b style="color:var(--navy)">${open}</b></div><div class="tile" style="background:#E7F5EF"><small>Top clusters</small><b style="color:#1E6B57">${R.top4.length}</b></div>${P?`<div class="tile" style="background:#F3EEF9"><small>Journey progress</small><b style="color:#5A3E8A">${jd}/${j.length}</b></div>`:''}</div>
-  <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="ring" style="background:conic-gradient(var(--gold) ${fav.psy}%,#E6ECF7 0)"><div class="ring" style="width:74px;height:74px;background:#fff">${fav.psy}%</div></div><div style="flex:1;min-width:200px"><div class="mute">Your best-fit career path right now</div><h2 style="margin:.1em 0">${esc(fav.name)}</h2><span class="pill" style="background:#1f7a55">${esc(fav.scenario)}</span></div></div>
-  <div class="grid" style="margin-bottom:14px"><div class="card"><h3>Top career paths</h3>${t3.map(p=>`<div><b>${esc(p.name)}</b><div class="bar"><i style="width:${p.psy}%"></i></div><div class="mute" style="font-size:.82rem;margin-top:-6px;margin-bottom:8px">${p.psy}% interest fit · ${p.skills}% skills fit · ${esc(p.scenario)}</div></div>`).join('')}</div>
-  <div class="card"><h3>Your top clusters</h3>${R.top4.map(id=>{const c=R.clusters.find(x=>x.id===id);return `<div style="display:flex;justify-content:space-between"><span>${esc(c.name)}</span><b class="gold">${c.score}%</b></div><div class="bar"><i style="width:${c.score}%"></i></div>`}).join('')}</div></div>
-  ${P?delivCard(P):''}
+  <div class="g2x">${P?journeyCard(P):''}<div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="ring" style="background:conic-gradient(var(--gold) ${fav.psy}%,#E6ECF7 0);width:84px;height:84px;flex:none"><div class="ring" style="width:64px;height:64px;background:#fff;font-size:1.3rem">${fav.psy}%</div></div><div><div class="mute" style="font-size:.85rem">Your best-fit career path right now</div><h3 style="margin:.1em 0">${esc(fav.name)}</h3></div></div><h3 style="margin-top:14px">Top career paths</h3>${t3.map(p=>`<div><b style="font-size:.92rem">${esc(p.name)}</b><div class="bar"><i style="width:${p.psy}%"></i></div></div>`).join('')}</div></div>
+  ${resCard()}
   ${ewCard(true)}
-  <div class="card"><h3>Explore more</h3><div class="ql"><a href="${LINKS.lib}" target="_blank" rel="noopener">Career library<small>Facts on every career</small></a><a href="${LINKS.boost}" target="_blank" rel="noopener">Career boosters<small>Build your profile</small></a><a href="${LINKS.in}" target="_blank" rel="noopener">India admissions<small>Colleges and exams</small></a><a href="${LINKS.ab}" target="_blank" rel="noopener">Study abroad<small>Courses and applications</small></a><a href="${LINKS.rev}" target="_blank" rel="noopener">Write a review<small>Tell others about us</small></a></div></div>`}
+  <div class="g2x" style="margin-top:14px"><div class="card"><h3>Your top clusters</h3>${R.top4.map(id=>{const c=R.clusters.find(x=>x.id===id);return `<div style="display:flex;justify-content:space-between"><span>${esc(c.name)}</span><b class="gold">${c.score}%</b></div><div class="bar"><i style="width:${c.score}%"></i></div>`}).join('')}</div>${P?delivCard(P):''}</div>`}
  else if(S.tab==='rep')body=`<div class="noprint" style="text-align:right;margin-bottom:10px"><button class="btn s" onclick="print()">Print / Save as PDF</button></div><style>${DView.CSS}</style><div class="rep">${DView.report(R,st,{favourite:D.favourite,lib:D.lib,counsellor:S.coun,logo:S.logo||((window.Brand&&Brand.hasLogo)?Brand.logoUrl:'')})}</div>`;
- else if(S.tab==='paths')body=anTabs()+(S.an==='explore'?viewExplore(R,st):viewAnalysis(R,st));
- else if(S.tab==='book')body=bookCard(); else if(S.tab==='ew')body=ewCard(true)
- else body='';
- if(S.tab==='dash')body='<div class="g2">'+body+'</div>';else if(S.tab==='book'||S.tab==='ew')body='<div class="narrow">'+body+'</div>';
- app.innerHTML=(PREVIEW?'<div class="prev">Counsellor preview of the student dashboard</div>':'')+head()+`<div class="tabs">${TABS.map(t=>t[2]?`<a class="ext" href="${LINKS[t[0]]}" target="_blank" rel="noopener">${t[1]} &#8599;</a>`:`<button data-t="${t[0]}" class="${S.tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><main>${body}</main>`+foot();wire();bookWire();anWire();
- app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;viewDash();scrollTo(0,0)});app.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.go;viewDash();scrollTo(0,0)})}
+ else if(S.tab==='paths')body=cb+anTabs()+(S.an==='explore'?viewExplore(R,st):viewAnalysis(R,st));
+ else if(S.tab==='book')body='<div class="narrow">'+cb+bookCard()+'</div>'; else if(S.tab==='ew')body='<div class="narrow">'+cb+ewCard(true)+'</div>'; else if(S.tab==='res')body='<div class="narrow">'+cb+resTab()+'</div>';
+ const nav=NAV.map(([h,L])=>`<h6>${h}</h6>`+L.map(([k,l,c,ext,tag])=>{const bd=k==='res'?(newRes?`<b id="resB">${newRes}</b>`:''):tag?`<b>${tag}</b>`:'';return ext?`<a href="${LINKS[k]}" target="_blank" rel="noopener" style="--c:${c}"><i></i>${l}${bd}</a>`:`<a href="#" data-t="${k}" class="${S.tab===k?'on':''}" style="--c:${c}"><i></i>${l}${bd}</a>`}).join('')).join('');
+ app.innerHTML=(PREVIEW?'<div class="prev">Counsellor preview of the student dashboard</div>':'')+head(bellHtml())+`<div class="shell"><div><button class="menu noprint" id="mb">Menu</button><nav class="side noprint" id="sd">${nav}</nav></div><section class="mn">${body}</section>${right}</div>`+foot();wire();bookWire();anWire();bellWire();
+ const mb=$('#mb');if(mb)mb.onclick=()=>$('#sd').classList.toggle('open');
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=e=>{e.preventDefault();S.tab=b.dataset.t;viewDash();scrollTo(0,0)});app.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();S.tab=a.dataset.go;viewDash();scrollTo(0,0)});
+ app.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>openRes(Number(b.dataset.res)))}
 
 async function load(){try{
  try{const j=await (await fetch('/api/settings')).json();if(j&&j.has_logo)S.logo='/api/settings/logo?v='+encodeURIComponent(j.updated_at||'')}catch(e){}
@@ -261,14 +317,18 @@ async function load(){try{
  if((d.status==='draft'||d.status==='returned')&&d.freeDone===false){location.replace('/career.html');return}
  if(d.status==='draft'||d.status==='returned'){S.answers=Object.assign({},d.answers||{});if(S.sec===undefined||S.state==='load')S.sec=0;S.state='q';return viewQ()}
  if(d.status==='submitted')return viewWait();
- viewDash();
+ await refreshExtras();viewDash();
 }catch(e){if(e.message!=='signin')app.innerHTML=head()+'<main><div class="card err">'+esc(e.message)+'</div></main>'}}
 load();
 // keep the dashboard in step with what the counsellor marks: check quietly every minute and when the tab is opened again
-async function syncMarks(){if(PREVIEW||document.hidden||!S.data||!S.data.result||!app.querySelector('.tabs'))return;
+async function syncMarks(){if(PREVIEW||document.hidden||!S.data||!S.data.result||!app.querySelector('.shell'))return;
  try{const d=await api('/api/career/detailed/me');if(!d||d.status!=='approved'||!d.plan)return;
   if(JSON.stringify([d.plan,d.eduwatch])!==JSON.stringify([S.data.plan,S.data.eduwatch])){const open=app.querySelector('details[open]');S.data=Object.assign({},S.data,{plan:d.plan,eduwatch:d.eduwatch,counsellor:d.counsellor||S.data.counsellor});if(d.eduwatch)S.ew=d.eduwatch;if(!open&&!document.activeElement.matches('input,textarea,select'))viewDash()}}catch(e){}}
-setInterval(syncMarks,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncMarks()});
+async function syncExtras(){if(PREVIEW||document.hidden||!S.data||!S.data.result||!app.querySelector('.shell'))return;
+ const before=JSON.stringify([S.nt,S.res]);await refreshExtras();if(JSON.stringify([S.nt,S.res])===before)return;
+ const n=(S.nt&&S.nt.unread)||0,bn=document.getElementById('bellN');if(bn){bn.hidden=!n;bn.textContent=n>9?'9+':n}
+ const bp=document.getElementById('bellp');if(bp&&bp.hidden&&!app.querySelector('details[open]')&&!document.activeElement.matches('input,textarea,select'))viewDash()}
+setInterval(syncMarks,60000);setInterval(syncExtras,45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncMarks();syncExtras()}});
 })();
 </script><script>window.NSWA_CTX=function(){var d=window.__nsd;return d?{name:d.name,cls:d.classLabel}:{}};</script>
 <script src="/wa-chat.js"></script>
