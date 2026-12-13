@@ -102,9 +102,10 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (bad) return fail(res, 400, bad);
     const dur = Number.isFinite(b.durationSec) ? Math.max(0, Math.round(b.durationSec)) : null;
     const result = score(d.band, d.stream, { ...fromFree(fs.answers), ...B }, { durationSec: dur });
-    // Individuals with a clean result open the dashboard at once; school-link students are always approved by a counsellor. Anything the checks flag (rushed, same answer throughout, free/detailed answers clashing...) waits for a counsellor.
-    const status = result.flags.length || lead.source === 'school' ? 'submitted' : 'approved'; // school-link students are always approved by hand
+    // Every paid report is released only after a counsellor has reviewed it - nothing opens automatically.
+    const status = 'submitted';
     await pool.query("UPDATE cd_detailed SET answers=$2, result=$3, status=$4, submitted_at=CURRENT_TIMESTAMP, counsellor_note=NULL, reviewed_by=NULL, reviewed_at=NULL WHERE id=$1", [d.id, J(B), J(result), status]);
+    await pool.query("UPDATE cd_leads SET status='assessment_filled' WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted','plan_taken')", [lead.id]).catch(() => {}); // prompt for the counsellor: the assessment is in and waiting
     res.json({ status });
     warm(pool, result.paths.filter(p => p.scenario !== 'Not open').slice(0, 6).map(p => p.id)).catch(() => {}); // background: fetch library facts for the top paths
   }));
@@ -188,7 +189,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (st === 'pending') { if (resched) marks[k] = { status: 'pending', resched }; else delete marks[k]; } else marks[k] = { status: st, at, slot: slot || prev.slot || null, resched };
     await pool.query('UPDATE cd_detailed SET stages=$2 WHERE id=$1', [r.id, J(marks)]);
     // keep the master lead sheet in step: a booked or finished session moves a lead on from New / Contacted
-    if (r.lead_id && ['scheduled', 'done'].includes(st)) try { await pool.query("UPDATE cd_leads SET status=$2 WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted')", [r.lead_id, st === 'done' ? 'counselled' : 'counselling_booked']); } catch (e) { /* best effort */ }
+    if (r.lead_id && ['scheduled', 'done'].includes(st)) try { await pool.query("UPDATE cd_leads SET status=$2 WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted','assessment_filled')", [r.lead_id, st === 'done' ? 'counselled' : 'counselling_booked']); } catch (e) { /* best effort */ }
     res.json({ ok: true, journey: journey(plan, r.status, marks), slots: SESSION_SLOTS });
   }));
   // The counsellor can also mark each deliverable of the plan on its own (e.g. 45-minute session done, 60-minute session scheduled)
@@ -238,12 +239,12 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   /* ---------------- RESOURCES (PDFs uploaded by the team) + BELL NOTIFICATIONS ---------------- */
   const resRow = (r, seen) => ({ id: r.id, title: r.title, description: r.description || '', fileName: r.file_name || '', size: r.size_bytes || 0, at: r.created_at, isNew: seen ? !seen.has(r.id) : undefined });
   router.get('/resources', requireAuth, wrap(async (req, res) => {
-    const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,created_at FROM cd_resources WHERE published=true ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
+    const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,created_at FROM cd_resources WHERE published=true AND audience=\'all\' ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
     const seen = new Set((await pool.query('SELECT resource_id FROM cd_resource_seen WHERE user_id=$1', [req.user.userId])).rows.map(x => x.resource_id));
     res.json({ resources: rows.map(r => resRow(r, seen)) });
   }));
   router.get('/resources/:id/file', requireAuth, wrap(async (req, res) => {
-    const id = Number(req.params.id), f = (await pool.query('SELECT file_name,title,data FROM cd_resources WHERE id=$1 AND published=true', [id])).rows[0];
+    const id = Number(req.params.id), f = (await pool.query('SELECT file_name,title,data FROM cd_resources WHERE id=$1 AND published=true AND audience=\'all\'', [id])).rows[0];
     if (!f) return fail(res, 404, 'This resource is no longer available.');
     await pool.query('INSERT INTO cd_resource_seen (user_id,resource_id) VALUES ($1,$2) ON CONFLICT (user_id,resource_id) DO NOTHING', [req.user.userId, id]);
     const nm = String(f.file_name || f.title || 'Resource.pdf').replace(/[^\w. -]/g, '_');
@@ -264,7 +265,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     }
     const ew = await eduwatch();
     if (ew.link && ew.at) items.push({ key: 'ew:' + ew.at, type: 'eduwatch', title: 'New EduWatch edition' + (ew.title ? ': ' + ew.title : ''), text: 'The latest EduWatch is ready to download.', at: ew.at, tab: 'ew' });
-    const rs = (await pool.query("SELECT id,title,created_at FROM cd_resources WHERE published=true AND created_at > $1 ORDER BY created_at DESC LIMIT 30", [new Date(Date.now() - 45 * 864e5).toISOString()])).rows;
+    const rs = (await pool.query("SELECT id,title,created_at FROM cd_resources WHERE published=true AND audience=\'all\' AND created_at > $1 ORDER BY created_at DESC LIMIT 30", [new Date(Date.now() - 45 * 864e5).toISOString()])).rows;
     for (const r of rs) items.push({ key: 'res:' + r.id, type: 'resource', title: 'New resource: ' + r.title, text: 'Open it in the Resources tab.', at: r.created_at, tab: 'res' });
     items.forEach(i => { i.read = read.has(i.key); });
     items.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || new Date(b.at) - new Date(a.at));
@@ -278,17 +279,27 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     res.json({ ok: true });
   }));
   router.get('/admin/resources', staff, wrap(async (req, res) => {
-    const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,published,created_at FROM cd_resources ORDER BY created_at DESC, id DESC LIMIT 300')).rows;
-    res.json({ resources: rows.map(r => ({ ...resRow(r), published: r.published })) });
+    const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,published,created_at,audience,mime FROM cd_resources ORDER BY created_at DESC, id DESC LIMIT 300')).rows;
+    res.json({ resources: rows.map(r => ({ ...resRow(r), published: r.published, audience: r.audience || 'all', mime: r.mime || 'application/pdf' })) });
+  }));
+  // Staff (including counsellors) open any resource, including the team-only ones
+  router.get('/admin/resources/:id/file', staff, wrap(async (req, res) => {
+    const f = (await pool.query('SELECT file_name,title,data,mime FROM cd_resources WHERE id=$1', [Number(req.params.id)])).rows[0];
+    if (!f) return fail(res, 404, 'Not found.');
+    const nm = String(f.file_name || f.title || 'Resource').replace(/[^\w. -]/g, '_');
+    res.set({ 'Content-Type': f.mime || 'application/pdf', 'Content-Disposition': 'inline; filename="' + nm + '"', 'Cache-Control': 'private, max-age=60' }).send(Buffer.from(f.data, 'base64'));
   }));
   router.post('/admin/resources', staff, wrap(async (req, res) => {
     if (isCouns(req)) return fail(res, 403, 'Only an administrator can add resources.');
-    const b = req.body || {}, m = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || '')), title = s(b.title, 140).trim();
+    const b = req.body || {}, audience = b.audience === 'team' ? 'team' : 'all', m = /^data:(application\/pdf|image\/png|image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || '')), title = s(b.title, 140).trim();
     if (title.length < 3) return fail(res, 400, 'Please give the resource a title (at least 3 characters).');
-    if (!m) return fail(res, 400, 'Please choose a PDF file.');
+    if (!m) return fail(res, 400, audience === 'team' ? 'Please choose a PDF, PNG or JPG file.' : 'Please choose a PDF file.');
+    if (audience === 'all' && m[1] !== 'application/pdf') return fail(res, 400, 'Resources for students must be PDF files. Images can be added as team-only resources.');
+    const mime = m[1]; m.splice(1, 1);
     if (m[1].length > 13.4e6) return fail(res, 400, 'That PDF is over 10 MB. Compress it first (for example at ilovepdf.com).');
-    if (Buffer.from(m[1].slice(0, 12), 'base64').toString('latin1').slice(0, 4) !== '%PDF') return fail(res, 400, 'That file is not a PDF.');
-    const r = (await pool.query('INSERT INTO cd_resources (title,description,file_name,size_bytes,data,created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [title, s(b.description, 300).trim() || null, s(b.name, 120) || 'Resource.pdf', Math.floor(m[1].length * 0.75), m[1], req.user.userId])).rows[0];
+    const head = Buffer.from(m[1].slice(0, 16), 'base64'), okMagic = mime === 'application/pdf' ? head.toString('latin1').slice(0, 4) === '%PDF' : mime === 'image/png' ? head[0] === 0x89 && head[1] === 0x50 : head[0] === 0xFF && head[1] === 0xD8;
+    if (!okMagic) return fail(res, 400, 'That file does not look like a ' + (mime === 'application/pdf' ? 'PDF' : 'valid image') + '.');
+    const r = (await pool.query('INSERT INTO cd_resources (title,description,file_name,size_bytes,data,created_by,audience,mime) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id', [title, s(b.description, 300).trim() || null, s(b.name, 120) || 'Resource', Math.floor(m[1].length * 0.75), m[1], req.user.userId, audience, mime])).rows[0];
     res.json({ ok: true, id: r.id });
   }));
   router.delete('/admin/resources/:id', staff, wrap(async (req, res) => {
@@ -310,6 +321,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (b.action === 'approve') {
       const fav = b.favourite && pathInfo(String(b.favourite)) ? String(b.favourite) : null;
       await pool.query("UPDATE cd_detailed SET status='approved', favourite=$2, counsellor_note=$3, reviewed_by=$4, reviewed_at=CURRENT_TIMESTAMP WHERE id=$1", [r.id, fav, s(b.note, 1000) || null, req.user.userId]);
+      if (r.lead_id) await pool.query("UPDATE cd_leads SET status='plan_taken' WHERE id=$1 AND status='assessment_filled'", [r.lead_id]).catch(() => {}); // review done, the prompt clears
     } else if (b.action === 'return') {
       if (!s(b.note, 1000).trim()) return fail(res, 400, 'Please add a note telling the student what to redo.');
       await pool.query("UPDATE cd_detailed SET status='returned', counsellor_note=$2, reviewed_by=$3, reviewed_at=CURRENT_TIMESTAMP WHERE id=$1", [r.id, s(b.note, 1000), req.user.userId]);

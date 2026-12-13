@@ -17,6 +17,7 @@ import settingsRoutes from './routes/settings.js';
 import ssbRoutes from './routes/ssb.js';
 import { createCareerRouter } from './routes/career.js';
 import { createMasterRouter } from './routes/master.js';
+import { createOpsRouter } from './routes/ops.js';
 // NOTE: routes/wellness.js is retired dead code from an earlier attempt at
 // this app (parallel scoring flow against tables that were never migrated).
 // It's intentionally not mounted below. Safe to delete the file entirely.
@@ -107,6 +108,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/ssb', ssbRoutes);
 app.use('/api/career', createCareerRouter(pool));
 app.use('/api/master', createMasterRouter(pool));
+app.use('/api/ops', createOpsRouter(pool));
 
 // 404 handler
 app.use((req, res) => {

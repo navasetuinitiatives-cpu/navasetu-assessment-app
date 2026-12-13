@@ -133,7 +133,7 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:10px 14px 30
    <g stroke="#E6B800" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M40 20v-7M26 27l-5-5M54 27l5-5M16 38h-6M64 38h6"/><path d="M22 54Q40 34 58 54"/><path d="M22 54v10M58 54v10M40 44v20"/></g>
    <circle cx="40" cy="36" r="7" fill="#E6B800"/>
    <path d="M14 70q6-5 13 0t13 0 13 0 13 0" stroke="#D4AF37" fill="none" stroke-width="2.2"/><path d="M18 77q6-4 11 0t11 0 11 0 11 0" stroke="#D4AF37" fill="none" stroke-width="1.6" opacity=".7"/></svg>
-  <div><div class="brand" data-brand="orgName">NavaSetu</div><div class="sub" data-brand="tagline">Every Journey Needs a Setu</div></div>
+  <div><div class="brand"><span data-brand="orgName">NavaSetu</span><sup style="font-size:.5em;vertical-align:super;margin-left:2px;font-weight:600">&trade;</sup></div><div class="sub" data-brand="tagline">Every Journey Needs a Setu</div></div>
   <a href="https://www.navasetu.online" target="_blank" rel="noopener" class="demo" style="text-decoration:none;margin-left:auto">www.navasetu.online</a>
   <a href="/welcome.html" class="demo" style="text-decoration:none;margin-left:8px" id="homeLink">&#8962; Home</a>
   <a href="#" class="demo" style="text-decoration:none;margin-left:8px;display:none" id="logoutLink">Log out</a>
@@ -265,7 +265,7 @@ function viewIntroSchool() {
     <div class="actions" style="margin-bottom:10px"><button class="btn${reg ? '' : ' ghost'}" id="tabreg">New student: register</button><button class="btn${reg ? ' ghost' : ''}" id="tablogin">Already registered: log in</button></div>
     <div class="row">
       ${reg ? `<div><label for="name">Your full name</label><input id="name" type="text" maxlength="60" autocomplete="off" value="${esc(S.name)}"></div>` : ''}
-      <div><label for="cls">Class</label><select id="cls"><option value="">Select…</option>${CLASSES.map(c => `<option${S.cls === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
+      <div><label for="cls">Class</label><select id="cls"${S.lockCls ? ' disabled' : ''}><option value="">Select…</option>${CLASSES.map(c => `<option${S.cls === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
     </div>
     <div class="row">
       <div><label for="section">Section</label><input id="section" type="text" maxlength="3" autocomplete="off" placeholder="e.g. A" value="${esc(S.section)}"></div>
@@ -834,7 +834,7 @@ document.addEventListener('click', e => {
   }
   const code = (new URLSearchParams(location.search).get('school') || '').trim().toUpperCase();
   if (!code) { let tk = null; try { tk = localStorage.getItem(TOK); } catch (e) {} const resume = new URLSearchParams(location.search).get('resume') === '1'; if (tk && !resume) { try { localStorage.removeItem(TOK); } catch (e) {} tk = null; } /* a shared link always opens the registration / login page, never a previous student's session */ if (tk) { try { S.authed = true; return await loadMine(tk); } catch (e) { S.authed = false; try { localStorage.removeItem(TOK); } catch (x) {} } } return render(); }
-  S.mode = 'school'; S.schoolCode = code; S.step = 'loading'; const bd = document.querySelector('header.top .demo'); if (bd) bd.textContent = 'School assessment'; render();
+  S.mode = 'school'; S.schoolCode = code; { const qc = (new URLSearchParams(location.search).get('class') || '').trim().toUpperCase(); if (CLASSES.includes(qc)) { S.cls = qc; S.lockCls = true; } } /* a class-wise link fixes the class */ S.step = 'loading'; const bd = document.querySelector('header.top .demo'); if (bd) bd.textContent = 'School assessment'; render();
   try {
     const r = await fetch('/api/career/school/' + encodeURIComponent(code)); const j = await r.json().catch(() => ({}));
     if (!r.ok) { S.step = 'bad'; S.err = j.error || 'We could not find this school link.'; return render(); }

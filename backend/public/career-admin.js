@@ -2,13 +2,14 @@
    Admins: everything. Counsellors: review/approve, reports, and only the leads assigned to them. */
 (function () {
   const E = window.Engine;
-  const root = () => document.getElementById('cdRoot');
+  let rid = 'cdRoot';
+  const root = () => document.getElementById(rid);
   const $ = s => root().querySelector(s), $$ = s => root().querySelectorAll(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const isAdmin = () => currentAdmin && currentAdmin.role === 'platform_admin';
   const A = (p, o) => api('/career/admin' + p, o);
   const J = b => ({ method: 'POST', body: JSON.stringify(b) });
-  const st = { tab: (typeof currentAdmin !== 'undefined' && currentAdmin && currentAdmin.role === 'counsellor') ? 'review' : 'schools', schools: [], schoolId: '', sel: new Set(), page: 0, f: { cls: '', status: '', flagged: '' }, lf: { source: '', status: '', q: '', schoolId: '' } };
+  const st = { tab: (typeof currentAdmin !== 'undefined' && currentAdmin && currentAdmin.role === 'counsellor') ? 'sleads' : 'schools', schools: [], schoolId: '', sel: new Set(), page: 0, f: { cls: '', status: '', flagged: '' }, lf: { source: '', status: '', q: '', schoolId: '' } };
   const SLOTS = ['9:00 am - 10:00 am', '10:00 am - 11:00 am', '11:00 am - 12:00 noon', '12:00 noon - 1:00 pm', '2:00 pm - 3:00 pm', '3:00 pm - 4:00 pm', '4:00 pm - 5:00 pm', '5:00 pm - 6:00 pm', '6:00 pm - 7:00 pm', '7:00 pm - 8:00 pm'];
   const bar = (v, g) => `<div class="cdbar ${g ? 'g' : ''}"><i style="width:${v || 0}%"></i></div>`;
   const fmtD = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -20,11 +21,7 @@
   const picker = () => `<label>School</label><select id="cdsp" class="cdw">${st.schools.map(s => `<option value="${s.id}"${String(s.id) === st.schoolId ? ' selected' : ''}>${esc(s.name)} (${esc(s.code)})</option>`).join('')}</select>`;
   const needSchool = () => { root().querySelector('#cdBody').innerHTML = '<div class="card"><p class="muted">Add a school first (an admin can do this on the Schools tab).</p></div>'; };
 
-  window.loadCareer = async function () {
-    if (!E) { document.getElementById('tab-career').innerHTML = '<div class="card">Career engine failed to load.</div>'; return; }
-    const tabs = isAdmin() ? [['schools', 'Schools'], ['codes', 'Access codes'], ['review', 'Reports to review'], ['updates', 'EduWatch'], ['resources', 'Resources']] : [['review', 'Reports to review']];
-    if (!tabs.some(x => x[0] === st.tab)) st.tab = tabs[0][0];
-    root().innerHTML = `<style>
+  const CSS = `<style>
       .cd input,.cd select{width:auto}.cd .cdw{min-width:200px}.cd .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end}.cd .row label{margin-top:0}
       .cd .tabs{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap}.cd .tabs button{border:1px solid var(--border);background:#fff;border-radius:99px;padding:.35rem .9rem;cursor:pointer;font-size:.85rem;margin:0}.cd .tabs button.on{background:var(--primary);color:#fff}
       .cd .cdbar{height:9px;background:#ece7d3;border-radius:9px;overflow:hidden;min-width:80px}.cd .cdbar i{display:block;height:100%;background:var(--primary)}.cd .cdbar.g i{background:var(--gold)}
@@ -33,10 +30,29 @@
       .cd .tag.approved,.cd .tag.open,.cd .tag.converted{background:#D1FAE5;color:#065F46}.cd .tag.pending,.cd .tag.contacted{background:#FEF3C7;color:#92400E}.cd .tag.held,.cd .tag.closed{background:#FCE7E9;color:#9F1239}
       .cd .link{font-family:ui-monospace,monospace;font-size:.8rem;background:#f1f3fb;padding:4px 8px;border-radius:6px;word-break:break-all}.cd .err{color:var(--danger);min-height:1.2em;font-size:.85rem}
       .cd .rep h3{margin:16px 0 6px;font-size:1rem}.cd .note{background:#f1f3fb;border:1px solid #dde1f3;border-radius:8px;padding:8px 10px;font-size:.82rem}
-    </style><div class="cd"><div class="tabs">${tabs.map(([k, l]) => `<button data-cdt="${k}" class="${st.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cdBody"></div></div>`;
-    $$('[data-cdt]').forEach(b => b.onclick = () => { st.tab = b.dataset.cdt; window.loadCareer(); });
-    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await ({ schools: vSchools, codes: () => vDetailed('codes'), review: () => vDetailed('review'), updates: vUpdates, resources: vResources })[st.tab](); }
+    </style>`;
+  const pills = (tabs, cur, key) => `<div class="tabs">${tabs.map(([k, l, n]) => `<button data-cdt="${k}" class="${cur === k ? 'on' : ''}">${l}${n ? ` <span style="background:#D9822B;color:#fff;border-radius:99px;padding:0 7px;font-size:.72rem">${n}</span>` : ''}</button>`).join('')}</div>`;
+  async function frame(id, tabs, cur, key, views) {
+    rid = id; if (tabs.length && !tabs.some(x => x[0] === st[key])) st[key] = tabs[0][0];
+    root().innerHTML = CSS + `<div class="cd">${tabs.length > 1 ? pills(tabs, st[key]) : ''}<div id="cdBody"></div></div>`;
+    $$('[data-cdt]').forEach(b => b.onclick = () => { st[key] = b.dataset.cdt; views.reload(); });
+    try { st.schools = (await A('/schools')).schools; if (!st.schoolId && st.schools[0]) st.schoolId = String(st.schools[0].id); await views[st[key] || 'main'](); }
     catch (e) { $('#cdBody').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  }
+  // Career Discovery: schools and the school-leads CRM
+  window.loadCareer = function () {
+    const tabs = [['schools', 'Schools'], ['sleads', 'School leads']];
+    return frame('cdRoot', tabs, st.tab, 'tab', { reload: window.loadCareer, schools: vSchools, sleads: () => window.NSOps.schoolLeads($('#cdBody')) });
+  };
+  // Main panel: access codes, reports to review, EduWatch and resources
+  window.loadCodes = () => frame('codesRoot', [], '', 'codesTab', { reload: window.loadCodes, main: () => vDetailed('codes') });
+  window.loadReports = () => frame('reportsRoot', [], '', 'repTab', { reload: window.loadReports, main: () => vDetailed('review') });
+  window.loadLibrary = function () {
+    const tabs = isAdmin() ? [['ew', 'EduWatch'], ['res', 'Student resources'], ['team', 'Team resources (counsellors only)']] : [['team', 'Team resources (counsellors only)']];
+    return frame('libraryRoot', tabs, st.libTab, 'libTab', { reload: window.loadLibrary, ew: vUpdates, res: () => vResources('all'), team: () => vResources('team') });
+  };
+  window.refreshReportBadge = async function () {
+    try { const n = (await A('/detailed?status=submitted')).items.length, b = document.getElementById('navReports'); if (b) b.innerHTML = 'Reports' + (n ? ` <span style="background:#D9822B;color:#fff;border-radius:99px;padding:0 7px;font-size:.72rem">${n}</span>` : ''); } catch (e) { /* not signed in yet */ }
   };
 
   /* ---------- counsellor photo + title shown on each student's dashboard ---------- */
@@ -59,8 +75,7 @@
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(d.student.name)} · Class ${esc(d.student.classLabel)} <span class="tag">${esc(d.status)}</span></h2><div><a class="btn secondary" style="text-decoration:none" target="_blank" href="/premium.html?preview=${id}">Open student's dashboard</a> <button class="btn secondary" id="cdDX">Close</button></div></div>
       ${d.plan ? `<div class="card"><h3 style="margin:0 0 6px">Counselling progress · ${esc(d.plan.name)}${d.plan.validUntil ? ' · dashboard valid till ' + esc(d.plan.validUntil) : ''}</h3><p class="muted" style="margin:0 0 8px">The student sees these stages on their dashboard. Assessment and report update by themselves; mark each session below.</p>
         ${d.plan.journey.map(j => j.manual ? `<div class="row" data-k="${j.key}" style="align-items:flex-end"><div style="min-width:280px"><b>${esc(j.label)}</b></div><div><label>Status</label><select class="cdsS"><option value="pending"${j.status === 'pending' ? ' selected' : ''}>Not yet</option><option value="scheduled"${j.status === 'scheduled' ? ' selected' : ''}>Scheduled</option><option value="done"${j.status === 'done' ? ' selected' : ''}>Done</option></select></div><div><label>Date</label><input type="date" class="cdsD" value="${esc(j.at || '')}"${j.status === 'scheduled' ? ' disabled' : ''}></div><div><label>Time slot</label><select class="cdsT"${j.status === 'scheduled' ? ' disabled' : ''}><option value="">Choose slot</option>${SLOTS.map(x => `<option${x === j.slot ? ' selected' : ''}>${x}</option>`).join('')}</select></div>${j.status === 'scheduled' ? `<label style="margin:0 0 6px;display:flex;gap:5px;align-items:center;font-weight:400"><input type="checkbox" class="cdsR" style="width:auto"> Student asked to reschedule <span class="muted">(${j.resched || 0} of 2 used)</span></label><span class="muted" style="flex-basis:100%">Confirmed and locked. Tick the box to change the date or time.</span>` : (j.resched ? `<span class="muted">${j.resched} of 2 reschedules used</span>` : '')}<button class="btn secondary cdsB" style="margin:0">Save</button></div>` : `<div class="row"><div style="min-width:280px">${esc(j.label)}</div><span class="tag">${j.status === 'done' ? 'done' : 'waiting'}</span></div>`).join('')}<div class="err" id="cdsE"></div></div>
-      <div class="card"><h3 style="margin:0 0 6px">Plan deliverables</h3><p class="muted" style="margin:0 0 8px">Mark each deliverable on its own, for example "45-minute session done" or "60-minute session scheduled". The student sees the same on their dashboard.</p>
-        ${d.plan.deliverables.map(x => `<div class="row cddl" data-i="${x.i}" style="align-items:flex-end"><div style="flex:1;min-width:260px">${esc(x.text)}${x.own ? '' : ' <span class="muted">(follows its stage)</span>'}</div><div><select class="cddS"><option value="pending"${x.status === 'pending' ? ' selected' : ''}>Not yet</option><option value="scheduled"${x.status === 'scheduled' ? ' selected' : ''}>Scheduled</option><option value="done"${x.status === 'done' ? ' selected' : ''}>Done</option></select></div><div><input type="date" class="cddD" value="${esc(x.at || '')}"></div><button class="btn secondary cddB" style="margin:0">Save</button></div>`).join('')}<div class="err" id="cddE"></div></div>` : (d.status === 'approved' ? '<p class="muted">No plan was set on this student\'s access code, so there is no progress tracker.</p>' : '')}
+      <div class="card"><p class="muted" style="margin:0">Plan deliverables and dates are updated from the student's lead page (Leads, then open the student).</p></div>` : (d.status === 'approved' ? '<p class="muted">No plan was set on this student\'s access code, so there is no progress tracker.</p>' : '')}
       ${R ? `${(R.flags || []).length ? `<div class="card" style="border-color:#c26a00"><b>Check before approving:</b><ul>${R.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
       ${['submitted', 'approved'].includes(d.status) ? `<div class="card"><div class="row"><div><label>Favourite career path (shown in the report)</label><select id="cdDF" class="cdw" style="min-width:320px">${favOpts}</select></div><div style="flex:1"><label>Note for the student (optional if approving; required if returning)</label><input id="cdDN" style="width:100%" value="${esc(d.note || '')}"></div></div>
         <div class="err" id="cdDE"></div><button class="btn" id="cdDA">${d.status === 'approved' ? 'Save changes' : 'Approve and open dashboard'}</button> ${d.status === 'submitted' ? '<button class="btn danger" id="cdDR">Return to student</button>' : ''}</div>` : ''}
@@ -68,7 +83,7 @@
     document.body.appendChild(m); document.getElementById('cdDX').onclick = () => m.remove();
     const act = async (action) => {
       const e = document.getElementById('cdDE'); e.textContent = '';
-      try { await A('/detailed/' + id + '/review', J({ action, favourite: document.getElementById('cdDF').value, note: document.getElementById('cdDN').value })); m.remove(); window.loadCareer(); }
+      try { await A('/detailed/' + id + '/review', J({ action, favourite: document.getElementById('cdDF').value, note: document.getElementById('cdDN').value })); m.remove(); window.refreshReportBadge(); ({ reportsRoot: window.loadReports, codesRoot: window.loadCodes }[rid] || window.loadCareer)(); }
       catch (x) { e.textContent = x.message; }
     };
     m.querySelectorAll('.cdsR').forEach(c => c.onchange = () => { const r = c.closest('[data-k]'); r.querySelector('.cdsD').disabled = r.querySelector('.cdsT').disabled = !c.checked; });
@@ -89,7 +104,7 @@
     part = part || 'codes';
     const [q, c, pl] = await Promise.all([A('/detailed' + (st.dq ? '?status=' + st.dq : '')), A('/detailed/codes'), A('/detailed/plans/list')]);
     const html = `
-    <div class="card"><h2>Create access codes</h2><p class="muted">For one client: choose <i>Separate single-use codes</i>, enter the client's name and mobile, and generate. When the client enters the code while registering, their details are captured against it and they continue as a paid client. School links are always paid, so a school does not need codes. Clean answers open the student's dashboard automatically; flagged ones wait here for you.</p>
+    <div class="card"><h2>Create access codes</h2><p class="muted">For one client: choose <i>Separate single-use codes</i>, enter the client's name and mobile, and generate. When the client enters the code while registering, their details are captured against it and they continue as a paid client. School links are always paid, so a school does not need codes. Every detailed report waits for your review before the student can open it.</p>
       <div class="row"><div><label>Type</label><select id="dcM"><option value="unique">Separate single-use codes</option><option value="shared">One shared code (limited uses)</option></select></div>
       <div><label id="dcCl">How many codes</label><input id="dcN" type="number" min="1" value="1" style="width:90px"></div>
       <div><label>School (optional)</label><select id="dcS"><option value="">Individual student</option>${st.schools.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
@@ -102,7 +117,7 @@
       <button class="btn" id="dcGo" style="margin:0">Generate</button></div><div class="err" id="dcE"></div><div id="dcOut"></div></div>
     <div class="card"><h2>Reports to review</h2><div class="row"><div><label>Status</label><select id="dqS"><option value="">All</option>${['submitted', 'approved', 'returned', 'draft'].map(x => `<option${st.dq === x ? ' selected' : ''}>${x}</option>`).join('')}</select></div></div>
       <div class="scroll"><table><thead><tr><th>Submitted</th><th>Student</th><th>Class</th><th>School</th><th>Status</th><th>Checks</th><th></th></tr></thead><tbody>
-      ${q.items.map(i => `<tr><td>${i.submittedAt ? fmtD(i.submittedAt) : '-'}</td><td><b>${esc(i.student)}</b><div class="muted">${esc(i.parent)} ${esc(i.mobile)}</div></td><td>${esc(i.classLabel)}</td><td>${esc(i.school)}</td><td><span class="tag ${i.status}">${i.status === 'approved' && !i.reviewed ? 'auto-released' : i.status}</span></td><td>${i.flags.length ? '<span style="color:#c26a00">' + i.flags.length + ' flag(s)</span>' : ''}</td><td><button class="btn secondary dcOpen" data-id="${i.id}" style="margin:0;padding:.25rem .6rem">${i.status === 'submitted' || (i.status === 'approved' && !i.reviewed) ? 'Review' : 'Open'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nothing yet.</td></tr>'}</tbody></table></div></div>
+      ${q.items.map(i => `<tr><td>${i.submittedAt ? fmtD(i.submittedAt) : '-'}</td><td><b>${esc(i.student)}</b><div class="muted">${esc(i.parent)} ${esc(i.mobile)}</div></td><td>${esc(i.classLabel)}</td><td>${esc(i.school)}</td><td><span class="tag ${i.status}">${i.status === 'submitted' ? 'to review' : i.status}</span></td><td>${i.flags.length ? '<span style="color:#c26a00">' + i.flags.length + ' flag(s)</span>' : ''}</td><td><button class="btn secondary dcOpen" data-id="${i.id}" style="margin:0;padding:.25rem .6rem">${i.status === 'submitted' || (i.status === 'approved' && !i.reviewed) ? 'Review' : 'Open'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nothing yet.</td></tr>'}</tbody></table></div></div>
     <div class="card"><h2>Codes issued</h2><div class="scroll"><table><thead><tr><th>Code</th><th>For</th><th>Plan</th><th>Used</th><th>Used by</th><th>Status</th><th>Created</th><th>Note</th><th></th></tr></thead><tbody>
       ${c.codes.map(x => `<tr><td><code>${esc(x.code)}</code></td><td>${esc(x.school)} ${esc(x.classLabel)} ${esc(x.section)}</td><td>${esc(x.plan)}</td><td>${x.uses}/${x.maxUses}</td><td>${esc(x.usedBy)}</td><td><span class="tag">${x.status}</span></td><td>${fmtD(x.createdAt)}</td><td>${esc(x.note)}</td><td><button class="btn secondary dcRev" data-id="${x.id}" data-s="${x.status === 'revoked' ? 'issued' : 'revoked'}" style="margin:0;padding:.2rem .5rem">${x.status === 'revoked' ? 'Restore' : 'Revoke'}</button> <button class="btn secondary danger dcDel" data-id="${x.id}" style="margin:0;padding:.2rem .5rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">No codes yet.</td></tr>'}</tbody></table></div></div>`;
     const fillPlans = () => { const c = $('#dcC').value, list = pl.plans.filter(p => !c || p.classes.includes(c)); $('#dcP').innerHTML = '<option value="">Choose a plan</option>' + list.map(p => `<option value="${p.key}">${esc(p.name)}${c ? '' : ' (Class ' + p.classes.join('/') + ')'}</option>`).join(''); };
@@ -171,22 +186,29 @@
 
 
   /* ---------- resources: PDFs students see in real time, with a New capsule and a bell notice ---------- */
-  async function vResources() {
-    const d = await A('/resources');
-    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Add a resource for students</h2><p class="muted" style="margin:0 0 10px">Upload a PDF (up to 10 MB). It appears at once in every student's Resources tab with a green "New" capsule until they open it, and a notice goes to their bell.</p>
-      <div class="row"><div><label>Title <span class="muted">(optional, the file name is used if empty)</span></label><input id="cdrt" maxlength="140" style="width:280px" placeholder="e.g. Class XII career planning guide"></div><div><label>Short note (optional)</label><input id="cdrd" maxlength="300" style="width:300px" placeholder="One line about what is inside"></div><div><label>PDF file</label><input type="file" id="cdrf" accept="application/pdf"></div><button class="btn" id="cdrsv" style="margin:0">Upload</button></div><div class="err" id="cdrerr"></div></div>
-      <div class="card"><div class="scroll"><table><thead><tr><th>Added</th><th>Title</th><th>Size</th><th></th></tr></thead><tbody>
-      ${d.resources.map(r => `<tr><td>${fmtD(r.at)}</td><td><b>${esc(r.title)}</b>${r.description ? `<div class="muted">${esc(r.description)}</div>` : ''}</td><td>${Math.max(1, Math.round(r.size / 1024))} KB</td><td><button class="btn danger cdrdel" data-id="${r.id}" style="margin:0;padding:.25rem .6rem">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No resources yet.</td></tr>'}</tbody></table></div></div>`;
-    $('#cdrsv').onclick = async () => {
+  async function openTeamRes(id) { const r = await fetch('/api/career/admin/resources/' + id + '/file', { headers: { Authorization: 'Bearer ' + token } }); if (!r.ok) return alert('Could not open the file.'); const b = await r.blob(); window.open(URL.createObjectURL(b), '_blank'); }
+  async function vResources(aud) {
+    aud = aud === 'team' ? 'team' : 'all'; const team = aud === 'team', d = await A('/resources'); d.resources = d.resources.filter(r => (r.audience || 'all') === aud);
+    const intro = team
+      ? 'For counsellors only. Students never see these and no notice goes to their bell. Upload a PDF or an image (PNG or JPG), up to 10 MB, for example the plan brochures to forward on WhatsApp.'
+      : 'Upload a PDF (up to 10 MB). It appears at once in every student\'s Resources tab with a green "New" capsule until they open it, and a notice goes to their bell.';
+    const form = isAdmin() ? `<div class="card"><h2 style="margin:0 0 4px">${team ? 'Add a team resource' : 'Add a resource for students'}</h2><p class="muted" style="margin:0 0 10px">${intro}</p>
+      <div class="row"><div><label>Title <span class="muted">(optional, the file name is used if empty)</span></label><input id="cdrt" maxlength="140" style="width:280px" placeholder="${team ? 'e.g. Foundation Builder brochure' : 'e.g. Class XII career planning guide'}"></div><div><label>Short note (optional)</label><input id="cdrd" maxlength="300" style="width:300px" placeholder="One line about what is inside"></div><div><label>${team ? 'PDF or image' : 'PDF file'}</label><input type="file" id="cdrf" accept="${team ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'}"></div><button class="btn" id="cdrsv" style="margin:0">Upload</button></div><div class="err" id="cdrerr"></div></div>`
+      : `<div class="card"><p class="muted" style="margin:0">${intro.split('Upload')[0]}Open a file to view or forward it.</p></div>`;
+    const kb = r => Math.max(1, Math.round(r.size / 1024));
+    $('#cdBody').innerHTML = form + `<div class="card"><div class="scroll"><table><thead><tr><th>Added</th><th>Title</th><th>Size</th><th></th></tr></thead><tbody>
+      ${d.resources.map(r => `<tr><td>${fmtD(r.at)}</td><td><b>${esc(r.title)}</b>${r.description ? `<div class="muted">${esc(r.description)}</div>` : ''}</td><td>${kb(r)} KB</td><td><button class="btn secondary cdropen" data-id="${r.id}" style="margin:0;padding:.25rem .6rem">Open</button> ${isAdmin() ? `<button class="btn danger cdrdel" data-id="${r.id}" style="margin:0;padding:.25rem .6rem">Delete</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing here yet.</td></tr>'}</tbody></table></div></div>`;
+    $$('.cdropen').forEach(b => b.onclick = () => openTeamRes(b.dataset.id));
+    if ($('#cdrsv')) $('#cdrsv').onclick = async () => {
       const f = $('#cdrf').files[0], er = $('#cdrerr'), say = (t, ok) => { er.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:600;background:' + (ok ? '#E7F5EF;color:#1E6B57' : '#FCE9E6;color:#9F1239'); er.textContent = t; };
-      if (!f) { say('Choose a PDF file first (use the "Choose File" button), then press Upload.'); return; }
-      if (f.size > 10 * 1024 * 1024) { say('That PDF is over 10 MB. Compress it first (for example at ilovepdf.com).'); return; }
-      const title = $('#cdrt').value.trim() || f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+      if (!f) { say('Choose a file first (use the "Choose File" button), then press Upload.'); return; }
+      if (f.size > 10 * 1024 * 1024) { say('That file is over 10 MB. Compress it first (for example at ilovepdf.com).'); return; }
+      const title = $('#cdrt').value.trim() || f.name.replace(/\.(pdf|png|jpe?g)$/i, '').replace(/[_-]+/g, ' ').trim();
       try { $('#cdrsv').disabled = true; say('Uploading ' + f.name + '. Please wait...', true); const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read the file.')); r.readAsDataURL(f); });
-        await A('/resources', J({ title, description: $('#cdrd').value, name: f.name, data })); await vResources(); const e2 = $('#cdrerr'); if (e2) { e2.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:600;background:#E7F5EF;color:#1E6B57'; e2.textContent = 'Uploaded: "' + title + '". Students can see it now.'; } }
+        await A('/resources', J({ title, description: $('#cdrd').value, name: f.name, data, audience: aud })); await vResources(aud); const e2 = $('#cdrerr'); if (e2) { e2.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:600;background:#E7F5EF;color:#1E6B57'; e2.textContent = 'Uploaded: "' + title + '". ' + (team ? 'Counsellors can see it now.' : 'Students can see it now.'); } }
       catch (e) { say('Upload failed: ' + e.message); $('#cdrsv').disabled = false; }
     };
-    $$('.cdrdel').forEach(b => b.onclick = async () => { try { if (await permDelete('/career/admin/resources/' + b.dataset.id, 'Delete this resource? Students will no longer see it.')) vResources(); } catch (e) { alert(e.message); } });
+    $$('.cdrdel').forEach(b => b.onclick = async () => { try { if (await permDelete('/career/admin/resources/' + b.dataset.id, 'Delete this resource? ' + (team ? 'Counsellors' : 'Students') + ' will no longer see it.')) vResources(aud); } catch (e) { alert(e.message); } });
   }
 
   /* ---------- schools ---------- */
@@ -201,7 +223,11 @@
     ${st.schools.map(s => `<div class="card">
       <div class="row"><h2 style="margin:0">${esc(s.name)}</h2><span class="tag ${s.isOpen ? 'open' : 'closed'}">${s.isOpen ? 'Open' : 'Closed'}</span><span class="muted">${esc(s.city || '')}</span>
         <span class="muted" style="margin-left:auto">${s.counts.pending} pending · ${s.counts.approved} approved · ${s.counts.held} held</span></div>
-      <p class="muted" style="margin:8px 0 2px">Student link (paid reports: students register, answer, and you approve them under <i>Detailed reports</i>):</p><div class="link">${esc(link(s.code))}</div>
+      <p class="muted" style="margin:8px 0 2px">Single link for the whole school (students choose their class while registering):</p><div class="link">${esc(link(s.code))}</div>
+      <div style="margin-top:10px"><b>Students per class and class-wise links</b>
+        <div class="scroll" style="max-height:none;margin-top:6px"><table><thead><tr><th>Class</th><th>Students</th><th>Joined</th><th>Class link</th></tr></thead><tbody>${E.CLASSES.map(c => { const n = (s.headcount || {})[c] || 0, j = (s.joined || {})[c] || 0; return `<tr><td>${c}</td><td>${isAdmin() ? `<input type="number" min="0" class="cdhcs" data-id="${s.id}" data-c="${c}" value="${n || ''}" style="width:80px">` : (n || '-')}</td><td>${n ? j + ' of ' + n + bar(Math.min(100, Math.round(j * 100 / n))) : (j || '-')}</td><td>${n ? `<span class="link" style="font-size:.72rem">${esc(link(s.code) + '&class=' + c)}</span>` : '<span class="muted">set the student count first</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+        <div class="row" style="margin-top:8px">${isAdmin() ? `<button class="btn secondary cdhcsave" data-id="${s.id}" style="margin:0">Save student counts</button>` : ''}<button class="btn cdmsg1" data-id="${s.id}" style="margin:0">Message the school: single link</button><button class="btn secondary cdmsgN" data-id="${s.id}" style="margin:0">Message the school: class-wise links</button></div></div>
+
       ${isAdmin() ? `<div class="row" style="margin-top:8px">
         <div><label>Parental consent confirmed by (name and role at school)</label><input class="cdby" data-id="${s.id}" style="width:280px" value="${esc(s.consentBy || '')}"></div>
         <div><label>Note (e.g. circular no. / date)</label><input class="cdnote" data-id="${s.id}" style="width:240px" value="${esc(s.consentNote || '')}"></div>
@@ -214,6 +240,11 @@
       const hc = {}; $$('.cdhc').forEach(i => { if (i.value) hc[i.dataset.c] = Number(i.value); });
       try { await A('/schools', J({ name: $('#cdn').value, city: $('#cdc').value, code: $('#cdcode').value, headcount: hc })); window.loadCareer(); } catch (e) { $('#cdserr').textContent = e.message; }
     };
+    $$('.cdhcsave').forEach(b => b.onclick = async () => { const id = b.dataset.id, hc = {}; $$(`.cdhcs[data-id="${id}"]`).forEach(i => { if (i.value) hc[i.dataset.c] = Number(i.value); }); try { await A('/schools/' + id, { method: 'PATCH', body: JSON.stringify({ headcount: hc }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
+    const schoolCtx = (id, many) => { const sc = st.schools.find(x => String(x.id) === String(id)), hc = sc.headcount || {}, cls = E.CLASSES.filter(c => hc[c] > 0), lk = link(sc.code), total = cls.reduce((a, c) => a + hc[c], 0), done = cls.reduce((a, c) => a + ((sc.joined || {})[c] || 0), 0);
+      return { school: sc.name, schoolId: sc.id, link: lk, links: (cls.length ? cls : E.CLASSES).map(c => 'Class ' + c + ': ' + lk + '&class=' + c).join('\n'), classes: (cls.length ? cls : E.CLASSES).join(', '), total: total || '', done: total ? done : '', date: '' }; };
+    $$('.cdmsg1').forEach(b => b.onclick = () => window.NSOps.compose({ category: 'school', pick: 'School: send the student link', ctx: schoolCtx(b.dataset.id) }));
+    $$('.cdmsgN').forEach(b => b.onclick = () => window.NSOps.compose({ category: 'school', pick: 'School: send class-wise links', ctx: schoolCtx(b.dataset.id) }));
     $$('.cdsavec').forEach(b => b.onclick = async () => { const id = b.dataset.id; try { await A('/schools/' + id, { method: 'PATCH', body: JSON.stringify({ consent: { by: $(`.cdby[data-id="${id}"]`).value, note: $(`.cdnote[data-id="${id}"]`).value } }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
     $$('.cdtoggle').forEach(b => b.onclick = async () => { try { await A('/schools/' + b.dataset.id, { method: 'PATCH', body: JSON.stringify({ isOpen: b.dataset.open === '1' }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
     $$('.cddelsch').forEach(b => b.onclick = async () => { const withKids = confirm('Delete "' + b.dataset.name + '".\n\nOK = also delete every student who joined through its link.\nCancel = keep the students (they just lose the school link).'); try { if (await permDelete('/master/career-schools/' + b.dataset.id + (withKids ? '?students=1' : ''), 'Permanently delete the school "' + b.dataset.name + '"' + (withKids ? ' and all its students' : '') + '?')) window.loadCareer(); } catch (e) { alert(e.message); } });

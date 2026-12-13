@@ -366,3 +366,13 @@ ALTER TABLE password_resets ADD COLUMN IF NOT EXISTS lead_id BIGINT;
 CREATE TABLE IF NOT EXISTS cd_resources (id SERIAL PRIMARY KEY, title TEXT NOT NULL, description TEXT, file_name TEXT, size_bytes INTEGER, data TEXT, published BOOLEAN NOT NULL DEFAULT true, created_by UUID, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS cd_resource_seen (user_id UUID NOT NULL, resource_id INTEGER NOT NULL, seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (user_id, resource_id));
 CREATE TABLE IF NOT EXISTS cd_notif_state (user_id UUID PRIMARY KEY, read_at TIMESTAMP, read_keys TEXT DEFAULT '');
+
+-- Final 18: counsellor-only (team) resources, WhatsApp message templates, school leads
+ALTER TABLE cd_resources ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAULT 'all';
+ALTER TABLE cd_resources ADD COLUMN IF NOT EXISTS mime TEXT;
+CREATE TABLE IF NOT EXISTS cd_templates (id SERIAL PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'parent', class_group TEXT NOT NULL DEFAULT 'all', body TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 100, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_school_leads (
+  id SERIAL PRIMARY KEY, school TEXT NOT NULL, city TEXT, state TEXT, board TEXT, contact_name TEXT, designation TEXT, phone TEXT, whatsapp TEXT, email TEXT,
+  status TEXT NOT NULL DEFAULT 'new', next_follow_up TEXT, assigned_to UUID, source TEXT, note TEXT, school_id INTEGER, created_by UUID,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_school_lead_log (id SERIAL PRIMARY KEY, lead_id INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'note', text TEXT NOT NULL, by_name TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);

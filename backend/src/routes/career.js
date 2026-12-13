@@ -21,7 +21,7 @@ const csvCell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.te
 const toCsv = (head, rows) => '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
 const isUnique = e => e && (e.code === '23505' || /unique|duplicate/i.test(String(e.message)));
 const MOBILE = /^[6-9]\d{9}$/, EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const LEAD_STATUS = ['fresh_lead', 'contacted', 'counselling_booked', 'counselled', 'plan_taken', 'junked', 'new', 'interested', 'converted', 'not-interested'];
+const LEAD_STATUS = ['fresh_lead', 'contacted', 'assessment_filled', 'counselling_booked', 'counselled', 'plan_taken', 'junked', 'new', 'interested', 'converted', 'not-interested'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createCareerRouter(pool) {
@@ -174,10 +174,12 @@ export function createCareerRouter(pool) {
   /* ---------- STAFF (admins and counsellors) ---------- */
   const staff = [requireAuth, requireStaff], adminOnly = [requireAuth, requireAdmin];
 
-  const schoolOut = r => ({ id: r.id, code: r.code, name: r.name, city: r.city, headcount: r.headcount || {}, isOpen: r.is_open, consentBy: r.consent_by, consentAt: r.consent_at, consentNote: r.consent_note, createdAt: r.created_at, counts: r.counts });
+  const schoolOut = r => ({ id: r.id, code: r.code, name: r.name, city: r.city, headcount: r.headcount || {}, isOpen: r.is_open, consentBy: r.consent_by, consentAt: r.consent_at, consentNote: r.consent_note, createdAt: r.created_at, counts: r.counts, joined: r.joined || {} });
   router.get('/admin/schools', staff, wrap(async (req, res) => {
     const rows = (await pool.query('SELECT * FROM cd_schools ORDER BY id DESC')).rows;
     const cnt = (await pool.query('SELECT school_id, status, COUNT(*) AS n FROM cd_submissions GROUP BY school_id, status')).rows;
+    const jn = (await pool.query('SELECT school_id, class_label, COUNT(*) AS n FROM cd_leads WHERE school_id IS NOT NULL GROUP BY school_id, class_label')).rows;
+    rows.forEach(r => { r.joined = {}; jn.filter(j => j.school_id === r.id).forEach(j => { const k = String(j.class_label || '').split('-')[0]; r.joined[k] = (r.joined[k] || 0) + Number(j.n); }); });
     rows.forEach(r => { r.counts = { pending: 0, approved: 0, held: 0 }; cnt.filter(c => c.school_id === r.id).forEach(c => { r.counts[c.status] = Number(c.n); }); });
     res.json({ schools: rows.map(schoolOut) });
   }));

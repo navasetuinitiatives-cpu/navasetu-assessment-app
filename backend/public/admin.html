@@ -83,10 +83,10 @@
   nav button:hover { background:var(--nt,#f1f5f9); color:var(--ink); }
   nav button.active { background:var(--nt,#f1f5f9); border-bottom-color:var(--nc,var(--gold)); color:var(--ink); }
   #navHome,nav button:nth-child(1){--nc:#6FA8EE;--nt:#E6F1FF} #navLeads{--nc:#9C8AE8;--nt:#EEE9FF} #navSchools{--nc:#52BE92;--nt:#E3F7EE} #navCareer{--nc:#F2A65E;--nt:#FFF0E0}
-  nav button:nth-child(5){--nc:#E67FA0;--nt:#FFE8EF} #navOrders{--nc:#DDB63F;--nt:#FFF7D9} #navStaff{--nc:#4DB6C4;--nt:#E0F5F8} nav button:last-child{--nc:#9A93C0;--nt:#EFEDF7}
+  #navCalendar{--nc:#E67FA0;--nt:#FFE8EF} #navCodes{--nc:#D9822B;--nt:#FFF0E0} #navReports{--nc:#C0503A;--nt:#FDEBE6} #navLibrary{--nc:#4F7F2F;--nt:#EAF4E2} #navTemplates{--nc:#2E8B77;--nt:#E2F4F0} #navOrders{--nc:#DDB63F;--nt:#FFF7D9} #navStaff{--nc:#4DB6C4;--nt:#E0F5F8} nav button:last-child{--nc:#9A93C0;--nt:#EFEDF7}
   section.active { border-radius:16px; padding:1rem; background:var(--tint,transparent); }
   #tab-home{--tint:#EAF3FF;--accent:#6FA8EE} #tab-leads{--tint:#F1EDFF;--accent:#9C8AE8} #tab-schools{--tint:#E8F8F1;--accent:#52BE92} #tab-career{--tint:#FFF4E8;--accent:#F2A65E}
-  #tab-calendar{--tint:#FFEDF2;--accent:#E67FA0} #tab-orders{--tint:#FFF9E0;--accent:#DDB63F} #tab-admins{--tint:#E6F7F9;--accent:#4DB6C4} #tab-settings{--tint:#F2F0F9;--accent:#9A93C0}
+  #tab-calendar{--tint:#FFEDF2;--accent:#E67FA0} #tab-codes{--tint:#FFF4E8;--accent:#D9822B} #tab-reports{--tint:#FDEFEB;--accent:#C0503A} #tab-library{--tint:#EEF6E8;--accent:#4F7F2F} #tab-templates{--tint:#E8F6F3;--accent:#2E8B77} #tab-orders{--tint:#FFF9E0;--accent:#DDB63F} #tab-admins{--tint:#E6F7F9;--accent:#4DB6C4} #tab-settings{--tint:#F2F0F9;--accent:#9A93C0}
   section .card { border:1px solid rgba(31,42,68,.07); border-top:4px solid var(--ca,var(--accent,#9C8AE8)); border-radius:14px; box-shadow:0 3px 12px rgba(31,42,68,.06); }
   section .card:nth-of-type(6n+1){--ca:var(--accent)} section .card:nth-of-type(6n+2){--ca:#8FB8F2} section .card:nth-of-type(6n+3){--ca:#F5A9C0}
   section .card:nth-of-type(6n+4){--ca:#7ED3B2} section .card:nth-of-type(6n+5){--ca:#F6C177} section .card:nth-of-type(6n+6){--ca:#B7A5F0}
@@ -141,7 +141,7 @@
 <div id="app" style="display:none;">
   <header>
     <img id="headerLogo" src="/api/settings/logo" onerror="this.style.display='none'" alt="">
-    <h1>NavaSetu HR Panel</h1>
+    <h1>NavaSetu<sup style="font-size:.5em;vertical-align:super;margin-left:2px;font-weight:600">&trade;</sup> HR Panel</h1>
     <span class="muted" id="loggedInAs" style="color:#D1D5DB; margin-left:auto;"></span>
     <button class="btn secondary" style="margin:0;" onclick="adminLogout()">Log out</button>
   </header>
@@ -149,8 +149,12 @@
     <button class="active" onclick="showTab('home')">Home</button>
     <button id="navLeads" onclick="showTab('leads')">Leads</button>
     <button id="navSchools" onclick="showTab('schools')">Teacher Wellness B2B</button>
+    <button id="navCodes" onclick="showTab('codes')">Access Codes</button>
+    <button id="navReports" onclick="showTab('reports')">Reports</button>
+    <button id="navLibrary" onclick="showTab('library')">EduWatch &amp; Resources</button>
+    <button id="navTemplates" onclick="showTab('templates')">Templates</button>
     <button id="navCareer" onclick="showTab('career')">Career Discovery</button>
-    <button onclick="showTab('calendar')">Calendar</button>
+    <button id="navCalendar" onclick="showTab('calendar')">Calendar</button>
     
     <button id="navStaff" onclick="showTab('admins')">Staff</button>
     <button onclick="showTab('settings')">Settings</button>
@@ -288,6 +292,10 @@
     </section>
 
     <section id="tab-career"><div id="cdRoot"></div></section>
+    <section id="tab-codes"><div id="codesRoot"></div></section>
+    <section id="tab-reports"><div id="reportsRoot"></div></section>
+    <section id="tab-library"><div id="libraryRoot"></div></section>
+    <section id="tab-templates"><div id="templatesRoot"></div></section>
 
     <section id="tab-calendar">
       <div class="card">
@@ -428,6 +436,7 @@
 <script src="/detailed-view.js"></script>
 <script src="/career-admin.js"></script>
 <script src="/admin-home.js"></script>
+<script src="/admin-ops.js"></script>
 <script>
 const API = '/api';
 let token = localStorage.getItem('navasetu_admin_token');
@@ -556,6 +565,10 @@ function showTab(name) {
   if (name === 'leads') loadLeads();
   if (name === 'schools') loadSchools();
   if (name === 'career') loadCareer();
+  if (name === 'codes') loadCodes();
+  if (name === 'reports') loadReports();
+  if (name === 'library') loadLibrary();
+  if (name === 'templates' && window.NSOps) NSOps.loadTemplates();
   if (name === 'orders') loadOrders();
   if (name === 'admins') loadAdmins();
   if (name === 'calendar') loadCalendar();
@@ -645,6 +658,7 @@ function jumpToLead(userId) {
 const LEAD_STATUSES = [
   { value: 'fresh_lead', label: 'New', bg: '#DBEAFE', fg: '#1E3A8A' },
   { value: 'contacted', label: 'Contacted', bg: '#FEF3C7', fg: '#92400E' },
+  { value: 'assessment_filled', label: 'Assessment filled', bg: '#FFE4C7', fg: '#9A3412' },
   { value: 'counselling_booked', label: 'Counselling booked', bg: '#E9D5FF', fg: '#6B21A8' },
   { value: 'counselled', label: 'Counselled', bg: '#CFFAFE', fg: '#155E75' },
   { value: 'plan_taken', label: 'Plan taken', bg: '#D1FAE5', fg: '#065F46' },
@@ -1399,7 +1413,7 @@ function editAdmin(admin) {
   document.getElementById('adminFormEmail').value = admin.email;
   document.getElementById('adminFormRole').value = admin.role;
   document.getElementById('adminFormPassword').value = '';
-  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = '';
+  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = ''; window._staffPhotoData = null; window._staffPhotoFile = null; { const aj = document.getElementById('adminFormPhotoAdj'); if (aj) aj.style.display = 'none'; }
   const pv = document.getElementById('adminFormPhotoPrev'); pv.style.display = 'none'; pv.src = '';
   loadStaffProfile(admin.id);
   document.getElementById('adminFormTitle').textContent = `Edit Staff Member — ${admin.full_name}`;
@@ -1414,7 +1428,7 @@ function resetAdminForm() {
   document.getElementById('adminFormEmail').value = '';
   document.getElementById('adminFormRole').value = 'platform_admin';
   document.getElementById('adminFormPassword').value = '';
-  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = '';
+  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = ''; window._staffPhotoData = null; window._staffPhotoFile = null; { const aj = document.getElementById('adminFormPhotoAdj'); if (aj) aj.style.display = 'none'; }
   document.getElementById('adminFormPhotoPrev').style.display = 'none';
   document.getElementById('adminFormTitle').textContent = 'Add Staff Member';
   document.getElementById('adminFormSubmit').textContent = 'Create Staff Member';

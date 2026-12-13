@@ -5,7 +5,7 @@
   const isAdm = () => currentAdmin && currentAdmin.role === 'platform_admin';
   const M = (p, o) => api('/master' + p, o);
   const J = (m, b) => ({ method: m, body: JSON.stringify(b) });
-  const STAGE_COL = { fresh_lead: ['#DBEAFE', '#1E3A8A'], contacted: ['#FEF3C7', '#92400E'], counselling_booked: ['#E9D5FF', '#6B21A8'], counselled: ['#CFFAFE', '#155E75'], plan_taken: ['#D1FAE5', '#065F46'], junked: ['#FCE7E9', '#9F1239'] };
+  const STAGE_COL = { fresh_lead: ['#DBEAFE', '#1E3A8A'], contacted: ['#FEF3C7', '#92400E'], assessment_filled: ['#FFE4C7', '#9A3412'], counselling_booked: ['#E9D5FF', '#6B21A8'], counselled: ['#CFFAFE', '#155E75'], plan_taken: ['#D1FAE5', '#065F46'], junked: ['#FCE7E9', '#9F1239'] };
   let meta = null, staff = [];
   const stageLabel = k => ((meta && meta.stages.find(s => s.key === k)) || {}).label || k;
   const catLabel = k => ((meta && meta.categories.find(s => s.key === k)) || {}).label || k;
@@ -61,7 +61,7 @@
   function leadsTable(rows, canTransfer, where) {
     if (!rows.length) return '<p class="muted">No leads here.</p>';
     return `<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Category</th><th>Details</th><th>Contact</th>${canTransfer ? '<th>Counsellor</th>' : ''}<th>Stage</th><th></th></tr></thead><tbody>
-    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(l.category))}</span> ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
+    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(l.category))}</span> ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
     ${canTransfer ? `<td><select class="mxfer" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === l.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td>` : ''}
     <td>${stageSel(l.stage, 'class="mstage statusSelect"')}</td>
     <td style="white-space:nowrap"><button class="btn secondary mopen" style="margin:0">Open</button>${isAdm() ? ' <button class="btn secondary danger mdel" style="margin:0">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -146,7 +146,7 @@
     const fr = new FileReader();
     fr.onerror = () => no(new Error('Could not read that file.'));
     fr.onload = () => { const img = new Image(); img.onerror = () => no(new Error('Could not read that image.')); img.onload = () => {
-      const V = 300, ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,20,40,.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
+      const V = 300, ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,20,40,.6);z-index:10050;display:flex;align-items:center;justify-content:center;padding:12px';
       ov.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px;width:360px;max-width:100%;text-align:center;font-family:inherit"><h3 style="margin:0 0 4px">Adjust photo</h3><div style="color:#5B6577;font-size:.85rem;margin-bottom:10px">Drag the photo to position it. Use the slider to zoom. The circle is what students see.</div><div id="crW" style="position:relative;width:' + V + 'px;height:' + V + 'px;margin:0 auto;overflow:hidden;background:#222;border-radius:10px;touch-action:none;cursor:grab"><canvas id="crC" width="' + V + '" height="' + V + '" style="display:block"></canvas><div style="position:absolute;inset:0;pointer-events:none;border-radius:50%;box-shadow:0 0 0 400px rgba(255,255,255,.62);border:2px solid #C8952A"></div></div><div style="margin:12px 0 4px;display:flex;gap:8px;align-items:center;justify-content:center"><span style="font-size:.8rem">Zoom</span><input type="range" id="crZ" min="100" max="300" value="100" style="width:200px"></div><div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button type="button" id="crOk" class="btn" style="margin:0">Use photo</button><button type="button" id="crNo" class="btn secondary" style="margin:0">Cancel</button></div></div>';
       document.body.appendChild(ov);
       const cv = ov.querySelector('#crC'), cx = cv.getContext('2d'), z = ov.querySelector('#crZ'), s0 = V / Math.min(img.width, img.height);
@@ -173,14 +173,21 @@
     } catch (e) { /* optional */ }
   };
   window.saveStaffProfile = async function (id, email) {
-    const title = document.getElementById('adminFormTitleTxt').value.trim(), f = document.getElementById('adminFormPhoto').files[0];
+    const title = document.getElementById('adminFormTitleTxt').value.trim(), f = window._staffPhotoData;
     if (!title && !f) return;
     if (!id) { const l = await api('/admin/admins'); const a = l.admins.find(x => String(x.email).toLowerCase() === String(email).toLowerCase()); id = a && a.id; }
     if (!id) return;
-    const body = { title }; if (f) { const ph = await shrinkImg(f); if (ph) body.photo = ph; }
-    await api('/career/admin/counsellor-profiles/' + id, J('PUT', body));
+    const body = { title }; if (f) body.photo = f;
+    await api('/career/admin/counsellor-profiles/' + id, J('PUT', body)); window._staffPhotoData = null; window._staffPhotoFile = null;
   };
-  document.addEventListener('change', e => { if (e.target && e.target.id === 'adminFormPhoto' && e.target.files[0]) { const pv = document.getElementById('adminFormPhotoPrev'); pv.src = URL.createObjectURL(e.target.files[0]); pv.style.display = ''; } });
+  // The crop opens the moment a photo is chosen, so it can be positioned before saving
+  async function cropStaffPhoto(file) {
+    const pv = document.getElementById('adminFormPhotoPrev'), inp = document.getElementById('adminFormPhoto');
+    try { const ph = await shrinkImg(file); if (!ph) { if (!window._staffPhotoData) inp.value = ''; return; } window._staffPhotoData = ph; window._staffPhotoFile = file; pv.src = ph; pv.style.display = '';
+      let adj = document.getElementById('adminFormPhotoAdj'); if (!adj) { adj = document.createElement('button'); adj.type = 'button'; adj.id = 'adminFormPhotoAdj'; adj.className = 'btn secondary'; adj.style.cssText = 'margin:0;padding:.25rem .6rem'; adj.textContent = 'Adjust photo'; adj.onclick = () => window._staffPhotoFile && cropStaffPhoto(window._staffPhotoFile); inp.parentNode.appendChild(adj); } adj.style.display = ''; }
+    catch (e) { alert(e.message); }
+  }
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'adminFormPhoto' && e.target.files[0]) cropStaffPhoto(e.target.files[0]); });
 
   /* ---------------- The lead page (all four categories) ---------------- */
   const ICON = { call: '📞', whatsapp: '💬', email: '✉️', sms: '📱', meeting: '🤝', note: '📝' };
@@ -221,7 +228,10 @@
     const rep = d.reports || {};
     host.innerHTML = css + `<div class="card"><button class="btn secondary" id="lpBack" style="margin:0 0 .75rem">← Back to leads</button>
       <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(d.category))}</span>${clientChip(d.client)}${stSel}<span class="muted">Counsellor:</span> ${coSel}
-      <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
+      <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn secondary" id="lpWa" style="margin:0">WhatsApp template</button><button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
+    ${(rep.detailed && rep.detailed.status === 'submitted') ? `<div class="card" style="border-left:4px solid #D9822B;background:#FFF7ED"><b>Assessment filled.</b> ${esc(d.name)} has submitted the detailed assessment. The report stays locked for the student until you review and approve it.
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><a class="btn secondary" style="margin:0;text-decoration:none" href="${esc(rep.detailed.preview)}" target="_blank">1. Review the report</a><button class="btn" id="lpAppr" style="margin:0">2. Approve and release</button><button class="btn secondary danger" id="lpRet" style="margin:0">Return to student</button></div><div class="muted" id="lpRM" style="margin-top:.4rem"></div></div>` : ''}
+    ${codesCard(d)}
     ${planCard(d)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start"><div>
       <div class="card"><h3 style="margin-top:0">Contact and details</h3><table style="margin:0"><tr><td class="muted" style="width:34%">Mobile</td><td>${esc(d.contact || '—')}</td></tr><tr><td class="muted">Email</td><td>${esc(d.email || '—')}</td></tr>${d.fields.map(f => `<tr><td class="muted">${esc(f[0])}</td><td>${esc(f[1])}</td></tr>`).join('')}<tr><td class="muted">Added</td><td>${d.createdAt ? day(d.createdAt) : '—'}</td></tr></table>
@@ -255,13 +265,30 @@
     $('#evGo').onclick = async () => { try { await M('/leads/' + d.key + '/events', J('POST', { title: $('#evT').value, startsAt: $('#evW').value, notes: $('#evN').value })); reload(); } catch (e) { msg('#evMsg', e.message); } };
     host.querySelectorAll('.evdel').forEach(b => b.onclick = async () => { try { await M(`/leads/${d.key}/events/${b.dataset.id}`, { method: 'DELETE' }); reload(); } catch (e) { alert(e.message); } });
     $('#lpMail').onclick = () => mailModal(d, reload);
-    host.querySelectorAll('.dlB').forEach(b => b.onclick = async () => { const row = b.closest('.dlRow'), e = host.querySelector('#dlE'); e.textContent = '';
-      try { await api('/career/admin/detailed/' + d.sessions.detailedId + '/deliverable', J('POST', { i: Number(row.dataset.i), status: row.querySelector('.dlS').value, at: row.querySelector('.dlD').value })); reload(); } catch (x) { e.textContent = x.message; } });
+    const fld = n => ((d.fields || []).find(f => f[0] === n) || [0, ''])[1];
+    const waCtx = extra => ({ parent: fld('Parent / contact'), child: d.name, class: d.classBase || '', mobile: d.contact, leadKey: d.key, ...(extra || {}) });
+    $('#lpWa').onclick = () => window.NSOps.compose({ category: 'parent', ctx: waCtx() });
+    host.querySelectorAll('.cdCopy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.c); b.textContent = 'Copied'; } catch (e) { alert(b.dataset.c); } });
+    host.querySelectorAll('.cdSend').forEach(b => b.onclick = () => window.NSOps.compose({ category: 'parent', pick: 'Send access code', ctx: waCtx({ code: b.dataset.c }) }));
+    if ($('#lpGen')) $('#lpGen').onclick = async () => { const pk = $('#lpGenPlan').value; if (!pk) { msg('#lpGenM', 'Choose the plan first.'); return; }
+      try { const r = await api('/career/admin/detailed/codes', J('POST', { mode: 'unique', count: 1, classLabel: d.classBase || '', planKey: pk, note: 'For ' + d.name + (d.contact ? ' · ' + d.contact : '') + ' [L' + d.leadId + ']' })); await reload(); window.NSOps.compose({ category: 'parent', pick: 'Send access code', ctx: waCtx({ code: r.codes[0] }) }); } catch (e) { msg('#lpGenM', e.message); } };
+    if ($('#lpAppr')) { const did = rep.detailed.id;
+      $('#lpAppr').onclick = async () => { if (!confirm('Approve and release ' + d.name + "'s report? The student's dashboard opens straight away.")) return; try { await api('/career/admin/detailed/' + did + '/review', J('POST', { action: 'approve' })); if (window.refreshReportBadge) window.refreshReportBadge(); await reload(); if (confirm('Approved. Send the "Report ready" message on WhatsApp now?')) window.NSOps.compose({ category: 'parent', pick: 'Report ready', ctx: waCtx() }); } catch (e) { msg('#lpRM', e.message); } };
+      $('#lpRet').onclick = async () => { const n = prompt('What should the student redo or check? This note is shown to the student.'); if (!n || !n.trim()) return; try { await api('/career/admin/detailed/' + did + '/review', J('POST', { action: 'return', note: n })); if (window.refreshReportBadge) window.refreshReportBadge(); reload(); } catch (e) { msg('#lpRM', e.message); } }; }
+    if ($('#dlGo')) { $('#dlGo').onclick = async () => { const e = host.querySelector('#dlE'); e.textContent = '';
+      try { await api('/career/admin/detailed/' + d.sessions.detailedId + '/deliverable', J('POST', { i: Number($('#dlPick').value), status: $('#dlSt').value, at: $('#dlDt').value })); reload(); } catch (x) { e.textContent = x.message; } };
+      host.querySelectorAll('.dlEdit').forEach(a => a.onclick = ev => { ev.preventDefault(); $('#dlPick').value = a.dataset.i; $('#dlPick').scrollIntoView({ block: 'center' }); }); }
     host.querySelectorAll('.sesR').forEach(c => c.onchange = () => { const r = c.closest('.sesRow'); r.querySelector('.sesD').disabled = r.querySelector('.sesT').disabled = !c.checked; });
     host.querySelectorAll('.sesRow').forEach(row => {
       const b = row.querySelector('.sesSave'); b.onclick = async () => { const e = host.querySelector('#sesE'); e.textContent = '';
         try { await api('/career/admin/detailed/' + d.sessions.detailedId + '/stage', J('POST', { key: row.dataset.k, status: row.querySelector('.sesS').value, at: row.querySelector('.sesD').value, slot: row.querySelector('.sesT').value, reschedule: !!(row.querySelector('.sesR') && row.querySelector('.sesR').checked) })); reload(); }
         catch (x) { e.textContent = x.message; } }; });
+  }
+  function codesCard(d) {
+    if (!d.leadId || d.category === 'school_programme') return '';
+    const cs = d.codes || [], plans = ((plansCache && plansCache.plans) || []).filter(p => !d.classBase || p.classes.includes(d.classBase));
+    return `<div class="card"><h3 style="margin-top:0">Access code</h3>${cs.length ? cs.map(x => `<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:.4rem 0"><code style="font-size:.95rem;background:#F1F3FB;padding:3px 8px;border-radius:6px">${esc(x.code)}</code><span class="muted">${esc(x.plan)}</span><span class="chip" style="background:${x.status === 'revoked' ? '#FCE7E9' : x.used ? '#D1FAE5' : '#FEF3C7'};color:${x.status === 'revoked' ? '#9F1239' : x.used ? '#065F46' : '#92400E'}">${x.status === 'revoked' ? 'revoked' : x.used ? 'used' : 'not used yet'}</span><span style="margin-left:auto;display:flex;gap:.4rem"><button class="btn secondary cdCopy" data-c="${esc(x.code)}" style="margin:0;padding:.2rem .6rem">Copy</button>${!x.used && x.status !== 'revoked' ? `<button class="btn secondary cdSend" data-c="${esc(x.code)}" style="margin:0;padding:.2rem .6rem">Send on WhatsApp</button>` : ''}</span></div>`).join('') : '<p class="muted" style="margin:0 0 .5rem">No access code issued for this student yet.</p>'}
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.6rem"><select id="lpGenPlan" style="width:auto;min-width:230px"><option value="">Choose the plan taken</option>${plans.map(p => `<option value="${p.key}">${esc(p.name)}</option>`).join('')}</select><button class="btn" id="lpGen" style="margin:0">Generate code</button><span class="muted" id="lpGenM"></span></div></div>`;
   }
   function planCard(d) {
     if (d.sessions) return sessionsCard(d.sessions, d.plan);
@@ -269,10 +296,16 @@
   }
   function sessionsCard(s, plan) {
     const stLbl = x => x === 'done' ? 'Done' : x === 'scheduled' ? 'Scheduled' : 'Not yet';
+    const MANUAL = /session|follow-up|handholding|roadmap|shortlist|decision support|profile-building|execution plan/i, dl = s.deliverables || [], man = dl.filter(x => MANUAL.test(x.text)), delivered = dl.filter(x => x.status !== 'pending' && (MANUAL.test(x.text) || x.own)), dn = dl.filter(x => x.status === 'done').length;
     return `<div class="card"><h3 style="margin-top:0">Plan progress and stages${plan ? ' · ' + esc(plan.name) : ''}</h3><p class="muted" style="margin-top:0">Mark sessions and deliverables here. The student sees them on their dashboard straight away. A confirmed session is locked; tick "Student asked to reschedule" to change it (two reschedules allowed).</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:1.25rem;align-items:start"><div><b>Stages and sessions</b>${s.journey.map(j => j.manual ? `<div class="sesRow" data-k="${j.key}" style="border-top:1px solid var(--border);padding:.6rem 0;margin-top:.4rem"><b>${esc(j.label)}</b><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4rem;margin-top:.35rem"><select class="sesS"><option value="pending" ${j.status === 'pending' ? 'selected' : ''}>Not yet</option><option value="scheduled" ${j.status === 'scheduled' ? 'selected' : ''}>Confirmed</option><option value="done" ${j.status === 'done' ? 'selected' : ''}>Done</option></select><input type="date" class="sesD" value="${esc(j.at || '')}"${j.status === 'scheduled' ? ' disabled' : ''}><select class="sesT"${j.status === 'scheduled' ? ' disabled' : ''}><option value="">Time slot</option>${SLOTS.map(x => `<option ${x === j.slot ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div style="display:flex;gap:.6rem;align-items:center;margin-top:.4rem;flex-wrap:wrap">${j.status === 'scheduled' ? `<label style="margin:0;font-weight:400"><input type="checkbox" class="sesR" style="width:auto"> Student asked to reschedule</label><span class="muted">${j.resched || 0} of 2 used. Locked until ticked.</span>` : ''}<button class="btn secondary sesSave" style="margin:0 0 0 auto">Save</button></div></div>` : `<div style="border-top:1px solid var(--border);padding:.45rem 0;margin-top:.4rem;display:flex"><span style="flex:1">${esc(j.label)}</span><span class="muted">${j.status === 'done' ? 'done (automatic)' : 'waiting (automatic)'}</span></div>`).join('')}<div class="muted" id="sesE" style="color:#b91c1c"></div></div>
-    <div><b>Plan deliverables</b>${(s.deliverables || []).map(x => `<div class="dlRow" data-i="${x.i}" style="border-top:1px solid var(--border);padding:.5rem 0;margin-top:.4rem"><div>${esc(x.text)}${x.own ? '' : ' <span class="muted">(follows its stage)</span>'}</div><div style="display:grid;grid-template-columns:1fr 1fr auto;gap:.4rem;margin-top:.3rem"><select class="dlS"><option value="pending" ${x.status === 'pending' ? 'selected' : ''}>Not yet</option><option value="scheduled" ${x.status === 'scheduled' ? 'selected' : ''}>Scheduled</option><option value="done" ${x.status === 'done' ? 'selected' : ''}>Done</option></select><input type="date" class="dlD" value="${esc(x.at || '')}"><button class="btn secondary dlB" style="margin:0">Save</button></div></div>`).join('')}<div class="muted" id="dlE" style="color:#b91c1c"></div></div></div></div>`;
+    <div><b>Plan deliverables</b> <span class="muted">${dn} of ${dl.length} done</span>
+      ${man.length ? `<div style="border:1px solid var(--border);border-radius:10px;padding:.6rem;margin-top:.5rem;background:#FBFCFF"><div class="muted" style="margin-bottom:.3rem">Update a deliverable</div><select id="dlPick" style="width:100%">${man.map(x => `<option value="${x.i}">${esc(x.text)}${x.status !== 'pending' ? ' (' + (x.status === 'done' ? 'done' : 'scheduled') + ')' : ''}</option>`).join('')}</select>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:.4rem;margin-top:.4rem"><select id="dlSt"><option value="scheduled">Scheduled</option><option value="done">Done</option><option value="pending">Not yet</option></select><input type="date" id="dlDt"><button class="btn secondary" id="dlGo" style="margin:0">Save</button></div></div>` : '<p class="muted">Nothing to update by hand for this plan. Assessment and report update by themselves.</p>'}
+      ${delivered.length ? `<div style="margin-top:.6rem"><div class="muted">Delivered or scheduled</div>${delivered.map(x => `<div style="display:flex;gap:.4rem;align-items:baseline;border-top:1px solid var(--border);padding:.3rem 0"><span>${x.status === 'done' ? '✅' : '🗓️'}</span><span style="flex:1">${esc(x.text)}${x.at ? ` <span class="muted">${esc(x.at)}</span>` : ''}</span>${MANUAL.test(x.text) ? `<a href="#" class="dlEdit" data-i="${x.i}" style="font-size:.78rem">Edit</a>` : ''}</div>`).join('')}</div>` : ''}
+      <details style="margin-top:.6rem"><summary class="muted" style="cursor:pointer">View the full plan checklist</summary>${dl.map(x => `<div style="padding:.2rem 0;font-size:.85rem">${x.status === 'done' ? '✅' : x.status === 'scheduled' ? '🗓️' : '⬜'} ${esc(x.text)}</div>`).join('')}</details>
+      <div class="muted" id="dlE" style="color:#b91c1c"></div></div></div></div>`;
   }
   function mailModal(d, reload) {
     const first = String(d.name || '').split(/\s+/)[0], me = (currentAdmin && (currentAdmin.fullName || currentAdmin.full_name)) || 'NavaSetu team';

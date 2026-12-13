@@ -10,7 +10,7 @@ import { sendLeadMail, mailConfigured } from '../utils/leadMail.js';
 import crypto from 'crypto';
 import { PLANS, planOf, journey, deliverables, SESSION_SLOTS } from '../utils/plans.js';
 
-export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
+export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['assessment_filled', 'Assessment filled'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
 export const STAGE_KEYS = STAGES.map(s => s[0]);
 const LEGACY = { new: 'fresh_lead', submitted: 'fresh_lead', interested: 'contacted', converted: 'plan_taken', 'not-interested': 'junked' };
 export const normStage = s => (STAGE_KEYS.includes(s) ? s : LEGACY[s] || 'fresh_lead');
@@ -47,6 +47,8 @@ export function createMasterRouter(pool) {
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
     // Free (registered, no plan yet) or Paid (a plan was activated with an access code); school-link students come under their school programme
     const paid = new Set((await pool.query('SELECT lead_id FROM cd_detailed WHERE plan_key IS NOT NULL OR code_id IS NOT NULL')).rows.map(r => String(r.lead_id)));
+    const waiting = new Set((await pool.query("SELECT DISTINCT lead_id FROM cd_detailed WHERE status='submitted'")).rows.map(r => String(r.lead_id)));
+    for (const l of out) l.review = l.key.startsWith('c:') && waiting.has(l.key.slice(2));
     for (const l of out) l.client = l.key.startsWith('c:') ? (l.category === 'school_programme' ? 'school' : paid.has(l.key.slice(2)) ? 'paid' : 'free') : l.key.startsWith('u:') ? 'free' : '';
     return out;
   }
@@ -164,7 +166,7 @@ export function createMasterRouter(pool) {
       if (!r || (r.assigned_to !== req.user.userId && (!l || l.assigned_to !== req.user.userId))) return res.status(404).json({ error: 'Student not found.' }); }
     await issueReset(req, res, req.params.id, 'u:' + req.params.id);
   }));
-  router.get('/plans', wrap(async (req, res) => res.json({ plans: Object.values(PLANS).map(p => ({ key: p.key, name: p.name })), slots: SESSION_SLOTS, mail: mailConfigured() })));
+  router.get('/plans', wrap(async (req, res) => res.json({ plans: Object.values(PLANS).map(p => ({ key: p.key, name: p.name, classes: p.classes })), slots: SESSION_SLOTS, mail: mailConfigured() })));
 
   router.get('/leads/:key/detail', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
@@ -183,6 +185,8 @@ export function createMasterRouter(pool) {
       Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: normStage(l.status), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id, loginUserId: l.user_id || null });
       out.fields = [['Class', l.class_label], ['School', l.school_label || l.school_name], ['Parent / contact', l.contact_name], ['Stream', l.stream], ['Source', l.source === 'school' ? 'School link' : l.source === 'manual' ? 'Added by staff' : 'Free career app']];
       if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
+      out.classBase = String(l.class_label || '').split('-')[0];
+      out.codes = (await pool.query('SELECT id, code, plan_key, status, uses, max_uses, note, created_at FROM cd_codes WHERE used_by_lead=$1 OR note LIKE $2 ORDER BY id DESC LIMIT 20', [l.id, '%[L' + l.id + ']%'])).rows.map(x => ({ id: x.id, code: x.code, plan: (planOf(x.plan_key) || {}).name || '', status: x.status, used: x.uses >= x.max_uses, createdAt: x.created_at }));
       const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1 ORDER BY id DESC LIMIT 1', [l.id])).rows[0];
       if (d) {
         out.paidDetailed = !!(d.plan_key || d.code_id);

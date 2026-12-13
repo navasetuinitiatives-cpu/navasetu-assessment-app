@@ -126,7 +126,7 @@ const AREAS = [
     subj: 'Open from any stream; psychology starts at graduation and practising roles usually need further study.', try: 'Practise listening: hear a friend out for five minutes without giving advice.' },
   { id: 'defence', name: 'Defence & Public Safety', themes: { R: .4, E: .3, S: .3 }, str: ['peo', 'org'], need: 'ANY', grp: 'ANY',
     fq: 'The defence forces, police and public safety', careers: 'Armed forces officer, police and paramilitary services, disaster management, security services',
-    subj: 'Entries open after Class 12. The Air Force and Navy wings of NDA need Physics and Maths; the Army wing accepts any stream.', try: 'Talk to a serving or retired officer, and build a regular fitness routine.' },
+    subj: 'Officer entry is open after Class 12 (NDA, and the Army Technical Entry Scheme for Physics, Chemistry and Maths students) and again after graduation (CDS, AFCAT, Technical Graduate Course, and the JAG entry after law). The Air Force and Navy wings of NDA need Physics and Maths; the Army wing accepts any stream.', try: 'Talk to a serving or retired officer, and build a regular fitness routine.' },
   { id: 'sports', name: 'Sports & Fitness', themes: { R: .6, S: .4 }, str: ['org', 'peo'], need: 'ANY', grp: 'ANY',
     fq: 'Sports, fitness and coaching', careers: 'Athlete, coach, sports scientist, sports manager, fitness trainer',
     subj: 'Open from any stream; sports science, physical education and sports management degrees exist alongside competitive sport.', try: 'Set a four-week fitness or skill goal and log your progress.' },
