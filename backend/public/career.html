@@ -623,7 +623,7 @@ async function startQuizSchool() {
     const r = await fetch('/api/career/' + (reg ? 'school-join' : 'school-login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schoolCode: S.schoolCode, name: S.name, classLabel: S.cls, section: S.section, roll: S.roll, password: pw, parentMobile: S.phone, consent: S.consent }) });
     const j = await r.json().catch(() => ({})); S.busy = false;
     if (!r.ok) return fail(j.error || 'Something went wrong. Please try again.');
-    try { localStorage.setItem(TOK, j.accessToken); } catch (e) {}
+    try { localStorage.setItem(TOK, j.accessToken); history.replaceState(null, '', location.pathname + '?resume=1'); } catch (e) {}
     S.authed = true; S.paid = true; S.err = '';
     if (!reg) return await loadMine(j.accessToken); // goes straight to where they left off
     S.consentAt = new Date().toISOString(); S.page = 0; S.step = band() === '1112' ? 'stream' : 'quiz'; render();
@@ -690,7 +690,7 @@ async function startQuiz() {
   if (!S.authed) {
     try {
       const j = await authCall('register', { email: S.email, password: pw, fullName: S.name, phoneNumber: S.phone });
-      try { localStorage.setItem(TOK, j.accessToken); } catch (e) {}
+      try { localStorage.setItem(TOK, j.accessToken); history.replaceState(null, '', location.pathname + '?resume=1'); } catch (e) {}
       S.authed = true; S.loginEmail = S.email;
       if (CONFIG.LEAD_ENDPOINT) { try { await fetch(CONFIG.LEAD_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j.accessToken }, body: JSON.stringify({ studentName: S.name, schoolName: S.school, classLabel: S.cls, stream: '', parentName: S.parent, parentPhone: S.phone, parentEmail: S.email, consentAt: new Date().toISOString(), topAreas: [], scores: {}, answers: {} }) }); } catch (e) { /* the lead is saved again when the snapshot ends */ } } // the lead is captured at registration, as a free lead
       try { await fetch('/api/auth/demographics', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j.accessToken }, body: JSON.stringify({ institution: S.school, institutionType: 'School' }) }); } catch (e) {}
@@ -707,7 +707,7 @@ async function doLogin() {
   if (!em || !pw) return fail('Please enter your registered email or mobile number, and your password.');
   try {
     const j = await authCall('../career/login', { id: em, password: pw });
-    try { localStorage.setItem(TOK, j.accessToken); } catch (e) {}
+    try { localStorage.setItem(TOK, j.accessToken); history.replaceState(null, '', location.pathname + '?resume=1'); } catch (e) {}
     S.authed = true; S.loginEmail = em; S.err = '';
     await loadMine(j.accessToken, j.user && j.user.fullName);
   } catch (e) { fail(e.message); }
@@ -833,7 +833,7 @@ document.addEventListener('click', e => {
     } catch (e) { S.step = 'bad'; S.err = e.message; return render(); }
   }
   const code = (new URLSearchParams(location.search).get('school') || '').trim().toUpperCase();
-  if (!code) { let tk = null; try { tk = localStorage.getItem(TOK); } catch (e) {} if (tk) { try { S.authed = true; return await loadMine(tk); } catch (e) { S.authed = false; try { localStorage.removeItem(TOK); } catch (x) {} } } return render(); }
+  if (!code) { let tk = null; try { tk = localStorage.getItem(TOK); } catch (e) {} const resume = new URLSearchParams(location.search).get('resume') === '1'; if (tk && !resume) { try { localStorage.removeItem(TOK); } catch (e) {} tk = null; } /* a shared link always opens the registration / login page, never a previous student's session */ if (tk) { try { S.authed = true; return await loadMine(tk); } catch (e) { S.authed = false; try { localStorage.removeItem(TOK); } catch (x) {} } } return render(); }
   S.mode = 'school'; S.schoolCode = code; S.step = 'loading'; const bd = document.querySelector('header.top .demo'); if (bd) bd.textContent = 'School assessment'; render();
   try {
     const r = await fetch('/api/career/school/' + encodeURIComponent(code)); const j = await r.json().catch(() => ({}));
