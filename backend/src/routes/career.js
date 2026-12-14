@@ -19,6 +19,13 @@ import { freeStatus } from '../utils/detailed.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: children copy these by hand
 const newCode = n => Array.from(crypto.randomBytes(n), b => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+const STOP = new Set(['THE', 'OF', 'AND', 'SCHOOL', 'PUBLIC', 'SR', 'SENIOR', 'SECONDARY', 'SEC', 'HIGH', 'INTERNATIONAL', 'VIDYALAYA']);
+// a short school code that looks like the name: Sanskriti -> SANS, Army Public School Dhaula Kuan -> ARMY, APS Dhaula Kuan -> APSDK
+const codeFromName = name => {
+  const w = String(name || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean), k = w.filter(x => !STOP.has(x)), words = k.length ? k : w;
+  if (!words.length) return '';
+  const f = words[0]; return (f.length <= 4 ? f + words.slice(1).map(x => x[0]).join('') : f.slice(0, 4)).slice(0, 8);
+};
 const s = (v, n) => String(v == null ? '' : v).slice(0, n);
 const csvCell = v => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 const toCsv = (head, rows) => '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
@@ -196,7 +203,8 @@ export function createCareerRouter(pool) {
   router.post('/admin/schools', adminOnly, wrap(async (req, res) => {
     const b = req.body || {}, name = s(b.name, 100).trim();
     if (name.length < 3) return fail(res, 400, 'School name is required.');
-    const code = s(b.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '') || newCode(5);
+    let code = s(b.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!code) { const base = codeFromName(name) || newCode(4); code = base; for (let n = 2; n < 50 && (code === 'IND' || (await pool.query('SELECT 1 FROM cd_schools WHERE code=$1', [code])).rows.length); n++) code = base + n; }
     if (code === 'IND') return fail(res, 400, 'IND is kept for students who join on their own. Please choose another school code.');
     const fee = cleanFee(b.feePerStudent);
     try {
@@ -213,6 +221,19 @@ export function createCareerRouter(pool) {
     const isOpen = b.isOpen === undefined ? cur.is_open : !!b.isOpen;
     if (isOpen && !consentAt) return fail(res, 400, "Record the school's parental-consent confirmation before opening the activity.");
     const fee = b.feePerStudent === undefined ? cur.fee_per_student : cleanFee(b.feePerStudent);
+    if (b.code !== undefined) {
+      const nc = s(b.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (nc.length < 2) return fail(res, 400, 'Enter a school code of 2 to 12 letters or digits.');
+      if (nc === 'IND') return fail(res, 400, 'IND is kept for students who join on their own. Please choose another school code.');
+      if (nc !== cur.code) {
+        if ((await pool.query('SELECT 1 FROM cd_schools WHERE code=$1', [nc])).rows.length) return fail(res, 409, 'That school code is already used.');
+        await pool.query('UPDATE cd_schools SET code=$1 WHERE id=$2', [nc, id]);
+        // student IDs of this school follow the new code
+        const old = 'NS-' + cur.code + '-';
+        for (const l of (await pool.query('SELECT id, student_code FROM cd_leads WHERE school_id=$1', [id])).rows) if (l.student_code && l.student_code.startsWith(old)) await pool.query('UPDATE cd_leads SET student_code=$1 WHERE id=$2', ['NS-' + nc + '-' + l.student_code.slice(old.length), l.id]);
+        await pool.query('UPDATE cd_id_seq SET prefix=$1 WHERE prefix=$2', ['NS-' + nc, 'NS-' + cur.code]).catch(() => {});
+      }
+    }
     const r = await pool.query('UPDATE cd_schools SET name=$1, city=$2, headcount=$3, is_open=$4, consent_by=$5, consent_at=$6, consent_note=$7, fee_per_student=$9 WHERE id=$8 RETURNING *',
       [b.name ? s(b.name, 100) : cur.name, b.city === undefined ? cur.city : s(b.city, 60), JSON.stringify(b.headcount ? cleanHead(b.headcount) : cur.headcount), isOpen, consentBy, consentAt, consentNote, id, fee]);
     res.json({ school: schoolOut(r.rows[0]) });

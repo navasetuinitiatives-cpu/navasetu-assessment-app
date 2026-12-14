@@ -189,15 +189,15 @@ export function createMasterRouter(pool) {
       if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
       out.classBase = String(l.class_label || '').split('-')[0];
       out.studentCode = l.student_code || ''; out.registeredAt = l.created_at; out.regClass = l.reg_class || l.class_label || ''; out.schoolOrigin = !!l.school_id; out.schoolId = l.school_id || null; out.schoolCode = '';
-      if (l.school_id) { const sc2 = (await pool.query('SELECT code, fee_per_student FROM cd_schools WHERE id=$1', [l.school_id])).rows[0]; if (sc2) { out.schoolCode = sc2.code; out.schoolFee = sc2.fee_per_student == null ? null : Number(sc2.fee_per_student); } }
+      if (l.school_id) { const sc2 = (await pool.query('SELECT code, fee_per_student FROM cd_schools WHERE id=$1', [l.school_id])).rows[0]; if (sc2) { out.schoolCode = sc2.code; if (!isC(req)) out.schoolFee = sc2.fee_per_student == null ? null : Number(sc2.fee_per_student); } }
       out.accessFlags = { closed: !!l.access_closed_at, until: l.access_until || '', hold: !!l.retention_hold, dormant: !!l.dormant_at, purged: !!l.purged_at };
-      out.txns = (await pool.query('SELECT id, txn_date, kind, plan_key, amount, mode, reference, jv_no, invoice_no, note, file_name, recorded_by_name FROM cd_transactions WHERE lead_id=$1 ORDER BY txn_date DESC, id DESC', [l.id])).rows.map(t => ({ id: t.id, date: t.txn_date, kind: t.kind, plan: t.plan_key && PLANS[t.plan_key] ? PLANS[t.plan_key].name : '', amount: Number(t.amount), mode: t.mode || '', reference: t.reference || '', jvNo: t.jv_no || '', invoiceNo: t.invoice_no || '', note: t.note || '', hasFile: !!t.file_name, fileName: t.file_name || '', by: t.recorded_by_name || '' }));
+      if (!isC(req)) out.txns = (await pool.query('SELECT id, txn_date, kind, plan_key, amount, mode, reference, jv_no, invoice_no, note, file_name, recorded_by_name FROM cd_transactions WHERE lead_id=$1 ORDER BY txn_date DESC, id DESC', [l.id])).rows.map(t => ({ id: t.id, date: t.txn_date, kind: t.kind, plan: t.plan_key && PLANS[t.plan_key] ? PLANS[t.plan_key].name : '', amount: Number(t.amount), mode: t.mode || '', reference: t.reference || '', jvNo: t.jv_no || '', invoiceNo: t.invoice_no || '', note: t.note || '', hasFile: !!t.file_name, fileName: t.file_name || '', by: t.recorded_by_name || '' }));
       out.codes = (await pool.query('SELECT id, code, plan_key, status, uses, max_uses, note, created_at FROM cd_codes WHERE used_by_lead=$1 OR note LIKE $2 ORDER BY id DESC LIMIT 20', [l.id, '%[L' + l.id + ']%'])).rows.map(x => ({ id: x.id, code: x.code, plan: (planOf(x.plan_key) || {}).name || '', status: x.status, used: x.uses >= x.max_uses, createdAt: x.created_at }));
       const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1 ORDER BY id DESC LIMIT 1', [l.id])).rows[0];
       if (d) {
         out.paidDetailed = !!((d.plan_key && !/-SCHOOL$/.test(d.plan_key)) || d.code_id);
         const plan = planOf(d.plan_key); out.reports.detailed = { id: d.id, status: d.status, preview: ['approved', 'submitted'].includes(d.status) ? '/premium.html?preview=' + d.id : '' };
-        if (plan) { out.access = accessState({ lead: l, detailed: d, plan, now: new Date() }); out.quote = await upgradeQuote(pool, l, d); }
+        if (plan) { out.access = accessState({ lead: l, detailed: d, plan, now: new Date() }); if (!isC(req)) out.quote = await upgradeQuote(pool, l, d); }
         if (plan) { out.plan = { key: plan.key, name: plan.name, level: plan.level, school: plan.level === 'School' }; out.sessions = { detailedId: d.id, status: d.status, journey: journey(plan, d.status, d.stages || {}), deliverables: deliverables(plan, d.status, d.stages || {}) }; }
       }
     }
