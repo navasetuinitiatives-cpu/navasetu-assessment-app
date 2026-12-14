@@ -1,4 +1,4 @@
-// Career Discovery: free Class VIII-XII student activity + staff back-office.
+// Learning Curve: free Class VIII-XII student activity + staff back-office.
 // Mounted at /api/career. Built as a factory so it can be tested against an in-memory Postgres.
 import { needDeletePw } from '../utils/deletePw.js';
 import express from 'express';

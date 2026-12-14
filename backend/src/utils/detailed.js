@@ -12,7 +12,7 @@ const level = v => (v >= 75 ? 'Very High' : v >= 60 ? 'High' : v >= 40 ? 'Averag
 const lvNum = l => ({ 'Very High': 3, High: 2, Average: 1, Low: 0 }[l]);
 
 // ---- Two-part design -------------------------------------------------------------------------------------------------
-// Part A = the free Career Discovery questionnaire (every student answers it first). Part B = the extra questions below.
+// Part A = the free Learning Curve questionnaire (every student answers it first). Part B = the extra questions below.
 // The detailed report scores A + B together, so nothing is asked twice and each scale still rests on the same number of items
 // as a fresh long questionnaire would (8 interest items per theme for XI-XII, 6 for VIII-X; 4 per work value; 3 per skill; 12 learning).
 export const FREE_MOT = { creativity: 'creativity', helping: 'social', independence: 'independence', stability: 'structure', challenge: 'pace' }; // free id -> detailed id

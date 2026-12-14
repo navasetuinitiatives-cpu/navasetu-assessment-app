@@ -1,4 +1,4 @@
-/* NavaSetu Career Discovery - shared content + scoring engine (UMD: browser global `Engine`, Node require).
+/* NavaSetu Learning Curve - shared content + scoring engine (UMD: browser global `Engine`, Node require).
    Used by BOTH the student app and the server, so scores computed in the browser and on the server are identical. */
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.Engine = factory(); })(typeof self !== 'undefined' ? self : this, function () {
 'use strict';

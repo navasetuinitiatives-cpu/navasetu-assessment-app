@@ -68,7 +68,7 @@ const limiter = rateLimit({
   max: 100, // limit each IP to 100 requests per windowMs
   message: 'Too many requests from this IP, please try again later.'
 });
-// The Career Discovery school activity has ~2,000 students sharing ONE school IP, so it
+// The Learning Curve school activity has ~2,000 students sharing ONE school IP, so it
 // is exempt from this 100-per-15-min limit; routes/career.js has its own, much higher, guards.
 app.use('/api/', (req, res, next) => (req.path.startsWith('/career/') ? next() : limiter(req, res, next)));
 

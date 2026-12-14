@@ -8,7 +8,7 @@ async function reportToXlsx(r, brand) {
   const sup = v => (v == null ? 'fewer than ' + r.minGroup : v);
 
   let ws = wb.addWorksheet('Summary');
-  ws.columns = [{ header: r.school.name + ' · Career Discovery report' + (brand.orgName ? ' · ' + brand.orgName : ''), key: 'a', width: 110 }];
+  ws.columns = [{ header: r.school.name + ' · Learning Curve report' + (brand.orgName ? ' · ' + brand.orgName : ''), key: 'a', width: 110 }];
   head(ws);
   if (brand.logo && brand.logo.mime !== 'image/webp') { // the logo goes in the top-right of the Summary sheet
     const buf = Buffer.from(brand.logo.b64, 'base64'), sz = imageSize(buf, brand.logo.mime), h = 44, w = Math.min(240, Math.round(h * sz.w / sz.h));

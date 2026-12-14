@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NavaSetu Career Discovery · Student Demo</title>
+<title>NavaSetu Learning Curve · Student Demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -217,7 +217,7 @@ function viewIntro() {
         : 'I understand all answers stay on this device and are not sent anywhere.'}</span></label>`;
   return `
   <div class="card hero">
-    <h1>Career Discovery <span class="gold">for Class VIII–XII</span></h1>
+    <h1>Learning Curve <span class="gold">for Class VIII–XII</span></h1>
     <p style="margin-top:8px">A free, 10–12 minute snapshot of your interests, motivators, learning style and the career areas that fit you. No right or wrong answers, and nothing is marked.</p>
   </div>
   <div class="card">
@@ -258,7 +258,7 @@ function viewIntroSchool() {
   return `
   <div class="card hero">
     <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">${esc(S.schoolName)}</p>
-    <h1>Career Discovery <span class="gold">&amp; Detailed Career Report</span></h1>
+    <h1>Learning Curve <span class="gold">&amp; Detailed Career Report</span></h1>
     <p style="margin-top:8px">Your school has arranged a full career assessment for you: your interests, personality, what matters to you, how you learn and your strengths. It takes about 40 minutes, and you can stop and continue later. There are no right or wrong answers. Answer for yourself, not for what others expect.</p>
   </div>
   <div class="card">
@@ -411,7 +411,7 @@ function planCard() {
 }
 
 const DEFAULT_COUNSELLOR = { name: 'Dr Vibhuti Jasrotia', title: 'Career Counsellor, NavaSetu', photo: '' };
-const PLAN = ['Finish Career Discovery', 'Read your top 3 career paths', 'Talk to your counsellor', 'Shortlist 3 colleges or courses'];
+const PLAN = ['Finish Learning Curve', 'Read your top 3 career paths', 'Talk to your counsellor', 'Shortlist 3 colleges or courses'];
 function planState() { try { return JSON.parse(localStorage.getItem('ns_plan_' + (S.loginEmail || S.name)) || '[]'); } catch (e) { return []; } }
 function viewDash() {
   const R = compute(), top3 = R.rows.filter(r => r.open).slice(0, 3), C = S.counsellor || DEFAULT_COUNSELLOR, first = esc(String(S.name).split(' ')[0]);
@@ -423,7 +423,7 @@ function viewDash() {
     <div class="pnl hero"><div>
       <div class="eyebrow">Welcome back</div>
       <h2>${first}, your future has a <em>direction</em> now</h2>
-      <p class="small" style="margin:8px 0 14px">Class ${esc(S.cls)}${S.school ? ' &middot; ' + esc(S.school) : ''} &middot; Career Discovery complete</p>
+      <p class="small" style="margin:8px 0 14px">Class ${esc(S.cls)}${S.school ? ' &middot; ' + esc(S.school) : ''} &middot; Learning Curve complete</p>
       <button class="gbtn" data-nav="report">Open my career report</button></div>
       <svg width="124" height="124" viewBox="0 0 120 120" role="img" aria-label="Profile 100 percent complete"><circle cx="60" cy="60" r="48" fill="none" stroke="#2a3366" stroke-width="9"/><circle cx="60" cy="60" r="48" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-dasharray="302" transform="rotate(-90 60 60)"/><text x="60" y="58" text-anchor="middle" font-size="22" font-weight="500" fill="#fff">100%</text><text x="60" y="76" text-anchor="middle" font-size="11" fill="#8d96c0">complete</text></svg>
     </div>
@@ -450,7 +450,7 @@ function viewResult() {
   const L = LEARN_TXT[R.lead[0]];
   const strTop = Object.entries(R.str).sort((x, y) => y[1] - x[1]).slice(0, 3);
   const checked = Object.keys(S.ans).some(k => k.indexOf('o_') === 0);
-  const summary = `NavaSetu Career Discovery snapshot for ${S.name} (Class ${S.cls}). Top interests: ${themes.map(([t]) => THEMES[t].name).join(', ')}. Career areas to explore: ${top5.slice(0, 3).map(r => r.a.name).join(', ')}. ${CONFIG.SITE}`;
+  const summary = `NavaSetu Learning Curve snapshot for ${S.name} (Class ${S.cls}). Top interests: ${themes.map(([t]) => THEMES[t].name).join(', ')}. Career areas to explore: ${top5.slice(0, 3).map(r => r.a.name).join(', ')}. ${CONFIG.SITE}`;
   const lab = r => r.score >= 70 ? ['Strong', 's'] : r.score >= 55 ? ['Good', 'g'] : ['Worth exploring', 'w'];
   return `
   ${S.info && S.authed ? `<div class="card noprint" style="border-color:#e8c36a;background:#fffbea"><p style="margin:0">${esc(S.info)}</p></div>` : ''}
@@ -502,8 +502,8 @@ function viewResultFull() {
   const L = LEARN_TXT[R.lead[0]];
   const strRank = Object.entries(R.str).sort((x, y) => y[1] - x[1]);
 
-  const summary = `NavaSetu Career Discovery snapshot for ${S.name} (Class ${S.cls}). Top interests: ${top3Themes.map(([t]) => THEMES[t].name).join(', ')}. Career areas to explore: ${top3.map(r => r.a.name).join(', ')}. Try the free demo: ${CONFIG.SITE}`;
-  const waMsg = `Hello NavaSetu, I tried the Career Discovery demo for ${S.name} (Class ${S.cls}). Top career areas: ${top3.map(r => r.a.name).join(', ')}. We would like to know more about the full career assessment.`;
+  const summary = `NavaSetu Learning Curve snapshot for ${S.name} (Class ${S.cls}). Top interests: ${top3Themes.map(([t]) => THEMES[t].name).join(', ')}. Career areas to explore: ${top3.map(r => r.a.name).join(', ')}. Try the free demo: ${CONFIG.SITE}`;
+  const waMsg = `Hello NavaSetu, I tried the Learning Curve demo for ${S.name} (Class ${S.cls}). Top career areas: ${top3.map(r => r.a.name).join(', ')}. We would like to know more about the full career assessment.`;
 
   const stepsBy = {
     VIII: ['Treat this year as exploring, not deciding: try the "Try this week" ideas below.', 'Notice which activities make you lose track of time, and note them down.', 'Keep your basics strong in Maths, Science and languages, since they keep every option open.'],
@@ -525,7 +525,7 @@ function viewResultFull() {
   return `
   ${S.info && S.authed && !S.review ? `<div class="card noprint" style="border-color:#e8c36a;background:#fffbea"><p style="margin:0">${esc(S.info)}</p></div>` : ''}
   <div class="card hero">
-    <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Career Discovery snapshot · ${S.review ? 'staff view' : S.mode === 'school' ? esc(S.schoolName) : 'free demo'}</p>
+    <p class="small gold" style="letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Learning Curve snapshot · ${S.review ? 'staff view' : S.mode === 'school' ? esc(S.schoolName) : 'free demo'}</p>
     <h1>${esc(S.name)}</h1>
     <p style="margin-top:6px">Class ${esc(S.cls)}${b === '1112' ? ' · ' + esc(STREAM_NAME[S.stream]) : ''} · ${esc(date)}</p>
     <p class="small" style="margin:8px 0 0">Based on your answers to ${totalQuestions()} questions. It shows where to explore next; it is not a prediction or a decision.</p>

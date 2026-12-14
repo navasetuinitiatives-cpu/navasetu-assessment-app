@@ -313,7 +313,7 @@ CREATE TABLE IF NOT EXISTS cd_leads (
   assigned_to UUID REFERENCES users(id) ON DELETE SET NULL
 );
 
--- Career Discovery: keep the student's answers with the lead so staff can open the report
+-- Learning Curve: keep the student's answers with the lead so staff can open the report
 ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS answers JSONB;
 
 ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS school_name TEXT;
@@ -405,3 +405,5 @@ CREATE TABLE IF NOT EXISTS cd_upgrades (
 CREATE TABLE IF NOT EXISTS cd_archive (lead_id BIGINT PRIMARY KEY, payload TEXT NOT NULL, archived_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS cd_purge_log (id SERIAL PRIMARY KEY, lead_id BIGINT, student_code TEXT, kind TEXT, at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 ALTER TABLE cd_school_leads ADD COLUMN IF NOT EXISTS contacts JSONB NOT NULL DEFAULT '[]';
+
+CREATE TABLE IF NOT EXISTS cd_price_items (id SERIAL PRIMARY KEY, name TEXT NOT NULL, applies TEXT, price INTEGER NOT NULL, note TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
