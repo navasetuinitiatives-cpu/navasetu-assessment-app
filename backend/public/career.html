@@ -109,6 +109,12 @@ input:focus,select:focus{outline:2px solid var(--gold);border-color:var(--gold)}
 .area{border-left:4px solid var(--gold);padding-left:14px;margin:16px 0}
 .area h3 span{font:500 .8rem var(--sans);margin-left:8px}
 .kv{font-size:.88rem;margin:.3em 0}.kv b{color:var(--navy)}
+.area.g{border-left-color:#1f7a55}.area.r{border-left-color:#9aa1b0}
+.fit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.fit div{background:#faf7ec;border-radius:9px;padding:7px 9px;font-size:.8rem}.fit b{display:block;font-size:.66rem;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+@media(max-width:560px){.fit{grid-template-columns:1fr}}
+.meter.w{grid-template-columns:130px 1fr 112px}@media(max-width:560px){.meter.w{grid-template-columns:100px 1fr 100px}}
+.gaptbl{width:100%;border-collapse:collapse;font-size:.85rem}.gaptbl td,.gaptbl th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}.gaptbl th{color:var(--navy);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+.staffp{border:2px solid var(--navy);background:#eef2fb}
 .lock{position:relative;background:linear-gradient(160deg,#101640,var(--navy));color:#e8eaff;border:0}
 .lock h2,.lock h3{color:var(--gold)}
 .lock ul{list-style:none;padding:0;margin:10px 0}
@@ -157,7 +163,7 @@ const CONFIG = {
 };
 
 /* ====================== CONTENT (shared with the server: engine.js) ====================== */
-const { OBJ, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES, pct, openFor } = Engine;
+const { OBJ, SUBJ, COMF, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES, pct, openFor } = Engine;
 
 /* ====================== STATE ====================== */
 // In-memory only (no localStorage): works from file:// and inside WhatsApp / in-app browsers.
@@ -177,7 +183,8 @@ function buildPages() {
   pages.push({ title: 'What matters to you?', intro: 'When you think of your future work, how important is each of these?', items: MOTIV.map(([id, t]) => ({ id: 'm_' + id, t, o: OPT.imp })) });
   pages.push({ title: 'How do you learn?', intro: 'Pick the one that sounds most like you.', items: LEARN.map(([id, t, o]) => ({ id: 'l_' + id, t, o: o.map(([k, l]) => [l, k]), stack: true })) });
   pages.push({ title: 'Your strengths', intro: 'How comfortable are you with…  (This is how you see yourself today. It is not a test, and it can grow.)', items: STRENGTH.map(([id, , t]) => ({ id: 's_' + id, t, o: OPT.comf })) });
-  pages.push({ title: 'Four quick checks', intro: 'Short questions, no marks and no pressure. They help us read your strengths more accurately. Rough work on paper is fine.', items: OBJ.map(([id, q, o]) => ({ id: 'o_' + id, t: q, o: o.map((x, i) => [x, i]), stack: true })) });
+  pages.push({ title: 'Eight quick checks', intro: 'Short questions, no marks and no pressure. They help us read your strengths more accurately. Rough work on paper is fine.', items: OBJ.map(([id, q, o]) => ({ id: 'o_' + id, t: q, o: o.map((x, i) => [x, i]), stack: true })) });
+  pages.push({ title: 'Your school subjects', intro: 'How comfortable are you in each subject right now? Answer for yourself, not for your marks.', items: (SUBJ[band() === '810' ? '810' : S.stream] || []).map(([id, t]) => ({ id: 'u_' + id, t, o: OPT.comf })) });
   const key = band() === '810' ? '810' : S.stream;
   pages.push({ title: 'Careers you are curious about', intro: 'How curious are you about careers in…', items: FIELDS[key].map(id => ({ id: 'f_' + id, t: AREA[id].fq, o: OPT.cur })) });
   return pages;
@@ -218,7 +225,7 @@ function viewIntro() {
   return `
   <div class="card hero">
     <h1>Learning Curve <span class="gold">for Class VIII–XII</span></h1>
-    <p style="margin-top:8px">A free, 10–12 minute snapshot of your interests, motivators, learning style and the career areas that fit you. No right or wrong answers, and nothing is marked.</p>
+    <p style="margin-top:8px">A free, 12–15 minute snapshot of your interests, motivators, learning style and the career areas that fit you. No right or wrong answers, and nothing is marked.</p>
   </div>
   <div class="card">
     <div class="actions" style="margin-bottom:10px"><button class="btn${reg ? '' : ' ghost'}" id="tabreg">New student: register</button><button class="btn${reg ? ' ghost' : ''}" id="tablogin">Already registered: log in</button></div>
@@ -362,6 +369,60 @@ const compute = () => Engine.compute(S.ans, band(), S.stream);
 
 /* ====================== RESULT ====================== */
 const band3 = p => p >= 70 ? ['Strong match', 's'] : p >= 55 ? ['Good match', 'g'] : ['Worth exploring', 'w'];
+const VT = { g: ['Strong fit', 's'], a: ['Promising', 'g'], r: ['Interest only', 'w'] };
+const capF = s => s.charAt(0).toUpperCase() + s.slice(1);
+// One career area, checked three ways. 'full' (staff view) adds what the work demands, the route, a common myth and something to try.
+function areaCard(r, i, full) {
+  const [lab, c] = VT[r.ev.verdict];
+  return `<div class="area ${r.ev.verdict}"><h3>${i}. ${esc(r.a.name)}<span class="tag ${c}">${lab}</span></h3>
+    <div class="fit"><div><b>Interest</b>${esc(r.ev.interest)}</div><div><b>Skills evidence</b>${esc(r.ev.skills)}</div><div><b>Subjects</b>${esc(r.ev.subjects)}. ${esc(r.ev.need)}</div></div>
+    <div class="kv">${esc(r.a.what)}</div>
+    <div class="kv muted"><b>Still open:</b> ${esc(r.a.open)}${r.ev.verdict === 'r' ? ' This rests on interest so far, so test it before planning around it.' : ''}</div>
+    ${full ? `<div class="kv"><b>What it demands:</b> ${esc(r.a.dem)}</div><div class="kv"><b>How you get there:</b> ${esc(Engine.subjFor(r.a, S.stream))}</div><div class="kv"><b>Common myth:</b> ${esc(r.a.myth)}</div><div class="kv"><b>Try this week:</b> ${esc(r.a.try)}</div>` : ''}</div>`;
+}
+const areaRow = (r, i) => `<div class="arow"><span>${i}. ${esc(r.a.name)}</span><span class="tag ${VT[r.ev.verdict][1]}">${VT[r.ev.verdict][0]}</span></div>`;
+// Health-related routes for a Class XI-XII child whose subjects close the health area: only routes that ARE open are named.
+function healthNote(R) {
+  if (band() !== '1112') return '';
+  const h = R.rows.find(r => r.a.id === 'health');
+  if (!h || h.open || h.ev.interest !== 'High') return '';
+  const alt = S.stream === 'PCM' ? 'biomedical engineering and health-tech, pharmacy (many colleges accept Maths students) and hospital management' : 'hospital and healthcare management, and psychology and counselling';
+  return `<div class="note" style="margin-top:8px"><b>Interested in health-related work?</b> Routes open to you with your subjects include ${alt}.</div>`;
+}
+function strengthsCard(R) {
+  const nm = k => STRENGTH.find(s => s[0] === k)[1];
+  const ck = ['num', 'log', 'ver', 'spa'].filter(k => R.chk[k].n > 0);
+  if (!ck.length) return `<div class="card"><h2>Your strengths</h2><div class="chips">${Object.entries(R.str).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k]) => `<span>${esc(nm(k))}</span>`).join('')}</div><p class="small muted" style="margin:6px 0 0">These are self-ratings. The detailed report measures skills directly.</p></div>`;
+  const low = ck.filter(k => R.selfStr[k] - (R.chk[k].c / R.chk[k].n) * 100 >= 30).map(k => nm(k).toLowerCase());
+  return `<div class="card"><h2>Your strengths: said and checked</h2>
+    ${ck.map(k => `<div class="meter w"><span>${esc(nm(k))}: you said ${R.selfStr[k]}%</span><div class="bar soft"><i style="width:${Math.round(R.chk[k].c / R.chk[k].n * 100)}%"></i></div><b style="font-size:.78rem">Checked ${R.chk[k].c} of ${R.chk[k].n}</b></div>`).join('')}
+    <p class="small muted" style="margin:6px 0 0">${low.length ? 'Where the check is lower than your rating (' + low.join(', ') + '), that skill is worth practising. ' : ''}People skills and planning are self-rated only.</p></div>`;
+}
+function subjectsCard(R) {
+  const items = Object.values(R.subj); if (!items.length) return '';
+  return `<div class="card"><h2>School subjects: where you are comfortable</h2>${items.map(x => `<div class="meter w"><span>${esc(x.name)}</span><div class="bar soft"><i style="width:${Math.round(x.v / 3 * 100)}%"></i></div><b style="font-size:.78rem">${esc(capF(COMF[x.v]))}</b></div>`).join('')}</div>`;
+}
+
+// Typical entrance routes by stream (staff view, Class XI-XII). Windows are usual ones and change each year; always confirm on the official site.
+const EXAMS = {
+  PCM: [['BTech / BE', 'JEE Main, JEE Advanced (IITs), BITSAT, state CETs', 'JEE Main Jan and Apr; Advanced May'], ['BArch', 'NATA or JEE Main Paper 2', 'NATA Apr-Jun, more than one attempt'], ['BSc (Computer Science, Data Science, Physics, Maths), BCA', 'CUET-UG or university tests', 'CUET usually May'], ['BDes', 'UCEED, NID DAT, NIFT', 'UCEED usually Jan'], ['NDA (Army, Navy, Air Force)', 'UPSC NDA', 'Apr and Sep'], ['Merchant Navy', 'IMU CET, JEE Main (for BTech Marine)', 'IMU CET usually May']],
+  PCB: [['MBBS, BDS, BAMS, BHMS, BVSc', 'NEET-UG', 'NEET usually May'], ['BSc Nursing, BPT, allied health', 'State or university entrances; some states use NEET scores', 'Varies by state'], ['BPharm', 'State CETs or university tests', 'Varies by state'], ['BSc (Biotechnology, Life Sciences, Forensic, Agriculture)', 'CUET-UG, ICAR or state tests', 'CUET usually May'], ['BA / BSc Psychology', 'CUET-UG or university tests', 'CUET usually May'], ['NDA (Army wing)', 'UPSC NDA', 'Apr and Sep']],
+  PCMB: [['BTech / BE', 'JEE Main, JEE Advanced (IITs), BITSAT, state CETs', 'JEE Main Jan and Apr; Advanced May'], ['MBBS, BDS, BAMS, BHMS, BVSc', 'NEET-UG', 'NEET usually May'], ['BPharm, BSc Nursing, allied health', 'State or university entrances', 'Varies by state'], ['BSc (Biotechnology, Life Sciences, Computer Science, Maths)', 'CUET-UG or university tests', 'CUET usually May'], ['BArch', 'NATA or JEE Main Paper 2', 'NATA Apr-Jun'], ['NDA (Army, Navy, Air Force)', 'UPSC NDA', 'Apr and Sep']],
+  COMM: [['CA', 'CA Foundation (ICAI)', 'Held several times a year'], ['Company Secretary / Cost Accounting', 'CSEET (ICSI) / CMA Foundation (ICMAI)', 'Several windows a year / twice a year'], ['BBA, BMS, BCom, BA Economics', 'CUET-UG, IPMAT, university tests', 'CUET usually May'], ['Law (BA LLB, BBA LLB)', 'CLAT, AILET and other law tests', 'CLAT usually December'], ['Hotel management', 'NCHM JEE', 'Usually Apr-May'], ['NDA (Army wing)', 'UPSC NDA', 'Apr and Sep']],
+  COM: [['CA', 'CA Foundation (ICAI)', 'Held several times a year'], ['Company Secretary / Cost Accounting', 'CSEET (ICSI) / CMA Foundation (ICMAI)', 'Several windows a year / twice a year'], ['BBA, BMS, BCom, BA', 'CUET-UG or university tests', 'CUET usually May'], ['Law (BA LLB, BBA LLB)', 'CLAT, AILET and other law tests', 'CLAT usually December'], ['Hotel management', 'NCHM JEE', 'Usually Apr-May'], ['NDA (Army wing)', 'UPSC NDA', 'Apr and Sep']],
+  ARTS: [['Law (BA LLB)', 'CLAT, AILET and other law tests', 'CLAT usually December'], ['BA programmes (Psychology, Economics, English, History and others)', 'CUET-UG or university tests', 'CUET usually May'], ['BDes', 'UCEED, NID DAT, NIFT', 'UCEED usually Jan'], ['Journalism and mass communication', 'IIMC and university entrance tests', 'Varies'], ['Teacher education (integrated)', 'NCET for ITEP', 'Usually Apr-May'], ['NDA (Army wing)', 'UPSC NDA', 'Apr and Sep']]
+};
+const examTable = () => { const rows = EXAMS[S.stream]; if (!rows) return ''; return `<div class="card"><h2>Course and exam shortlist</h2><table class="gaptbl"><tr><th>Course</th><th>Entrance</th><th>Usual window</th></tr>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</table><p class="small muted" style="margin:8px 0 0">Apply to 8-10 courses in three tiers: a few ambitious, a few that match your marks, a few safe. Dates and eligibility change every year, so confirm on the official website.</p></div>`; };
+const streamTable = () => `<div class="card"><h2>What each stream keeps open and closes</h2><table class="gaptbl"><tr><th>Stream</th><th>Keeps open</th><th>Closes</th></tr>
+<tr><td>Science with Maths (PCM)</td><td>Engineering, architecture, computing, all three NDA wings, pure sciences, pharmacy in many states, plus design, law, management, finance and most degree courses</td><td>MBBS, BDS, BAMS, veterinary and similar Biology-based courses</td></tr>
+<tr><td>Science with Biology (PCB)</td><td>Medicine, dentistry, allied health, nursing, pharmacy, agriculture, biotechnology, psychology, plus the non-science options</td><td>BTech/BE, architecture, NDA Air Force and Navy wings</td></tr>
+<tr><td>Science with Maths and Biology (PCMB)</td><td>Both sets of routes, with five subjects to carry</td><td>Little closes, but the workload is heavy</td></tr></table>
+<p class="small muted" style="margin:8px 0 0">Ask the school which combinations it offers, which optional subject goes with each, and what Mathematics Basic versus Standard allows in Class XI. Standard Maths is usually the safer choice if the child wants Maths later.</p></div>`;
+const parentsCard = () => `<div class="card"><h2>For parents</h2><ul style="margin:4px 0 0;padding-left:20px"><li>This shows tendencies today. They change as a child grows.</li><li>Ask "what did you enjoy building or solving this week?" rather than "what will you become?"</li><li>Please do not decide the stream or course from this report alone. Use marks, interests and the child's own wish together.</li></ul></div>`;
+function staffPanel(R) {
+  const rows = Engine.counsellorNotes(R, S.cls, band() === '1112' ? S.stream : '', Engine.qualityFlags(S.ans, band(), S.stream, null, R), null);
+  return `<div class="card staffp noprint"><h2>Counsellor panel <span class="tag w">staff only, hidden from the child</span></h2><table class="gaptbl">${rows.map(r => `<tr><th style="width:32%">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div>`;
+}
 const meter = (label, v, cls) => `<div class="meter"><span>${esc(label)}</span><div class="bar ${cls || ''}"><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
 
 const pnm = v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|[\s\-'.])([a-z\u00c0-\u024f])/g, (m, a, b) => a + b.toUpperCase());
@@ -462,21 +523,20 @@ function viewResult() {
   </div>
   ${R.flat ? `<div class="card note"><b>A note first.</b> Your answers did not show strong likes yet. That is completely normal at this age. Talk to your counsellor about ways to find out what you enjoy by doing.</div>` : ''}
   <div class="card">
-    <h2>Your top 5 career areas</h2>
-    <p class="muted">${b === '1112' ? `Areas that stay open with ${esc(STREAM_NAME[S.stream])}, best fit first.` : 'Best fit first. At this stage these are areas to explore, not careers to choose.'}</p>
-    ${top5.map((r, i) => { const [l, c] = lab(r); return `<div class="arow"><span>${i + 1}. ${esc(r.a.name)}</span><span class="tag ${c}">${l}</span></div>`; }).join('')}
+    <h2>Your top career areas</h2>
+    <p class="muted">${b === '1112' ? `Areas that stay open with ${esc(STREAM_NAME[S.stream])}, best fit first.` : 'Best fit first. At this stage these are areas to explore, not careers to choose.'} Each is checked three ways: what you enjoy, what we could check, and your subjects.</p>
+    ${top5.slice(0, 3).map((r, i) => areaCard(r, i + 1)).join('')}
+    ${top5.slice(3).map((r, i) => areaRow(r, i + 4)).join('')}
+    ${healthNote(R)}
   </div>
-  ${b === '810' && R.streams && R.streams[0] ? `<div class="card"><h2>Best stream for you to explore</h2><p style="font-size:1.15em;margin:6px 0 0"><b>${esc(STREAM810[R.streams[0][0]])}</b></p></div>` : ''}
+  ${b === '810' && R.streams && R.streams[0] ? `<div class="card"><h2>Best stream for you to explore</h2><p style="font-size:1.15em;margin:6px 0 0"><b>${esc(STREAM810[R.streams[0][0]])}</b></p>${R.streams.slice(0, 2).map(([g, v], i) => meter(STREAM810[g], v, i ? 'soft' : '')).join('')}<p class="small muted" style="margin:6px 0 0">A leaning to talk over at home. Each stream keeps some doors open and closes others.</p></div>` : ''}
   <div class="card">
     <h2>What you enjoy most</h2>
-    ${themes.map(([t, v]) => meter(THEMES[t].name, v, 'gold')).join('')}
+    ${R.themeRank.map(([t, v], i) => meter(THEMES[t].name, v, i < 3 ? 'gold' : 'soft')).join('')}
     <p class="small muted" style="margin:8px 0 0">${themes.map(([t]) => esc(THEMES[t].name) + ': ' + esc(THEMES[t].d)).join(' ')}</p>
   </div>
-  <div class="card">
-    <h2>Your strengths</h2>
-    <div class="chips">${strTop.map(([k]) => `<span>${esc(STRENGTH.find(x => x[0] === k)[1])}</span>`).join('')}</div>
-    <p class="small muted" style="margin:6px 0 0">${checked ? 'Checked against your four quick questions, not just your own rating.' : 'These are self-ratings. The detailed report measures skills directly.'}</p>
-  </div>
+  ${strengthsCard(R)}
+  ${subjectsCard(R)}
   <div class="card">
     <h2>What drives you and how you learn</h2>
     <p>You are motivated most by <b>${motTop.map(([k]) => esc(MOTIV_TXT[k][0]).toLowerCase()).join('</b> and <b>')}</b>. ${R.lead.length > 1 ? 'You learn in more than one way: ' + R.lead.map(k => esc(LEARN_TXT[k][0]).toLowerCase()).join(' and ') + '.' : esc(L[1])}</p>
@@ -496,7 +556,6 @@ function viewResultFull() {
   const R = compute(), b = band();
   const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   const open = R.rows.filter(r => r.open), top3 = open.slice(0, 3), next3 = open.slice(3, 6);
-  const closedStrong = []; // careers closed by the chosen subjects are not mentioned at all
   const top3Themes = R.themeRank.slice(0, 3);
   const motTop = Object.entries(R.mot).sort((x, y) => y[1] - x[1]).slice(0, 2);
   const L = LEARN_TXT[R.lead[0]];
@@ -543,14 +602,10 @@ function viewResultFull() {
   <div class="card">
     <h2>2. Career areas to explore</h2>
     <p class="muted">${b === '1112' ? `Areas that stay open with ${esc(STREAM_NAME[S.stream])}, best fit first.` : 'Best fit first. At this stage these are areas to explore, not careers to choose.'}</p>
-    ${top3.map((r, i) => { const [lab, c] = band3(r.score); return `<div class="area"><h3>${i + 1}. ${esc(r.a.name)}<span class="tag ${c}">${lab} · ${r.score}%</span></h3>
-      <div class="kv"><b>Why it showed up:</b> ${r.reasons.length ? esc(r.reasons.join('; ')) + '.' : 'it fits parts of your profile, though no single signal is strong yet.'}</div>
-      <div class="kv"><b>Careers like:</b> ${esc(r.a.careers)}</div>
-      <div class="kv"><b>Subjects and exams:</b> ${esc(r.a.subj)}</div>
-      <div class="kv"><b>Try this week:</b> ${esc(r.a.try)}</div></div>`; }).join('')}
-    ${next3.length ? `<p class="small"><b>Also on your radar:</b> ${next3.map(r => `${esc(r.a.name)} (${r.score}%)`).join(' · ')}</p>` : ''}
-    ${closedStrong.length ? `<div class="note" style="margin-top:10px">You also scored well for <b>${closedStrong.map(r => esc(r.a.name)).join('</b> and <b>')}</b>, which usually need ${closedStrong.some(r => r.a.need === 'PCB') ? 'Biology' : closedStrong.some(r => r.a.need === 'PCM') ? 'Physics, Chemistry and Maths' : 'Maths or Science'} in Class 12. A counsellor can explain what is still possible from your current subjects.</div>` : ''}
-    <p class="small muted" style="margin-top:10px">Match % shows how closely your answers fit each area. It is not a pass mark and it is not a prediction.</p>
+    ${top3.map((r, i) => areaCard(r, i + 1, true)).join('')}
+    ${next3.length ? `<p class="small"><b>Also on your radar:</b> ${next3.map(r => `${esc(r.a.name)} (${VT[r.ev.verdict][0]})`).join(' · ')}</p>` : ''}
+    ${healthNote(R)}
+    <p class="small muted" style="margin-top:10px">Strong fit needs interest and a checked skill to agree. Interest only means nothing yet confirms it. None of this is a pass mark or a prediction.</p>
   </div>
 
   ${b === '810' ? `<div class="card"><h2>3. Which stream might suit you?</h2>
@@ -570,17 +625,17 @@ function viewResultFull() {
     <ul style="margin:4px 0 0;padding-left:20px">${R.lead.slice(0, 2).flatMap(k => LEARN_TXT[k][2].slice(0, R.lead.length > 1 ? 2 : 3)).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
   </div>
 
-  <div class="card">
-    <h2>${b === '810' ? '6' : '5'}. Your strengths, as you see them</h2>
-    ${strRank.map(([k, v]) => meter(STRENGTH.find(s => s[0] === k)[1], v, 'soft')).join('')}
-    <div class="note" style="margin-top:8px">These are self-ratings, not measured ability. Most people rate themselves differently from how a timed test measures them, which is why the full assessment tests skills directly.</div>
-  </div>
+  ${strengthsCard(R)}
+  ${subjectsCard(R)}
 
   <div class="card">
     <h2>${b === '810' ? '7' : '6'}. Your next steps</h2>
     <ul style="margin:4px 0 0;padding-left:20px">${stepsBy.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
   </div>
 
+  ${b === '1112' ? examTable() : streamTable()}
+  ${parentsCard()}
+  ${staffPanel(R)}
   <div class="card lock">
     <h2>Go deeper with the full NavaSetu Career Assessment</h2>
     <p style="margin-top:6px">Your snapshot shows where to look. The full assessment tells you what to do about it, and includes:</p>

@@ -37,7 +37,7 @@ export const INT = [
   ['r4','R','Building models, furniture or structures'],['r5','R','Playing sports or physical activities for long periods'],['r6','R','Working with animals or plants'],
   ['r7','R','Learning how engines, motors or tools work'],['r8','R','Doing jobs where you use your hands and see a finished product'],
   ['i1','I','Doing science experiments to find out why something happens'],['i2','I','Solving difficult maths or logic puzzles'],['i3','I','Reading about discoveries in science, space or nature'],
-  ['i4','I','Collecting information and drawing conclusions from it'],['i5','I','Understanding how the human body or the environment works'],['i6','I','Asking "why?" and "how?" about everything'],
+  ['i4','I','Collecting information and drawing conclusions from it'],['i5','I','Understanding how living things and the human body work'],['i6','I','Asking "why?" and "how?" about everything'],
   ['i7','I','Writing a computer program to solve a problem'],['i8','I','Working on a long research-style project'],
   ['a1','A','Drawing, painting, designing or crafting'],['a2','A','Writing stories, poems or scripts'],['a3','A','Acting, dancing, singing or playing an instrument'],
   ['a4','A','Making videos, photographs or digital art'],['a5','A','Designing clothes, rooms or posters'],['a6','A','Thinking of original ideas that nobody has tried'],
@@ -47,7 +47,7 @@ export const INT = [
   ['s7','S','Resolving arguments between friends'],['s8','S','Learning how people think and feel'],
   ['e1','E','Leading a team for a school event or competition'],['e2','E','Convincing others to accept your idea'],['e3','E','Starting a small business or selling something'],
   ['e4','E','Taking risks to win or achieve a big goal'],['e5','E','Debating or speaking in front of an audience'],['e6','E','Organising an event and managing people and money'],
-  ['e7','E','Being in charge and making decisions'],['e8','E','Following news about business, politics or leaders'],
+  ['e7','E','Being in charge and making decisions'],['e8','E','Reading about how businesses and organisations are run'],
   ['c1','C','Keeping notes, files and records neat'],['c2','C','Working with numbers, tables or accounts'],['c3','C','Following clear rules and procedures exactly'],
   ['c4','C','Checking work carefully to find errors'],['c5','C','Planning a budget or a timetable'],['c6','C','Sorting and organising information or things'],
   ['c7','C','Using spreadsheets or filling forms accurately'],['c8','C','Doing steady, routine work with a clear finish']
@@ -108,7 +108,7 @@ export const ABL_OBJ = [
   { id:'on1', a:'num', lv:1, q:'A shirt costs Rs 800. It is sold at a 15% discount. What is the selling price?', o:['Rs 680','Rs 700','Rs 720','Rs 120'], k:0 },
   { id:'on2', a:'num', lv:1, q:'If 6 pens cost Rs 90, what is the cost of 10 pens?', o:['Rs 120','Rs 150','Rs 160','Rs 180'], k:1 },
   { id:'on3', a:'num', lv:1, q:'What is 25% of 240 added to 10% of 300?', o:['80','90','100','110'], k:1 },
-  { id:'on4', a:'num', lv:2, ex:['COM','ARTS'], q:'A train 150 m long passes a pole in 10 seconds. How long will it take to cross a 350 m platform?', o:['25 s','30 s','33.3 s','35 s'], k:0 },
+  { id:'on4', a:'num', lv:2, ex:['COM','ARTS'], q:'A train 150 m long passes a pole in 10 seconds. How long will it take to cross a 350 m platform?', o:['25 s','30 s','33.3 s','35 s'], k:2 },
   { id:'on5', a:'num', lv:2, q:'Price rises 20% and then falls 20%. Compared with the original, the final price is…', o:['Same','4% lower','4% higher','2% lower'], k:1 },
   { id:'ol1', a:'log', lv:1, q:'Find the next number: 2, 6, 12, 20, 30, …', o:['38','40','42','44'], k:2 },
   { id:'ol2', a:'log', lv:1, q:'All roses are flowers. Some flowers fade quickly. Which must be true?', o:['All roses fade quickly','Some roses fade quickly','Roses are flowers','No rose fades quickly'], k:2 },
@@ -123,6 +123,19 @@ export const ABL_OBJ = [
   { id:'os1', a:'spa', lv:1, q:'A cube is painted red on all faces and cut into 27 equal small cubes. How many small cubes have exactly one red face?', o:['4','6','8','12'], k:1 },
   { id:'os2', a:'spa', lv:1, q:'Which shape can be folded from a flat net of six identical squares?', o:['Pyramid','Cylinder','Cube','Cone'], k:2 },
   { id:'os3', a:'spa', lv:1, q:'You face north, turn right, then turn left, then turn right again. Which way do you face now?', o:['North','East','South','West'], k:1 },
+  // Applied reasoning for planning, people and leadership, and more mechanical checks. Every key is a verifiable calculation or an unambiguous best action.
+  { id:'oo1', a:'org', lv:1, q:'Today is Monday. A project needs research (2 days), then writing (2 days), then review (1 day), done one after another. If you start today and count Monday as day 1, on which day will it be finished?', o:['Thursday','Friday','Saturday','Sunday'], k:1 },
+  { id:'oo2', a:'org', lv:1, q:'You have three tasks and can do one at a time. Task A takes 30 minutes and is due in 3 hours. Task B takes 1 hour and is due in 90 minutes. Task C takes 20 minutes and is due in 40 minutes. Which order meets every deadline?', o:['A, B, C','B, C, A','C, B, A','C, A, B'], k:2 },
+  { id:'oo3', a:'org', lv:2, q:'You plan 4 study sessions of 45 minutes each, with a 10-minute break between sessions (none after the last one). If you start at 9:00, when does the last session end?', o:['12:00','12:20','12:30','12:40'], k:2 },
+  { id:'oc1', a:'soc', lv:1, q:'Four friends must each take one job at a school fair: poster, accounts, announcements or setting up. Asha dislikes speaking in public. Bela is good with numbers. Chirag is the best speaker. Dev is strong and likes lifting things. Which plan makes the best use of everyone\'s strengths?', o:['Asha: poster, Bela: accounts, Chirag: announcements, Dev: setting up','Asha: announcements, Bela: poster, Chirag: accounts, Dev: setting up','Asha: accounts, Bela: announcements, Chirag: poster, Dev: setting up','Asha: poster, Bela: announcements, Chirag: accounts, Dev: setting up'], k:0 },
+  { id:'oc2', a:'soc', lv:1, q:'In a group project, one member has not done their part and the deadline is tomorrow. What is the best first step?', o:['Quietly do their part and say nothing','Complain about them to the whole class','Ask them privately what is stopping them and offer to share the remaining work','Remove their name from the project'], k:2 },
+  { id:'oc3', a:'soc', lv:2, q:'A friend tells you they feel left out of the group. What is the most helpful response?', o:['Tell them they are being too sensitive','Listen without interrupting, then ask what would help','Change the subject to cheer them up','Tell the group to apologise to them'], k:1 },
+  { id:'od1', a:'lead', lv:1, q:'You are leading a class event with a budget of Rs 5,000. Plan A (hall plus snacks) costs Rs 4,400. Plan B (hall, snacks and decorations) costs Rs 5,200. Which decision is best?', o:['Choose Plan B and ask for extra money later','Choose Plan A, which stays within the budget','Choose Plan B and cut the snacks without telling anyone','Cancel the event'], k:1 },
+  { id:'od2', a:'lead', lv:1, q:'You are leading a team and two members disagree about the next step. You have only 10 minutes. What should you do?', o:['Hear each of them briefly, then decide and explain your reason','Let them argue until time runs out','Decide at once without listening to either','Postpone the decision to another day'], k:0 },
+  { id:'od3', a:'lead', lv:2, q:'Halfway to a deadline you see that your team\'s plan is failing. What should a leader do first?', o:['Blame the person who made the plan','Find out what is going wrong, adjust the plan and tell the team clearly','Hide the problem until the end','Wait and hope it improves'], k:1 },
+  { id:'om3', a:'mech', lv:1, q:'A lever has a load 1 m from the pivot. You push down on the other end, 2 m from the pivot. Compared with the load, the force you need is…', o:['Double the load','Equal to the load','Half of the load','Four times the load'], k:2 },
+  { id:'om4', a:'mech', lv:1, q:'On a bicycle, the front gear has 40 teeth and the rear gear has 20 teeth. When you turn the pedals once, the rear wheel turns…', o:['Half a turn','Once','Twice','Four times'], k:2 },
+  { id:'om5', a:'mech', lv:1, q:'A single fixed pulley is used to lift a bucket. What does the pulley change?', o:['The weight of the bucket','The direction of the force you pull','How far the bucket rises','Nothing at all'], k:1 },
   // Stream-specific quick checks (st = only these streams are asked; ex = these streams are not asked)
   { id:'on6', a:'num', lv:1, st:['COM','COMM'], q:'A shopkeeper buys an article for Rs 500 and sells it for Rs 600. What is the profit percentage?', o:['10%','20%','16.7%','25%'], k:1 },
   { id:'on7', a:'num', lv:1, st:['COM','COMM'], q:'Simple interest on Rs 5,000 at 8% per year for 3 years is…', o:['Rs 1,000','Rs 1,200','Rs 1,500','Rs 2,400'], k:1 },
@@ -144,9 +157,9 @@ export const ABL_OBJ = [
 export const SUBJ = {
   b810: [['math','Mathematics'],['sci','Science'],['soc','Social Science'],['eng','English'],['lang','Hindi / other language'],['comp','Computers'],['art','Art & craft / music'],['pe','Physical education']],
   PCM: [['phy','Physics'],['chem','Chemistry'],['math','Mathematics'],['eng','English'],['comp','Computer Science / IP']],
-  PCB: [['phy','Physics'],['chem','Chemistry'],['bio','Biology'],['eng','English'],['pe','Psychology / Physical Education']],
+  PCB: [['phy','Physics'],['chem','Chemistry'],['bio','Biology'],['eng','English']],
   PCMB: [['phy','Physics'],['chem','Chemistry'],['math','Mathematics'],['bio','Biology'],['eng','English']],
   COMM: [['acc','Accountancy'],['bst','Business Studies'],['eco','Economics'],['math','Mathematics'],['eng','English']],
-  COM: [['acc','Accountancy'],['bst','Business Studies'],['eco','Economics'],['eng','English'],['comp','Informatics Practices / other elective']],
+  COM: [['acc','Accountancy'],['bst','Business Studies'],['eco','Economics'],['eng','English'],['comp','Informatics Practices or Computer Science']],
   ARTS: [['his','History'],['pol','Political Science'],['geo','Geography'],['psy','Psychology / Sociology'],['eng','English']]
 };

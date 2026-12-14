@@ -66,13 +66,29 @@ const STRENGTH = [
   ['peo', 'People skills', 'Understanding people and working in a team'],
   ['org', 'Planning', 'Planning your time and finishing what you start']
 ];
-// Four quick checks (individual students only; optional for the server). They anchor the self-rated strengths in real performance.
+// Eight quick checks, two per skill (individual students only; optional for the server). They anchor the self-rated strengths in real performance.
+// Ids: the first four are unchanged (stored answers stay valid); the second check per skill ends in "2". Every key was verified by calculation.
 const OBJ = [
   ['num', 'A shop gives 20% off a bag marked Rs 500. What do you pay?', ['Rs 380', 'Rs 400', 'Rs 420', 'Rs 450'], 1],
-  ['log', 'Find the next number: 3, 6, 11, 18, 27, …', ['36', '38', '40', '42'], 1],
+  ['num2', 'A book costs Rs 250. Its price goes up by 10%. What is the new price?', ['Rs 255', 'Rs 260', 'Rs 275', 'Rs 350'], 2],
+  ['log', 'Find the next number: 3, 6, 11, 18, 27, \u2026', ['36', '38', '40', '42'], 1],
+  ['log2', 'Find the next number: 1, 4, 9, 16, 25, \u2026', ['30', '34', '36', '49'], 2],
   ['ver', 'Choose the word closest in meaning to "RELUCTANT".', ['Unwilling', 'Eager', 'Tired', 'Careless'], 0],
-  ['spa', 'A square paper is folded in half once and one hole is punched through the middle of the folded paper. How many holes show when it is opened?', ['1', '2', '3', '4'], 1]
+  ['ver2', 'Choose the word opposite in meaning to "GENEROUS".', ['Kind', 'Stingy', 'Wealthy', 'Careful'], 1],
+  ['spa', 'A square paper is folded in half once and one hole is punched through the middle of the folded paper. How many holes show when it is opened?', ['1', '2', '3', '4'], 1],
+  ['spa2', 'You are facing east. You turn left, and then turn left again. Which way are you facing now?', ['North', 'South', 'East', 'West'], 3]
 ];
+const objSkill = id => id.replace(/2$/, '');
+// School subjects the student rates for comfort (Class VIII-X: general subjects; Class XI-XII: the chosen combination)
+const SUBJ = {
+  '810': [['math', 'Mathematics'], ['sci', 'Science'], ['soc', 'Social Science'], ['eng', 'English'], ['lang', 'Hindi or another language'], ['comp', 'Computers'], ['art', 'Art, craft and music'], ['pe', 'Physical education']],
+  PCM: [['phy', 'Physics'], ['chem', 'Chemistry'], ['math', 'Mathematics'], ['eng', 'English'], ['comp', 'Computer Science or IP']],
+  PCB: [['phy', 'Physics'], ['chem', 'Chemistry'], ['bio', 'Biology'], ['eng', 'English']],
+  PCMB: [['phy', 'Physics'], ['chem', 'Chemistry'], ['math', 'Mathematics'], ['bio', 'Biology'], ['eng', 'English']],
+  COMM: [['acc', 'Accountancy'], ['bst', 'Business Studies'], ['eco', 'Economics'], ['math', 'Mathematics'], ['eng', 'English']],
+  COM: [['acc', 'Accountancy'], ['bst', 'Business Studies'], ['eco', 'Economics'], ['eng', 'English'], ['comp', 'Informatics Practices or Computer Science']],
+  ARTS: [['his', 'History'], ['pol', 'Political Science'], ['geo', 'Geography'], ['psy', 'Psychology or Sociology'], ['eng', 'English']]
+};
 const OPT = {
   int: [['Love it', 3], ['Like it', 2], ['Not really', 1], ['No way', 0]],
   imp: [['Very important', 3], ['Important', 2], ['A little', 1], ['Not important', 0]],
@@ -134,6 +150,35 @@ const AREAS = [
     fq: 'Hospitality, travel and events', careers: 'Hotel manager, chef, event manager, travel entrepreneur, airline and cruise services',
     subj: 'Open from any stream; hotel-management degrees admit through entrance tests.', try: 'Plan a family trip or a school event end to end, with a budget.' }
 ];
+
+// What each area is really like, what it demands, a common myth, the subjects that matter, and whether it is judged on a portfolio (cap).
+// sj = subject ids (see SUBJ) that bear on the area. cap:'a' = a drawing/portfolio test decides entry, so the snapshot cannot call it a strong fit on its own.
+const AREA_X = {
+  eng: { sj: ['math', 'phy', 'sci'], what: 'Using maths and science to design things that work, from machines and circuits to buildings and vehicles.', open: 'Which branch, which entrance exams, and how much preparation fits your marks.', dem: 'Steady comfort with Maths and Physics for four-plus years, and patience when a problem does not solve the first time.', myth: '"You must be a topper." Steady practice in Maths and problem-solving matters more than a single exam score.' },
+  comp: { sj: ['math', 'comp'], what: 'Writing and testing software, working with data, and building AI and security tools.', open: 'Which course and exams suit you, and whether to go deep into data, software or security.', dem: 'Strong logic, patience with debugging, and continuous learning because tools change every few years.', myth: '"Only an IIT leads to a good tech career." Skills, projects and internships count for more after the first job.' },
+  arch: { cap: 'a', sj: ['math', 'art', 'phy'], what: 'Designing buildings and spaces, preparing drawings, and working with engineers and builders.', open: 'The entrance includes a drawing test that this snapshot cannot see.', dem: 'A five-year degree, strong drawing and model-making, and long design reviews.', myth: '"Architects only draw." A large part of the work is coordination, regulations and costs.' },
+  health: { sj: ['sci', 'bio'], what: 'Doctors, dentists, physiotherapists, pharmacists and nutrition experts caring for people.', open: 'It needs steady comfort with Biology and with long hours around illness.', dem: 'Long study, a very competitive entrance for medicine, and comfort with illness and emergencies.', myth: '"Only MBBS counts." Allied health, pharmacy, nursing, nutrition and public health are respected careers too.' },
+  life: { sj: ['sci', 'bio', 'chem'], what: 'Lab and field science: biotechnology, microbiology, forensics and environmental research.', open: 'Which branch of science, and whether you enjoy long, patient experiments.', dem: 'Patience, careful records and several years of study, often to Masters level.', myth: '"Research means no jobs." Biotech, pharma, food, environment and data-driven science all hire graduates.' },
+  agri: { sj: ['sci', 'bio'], what: 'Improving crops and food, protecting the environment, and agri-business.', open: 'Which route: science, technology or agri-business.', dem: 'Willingness to do fieldwork and to learn from nature as much as from books.', myth: '"Agriculture means only farming." Food technology, forestry, environment and agritech are growing areas.' },
+  design: { cap: 'a', sj: ['art', 'comp'], what: 'Turning ideas into products, clothes, films or apps that people use.', open: 'Colleges select on a portfolio, which this snapshot cannot see.', dem: 'A portfolio, comfort with feedback and design-software skills built over years.', myth: '"Design means only drawing." Product and UX design also need problem-solving and research.' },
+  media: { sj: ['eng', 'lang'], what: 'Telling stories through news, content, film, advertising and public relations.', open: 'Which medium, and whether you enjoy deadlines and public feedback.', dem: 'Strong writing or speaking, a thick skin and the habit of publishing regularly.', myth: '"Social media makes it easy." Credible content takes research, editing and consistency.' },
+  biz: { sj: ['bst', 'eco', 'math'], what: 'Starting or managing businesses, teams, marketing and operations.', open: 'Which role, and whether you like owning results and risk.', dem: 'Decision-making, comfort with numbers and people, and handling failure and uncertainty.', myth: '"Business needs a rich family." Many founders start small, with skills and a clear idea.' },
+  fin: { sj: ['acc', 'eco', 'math'], what: 'Accounts, audit, banking, investing and economics: keeping money in order and advising on it.', open: 'Which route (CA, CS, CMA, banking or finance), because each has its own exams.', dem: 'Accuracy with numbers, patience for long exams and ethics when handling money.', myth: '"Finance means only CA." Banking, investing and policy careers all exist.' },
+  law: { sj: ['eng', 'pol', 'soc', 'his'], what: 'Researching cases, drafting documents, arguing and advising on the law.', open: 'Which branch: courts, corporate law or policy.', dem: 'Heavy reading, precise writing and speaking under pressure.', myth: '"Lawyers only argue in court." Most work is drafting, research and advice.' },
+  civil: { sj: ['soc', 'pol', 'his', 'geo', 'eng'], what: 'Running departments and districts and carrying out public policy.', open: 'The steady, multi-year preparation, and which services to aim for.', dem: 'Years of preparation, wide reading and the patience to try again.', myth: '"Only toppers get in." Consistent daily preparation matters more than early marks.' },
+  teach: { sj: ['eng', 'soc', 'sci'], what: 'Teaching, training and guiding students, or researching how people learn.', open: 'Which level (school or college) and which subject to specialise in.', dem: 'Patience, clear communication and enjoying other people\u2019s progress.', myth: '"Teaching has no growth." Academic leadership, ed-tech and training paths exist.' },
+  counsel: { sj: ['psy', 'soc'], what: 'Understanding behaviour, counselling people and supporting wellbeing.', open: 'Which route: psychology, social work or counselling, since licences differ.', dem: 'Years of study and supervised practice, and steadiness when listening to difficult stories.', myth: '"Counsellors just give advice." Good counselling is mostly careful listening and structured methods.' },
+  defence: { sj: ['pe', 'phy', 'sci'], what: 'Leading teams and serving in the Army, Navy, Air Force, or in police and security services.', open: 'Which service and entry route, since each has its own tests and fitness standards.', dem: 'Physical fitness, discipline, leadership and willingness to serve far from home.', myth: '"You need a military family." Entry is open to all through competitive exams.' },
+  sports: { sj: ['pe'], what: 'Competing, coaching, sports science and sports management.', open: 'Whether to compete, coach or manage, since the routes differ.', dem: 'Daily training, discipline and a back-up plan for injury or a short playing career.', myth: '"Sport has no career after playing." Coaching, sports science and management are growing fields.' },
+  hosp: { sj: ['eng', 'geo'], what: 'Running hotels, events and travel services for guests.', open: 'Whether long, guest-facing shifts suit you.', dem: 'Energy for shifts, people skills and calm handling of complaints.', myth: '"It is easy because it is not technical." Operations and revenue management are demanding.' }
+};
+AREAS.forEach(a => Object.assign(a, AREA_X[a.id]));
+// Subject text that depends on the stream: a Class XI-XII child is never shown a route their subjects do not allow.
+const DEFENCE_ARMY = 'Officer entry after Class 12 is through the NDA (UPSC) Army wing, which accepts any stream, and again after graduation through CDS and other graduate entries. Fitness and a selection board matter as much as marks.';
+function subjFor(a, stream) {
+  if (a.id === 'defence' && stream && !['PCM', 'PCMB'].includes(stream)) return DEFENCE_ARMY;
+  return a.subj;
+}
 const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
 const FIELDS = {
   '810': ['eng', 'health', 'comp', 'biz', 'law', 'design', 'defence', 'teach'],
@@ -167,14 +212,29 @@ function openFor(stream, need) {
 
 
 /* ====================== SCORING ====================== */
+const NEED_NOTE = { ANY: 'Open from any stream', PCM: 'Needs Science with Maths (PCM)', PCB: 'Needs Science with Biology (PCB)', PCMorB: 'Needs Science with Maths or Biology', M: 'Needs Maths in Class XI-XII' };
+const COMF = ['finds it hard', 'still building', 'comfortable', 'very comfortable'];
+const CHECKED = ['num', 'log', 'ver', 'spa'];
 function compute(A, b, stream) {
   const theme = {};
   for (const t of Object.keys(THEMES)) theme[t] = pct(INTEREST.filter(i => i[1] === t).reduce((n, i) => n + (A['i_' + i[0]] || 0), 0), 9);
   const mot = Object.fromEntries(MOTIV.map(([id]) => [id, pct(A['m_' + id] || 0, 3)]));
   const lc = { V: 0, A: 0, R: 0, K: 0 }; LEARN.forEach(([id]) => { if (A['l_' + id]) lc[A['l_' + id]]++; });
   const lmax = Math.max(...Object.values(lc)), lead = Object.keys(lc).filter(k => lc[k] === lmax);
-  const str = Object.fromEntries(STRENGTH.map(([id]) => [id, pct(A['s_' + id] || 0, 3)]));
-  OBJ.forEach(([id, , , k]) => { if (Number.isInteger(A['o_' + id])) str[id] = Math.round(.65 * str[id] + .35 * (A['o_' + id] === k ? 100 : 0)); }); // a quick check, when taken, shares the weight with the self-rating
+  const selfStr = Object.fromEntries(STRENGTH.map(([id]) => [id, pct(A['s_' + id] || 0, 3)]));
+  const str = Object.assign({}, selfStr);
+  // Quick checks: per skill, how many were answered and how many were right. When taken they share the weight with the self-rating.
+  const chk = {};
+  for (const sk of CHECKED) {
+    const its = OBJ.filter(o => objSkill(o[0]) === sk && Number.isInteger(A['o_' + o[0]]));
+    const right = its.filter(o => A['o_' + o[0]] === o[3]).length;
+    chk[sk] = { n: its.length, c: right, self: selfStr[sk] };
+    if (its.length) { const w = its.length >= 2 ? 0.5 : 0.35; str[sk] = Math.round((1 - w) * selfStr[sk] + w * (right / its.length) * 100); }
+  }
+  // Subject comfort (0-3 each), only for the subjects this student was asked about
+  const sjList = SUBJ[b === '810' ? '810' : stream] || [];
+  const subj = {};
+  sjList.forEach(([id, name]) => { if (Number.isInteger(A['u_' + id])) subj[id] = { name, v: A['u_' + id] }; });
   const asked = new Set(FIELDS[b === '810' ? '810' : stream]);
   const rows = AREAS.map(a => {
     const tw = Object.entries(a.themes), tsum = tw.reduce((n, [, w]) => n + w, 0);
@@ -182,14 +242,32 @@ function compute(A, b, stream) {
     const strFit = a.str.reduce((n, k) => n + str[k], 0) / a.str.length;
     // areas the student was not asked about count a little less than ones they confirmed, so unconfirmed areas do not tie with confirmed ones
     const field = asked.has(a.id) ? pct(A['f_' + a.id] || 0, 3) : themeFit * 0.85;
-    const score = Math.round(.55 * themeFit + .25 * field + .20 * strFit);
+    let score = .55 * themeFit + .25 * field + .20 * strFit;
+    // ---- Evidence: interest alone never makes a strong fit. Skills we could check, and comfort in the matching subjects, must agree.
+    const interest = themeFit >= 60 ? 'High' : themeFit >= 40 ? 'Medium' : 'Low';
+    const cs = a.str.filter(k => CHECKED.includes(k) && chk[k].n > 0);
+    const nAns = cs.reduce((n, k) => n + chk[k].n, 0), nRight = cs.reduce((n, k) => n + chk[k].c, 0);
+    const frac = nAns ? nRight / nAns : null;
+    const skillClass = frac == null ? 'none' : frac >= 0.75 ? 'strong' : frac >= 0.5 ? 'mixed' : 'weak';
+    const sjv = a.sj.filter(id => subj[id]).map(id => subj[id]);
+    const sjAvg = sjv.length ? sjv.reduce((n, x) => n + x.v, 0) / sjv.length : null;
+    const subjClass = sjAvg == null ? 'unknown' : sjAvg >= 2 ? 'ok' : sjAvg >= 1 ? 'mid' : 'weak';
+    score += { strong: 3, mixed: 1, weak: -4, none: 0 }[skillClass] + { ok: 2, mid: 0, weak: -3, unknown: 0 }[subjClass];
+    score = Math.max(0, Math.min(100, Math.round(score)));
+    let verdict = 'r';
+    if (interest === 'High' && skillClass === 'strong' && subjClass !== 'weak') verdict = a.cap ? 'a' : 'g';
+    else if (interest !== 'Low' && (skillClass === 'strong' || skillClass === 'mixed') && subjClass !== 'weak') verdict = 'a';
+    const skillTxt = cs.length ? cs.map(k => STRENGTH.find(s => s[0] === k)[1] + ' ' + chk[k].c + ' of ' + chk[k].n).join(', ')
+      : (a.str.some(k => CHECKED.includes(k)) ? 'Quick checks not taken' : a.str.map(k => STRENGTH.find(s => s[0] === k)[1].toLowerCase()).join(' and ') + ' are self-rated only');
+    const subjTxt = sjv.length ? a.sj.filter(id => subj[id]).slice(0, 2).map(id => subj[id].name + ': ' + COMF[subj[id].v]).join(', ') : 'Subject comfort not asked';
     const reasons = [];
     const ts = tw.filter(([t, w]) => w >= .3 && theme[t] >= 55).map(([t]) => THEMES[t].name);
     if (ts.length) reasons.push('your strong ' + ts.join(' and ') + ' side');
     if (asked.has(a.id) && (A['f_' + a.id] || 0) >= 2) reasons.push("you said you are curious about this field");
     const ss = a.str.filter(k => str[k] >= 67).map(k => STRENGTH.find(s => s[0] === k)[1].toLowerCase());
-    if (ss.length) reasons.push('you feel comfortable with ' + ss.join(' and ') + ' skills');
-    return { a, score, reasons, open: b === '810' ? true : openFor(stream, a.need) };
+    if (ss.length) reasons.push('your ' + ss.join(' and ') + ' skills');
+    const ev = { interest, interestPct: Math.round(themeFit), skills: skillTxt, skillClass, subjects: subjTxt, subjClass, need: b === '810' ? NEED_NOTE[a.need] : 'Open with your subjects', verdict };
+    return { a, score, reasons, ev, open: b === '810' ? true : openFor(stream, a.need) };
   }).sort((x, y) => y.score - x.score);
   const themeRank = Object.entries(theme).sort((x, y) => y[1] - x[1]);
   let streams = null;
@@ -199,9 +277,31 @@ function compute(A, b, stream) {
       return [g, Math.round(list.reduce((n, v) => n + v, 0) / list.length)];
     }).sort((x, y) => y[1] - x[1]);
   }
-  return { theme, themeRank, mot, lc, lead, str, rows, streams, flat: themeRank[0][1] < 35 };
+  return { theme, themeRank, mot, lc, lead, str, selfStr, chk, subj, rows, streams, flat: themeRank[0][1] < 35 };
 }
 
+// Notes for the counsellor who reviews a free report (never shown to the child).
+function counsellorNotes(R, cls, stream, flags, durationSec) {
+  const out = [];
+  const q = [];
+  if (Number.isFinite(durationSec)) q.push(Math.round(durationSec / 60) + ' min to complete');
+  (flags || []).forEach(f => q.push({ 'same-answer': 'almost every answer is the same', 'too-fast': 'completed unusually fast', 'flat-profile': 'no strong likes showed' }[f] || f));
+  out.push(['Answer quality', q.length ? q.join('; ') + '.' : 'No concerns noted.']);
+  const gaps = CHECKED.filter(k => R.chk[k].n && Math.abs(R.chk[k].self - (R.chk[k].c / R.chk[k].n) * 100) >= 30)
+    .map(k => STRENGTH.find(s => s[0] === k)[1] + ': rated ' + R.chk[k].self + '%, checked ' + R.chk[k].c + ' of ' + R.chk[k].n);
+  const nChecked = CHECKED.reduce((n, k) => n + R.chk[k].n, 0);
+  out.push(['Said vs checked', nChecked ? (gaps.length ? gaps.join('. ') + '.' : 'Ratings and checks agree.') : 'Quick checks were not taken.']);
+  const open = R.rows.filter(r => r.open).slice(0, 5);
+  const probe = open.filter(r => r.ev.verdict === 'r').map(r => r.a.name + ' (' + r.a.open.replace(/\.$/, '') + ')');
+  out.push(['Areas to probe', probe.length ? probe.join('. ') + '.' : 'Every top area has supporting evidence.']);
+  if (R.streams) { const d = R.streams[0][1] - R.streams[1][1]; out.push(['Stream watch-out', STREAM810[R.streams[0][0]] + ' leads' + (d <= 20 ? ', but ' + STREAM810[R.streams[1][0]] + ' is close. Discuss both with the family before Class X ends.' : ' by a clear margin. Still confirm marks and the school’s combinations.')]); }
+  else out.push(['Timeline watch-out', cls === 'XII' ? 'Class XII: confirm which entrance exams are already registered and the application dates.' : 'Class XI: plan Class XII around the entrance exams or portfolios the top areas need.']);
+  const lead = R.themeRank[0][0];
+  const OPEN = { R: 'What did you build, fix or grow recently?', I: 'What is the hardest problem you enjoyed solving?', A: 'Which project of yours are you proudest of?', S: 'Whom did you help recently, and how did it feel?', E: 'When did you last lead something? What happened?', C: 'How do you plan a busy week?' };
+  out.push(['Conversation openers', OPEN[lead] + ' Which subject would you drop if you had to?']);
+  out.push(['Follow-up', cls === 'X' ? 'Parent call recommended before the Class XI subject choice.' : cls === 'XII' ? 'Counsellor call within a week; shortlist courses and exams with the parents.' : cls === 'XI' ? 'Counsellor call to plan the Class XII year.' : 'Parent conversation about foundations and subject choices over the next two years.']);
+  return out;
+}
 
 /* ---------- extras for the backend ---------- */
 const bandOf = cls => (['XI', 'XII'].includes(cls) ? '1112' : '810');
@@ -214,6 +314,7 @@ function expectedIds(b, stream) {
 function validAnswers(answers, b, stream) {
   if (!answers || typeof answers !== 'object') return false;
   if (OBJ.some(([id]) => answers['o_' + id] !== undefined && !(Number.isInteger(answers['o_' + id]) && answers['o_' + id] >= 0 && answers['o_' + id] <= 3))) return false;
+  if ((SUBJ[b === '810' ? '810' : stream] || []).some(([id]) => answers['u_' + id] !== undefined && !(Number.isInteger(answers['u_' + id]) && answers['u_' + id] >= 0 && answers['u_' + id] <= 3))) return false;
   return expectedIds(b, stream).every(id => {
     const v = answers[id];
     return id.startsWith('l_') ? ['V', 'A', 'R', 'K'].includes(v) : Number.isInteger(v) && v >= 0 && v <= 3;
@@ -241,6 +342,6 @@ function summarize(answers, cls, stream, durationSec) {
   };
 }
 
-return { OBJ, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES,
+return { OBJ, SUBJ, COMF, objSkill, subjFor, counsellorNotes, NEED_NOTE, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES,
   pct, openFor, compute, bandOf, expectedIds, validAnswers, qualityFlags, summarize };
 });
