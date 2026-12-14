@@ -9,6 +9,8 @@ import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
 import { sendLeadMail, mailConfigured } from '../utils/leadMail.js';
 import crypto from 'crypto';
 import { PLANS, planOf, journey, deliverables, SESSION_SLOTS } from '../utils/plans.js';
+import { accessState } from '../utils/access.js';
+import { upgradeQuote } from './careerAccounts.js';
 
 export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['assessment_filled', 'Assessment filled'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
 export const STAGE_KEYS = STAGES.map(s => s[0]);
@@ -38,15 +40,15 @@ export function createMasterRouter(pool) {
     const out = [];
     const ind = await pool.query(`SELECT u.id, u.full_name, u.email, u.phone_number, u.lead_status, u.assigned_to, u.created_at, u.city, u.state FROM users u LEFT JOIN cd_leads c ON c.user_id = u.id WHERE u.role='individual' AND u.deleted_at IS NULL AND c.id IS NULL${scope('u.assigned_to')}`, args);
     for (const r of ind.rows) out.push({ key: 'u:' + r.id, category: 'individual', name: r.full_name || r.email, sub: [r.city, r.state].filter(Boolean).join(', '), contact: r.phone_number || '', email: r.email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
-    const cd = await pool.query(`SELECT l.id, l.source, l.student_name, l.contact_name, l.mobile, l.email, l.class_label, l.status, l.assigned_to, l.created_at, l.school_name, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id = l.school_id WHERE 1=1${scope('l.assigned_to')}`, args);
+    const cd = await pool.query(`SELECT l.id, l.source, l.student_name, l.contact_name, l.mobile, l.email, l.class_label, l.status, l.assigned_to, l.created_at, l.school_name, l.student_code, l.school_id, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id = l.school_id WHERE 1=1${scope('l.assigned_to')}`, args);
     for (const r of cd.rows) {
       const school = r.school_label || r.school_name || '';
-      out.push({ key: 'c:' + r.id, category: r.source === 'school' ? 'school_programme' : 'career_discovery', name: r.student_name || r.contact_name, sub: [r.class_label ? 'Class ' + r.class_label : '', school].filter(Boolean).join(' · '), school, classLabel: r.class_label || '', parent: r.contact_name || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
+      out.push({ key: 'c:' + r.id, category: r.source === 'school' ? 'school_programme' : 'career_discovery', name: r.student_name || r.contact_name, sub: [r.class_label ? 'Class ' + r.class_label : '', school].filter(Boolean).join(' · '), school, classLabel: r.class_label || '', parent: r.contact_name || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, code: r.student_code || '' });
     }
     const sc = await pool.query(`SELECT id, name, district, state, contact_name, contact_phone, contact_email, lead_status, assigned_to, created_at FROM schools WHERE COALESCE(status,'active') <> 'archived'${scope('assigned_to')}`, args);
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
     // Free (registered, no plan yet) or Paid (a plan was activated with an access code); school-link students come under their school programme
-    const paid = new Set((await pool.query('SELECT lead_id FROM cd_detailed WHERE plan_key IS NOT NULL OR code_id IS NOT NULL')).rows.map(r => String(r.lead_id)));
+    const paid = new Set((await pool.query("SELECT lead_id FROM cd_detailed WHERE (plan_key IS NOT NULL AND plan_key NOT IN ('FB-SCHOOL','CC-SCHOOL')) OR code_id IS NOT NULL")).rows.map(r => String(r.lead_id)));
     const waiting = new Set((await pool.query("SELECT DISTINCT lead_id FROM cd_detailed WHERE status='submitted'")).rows.map(r => String(r.lead_id)));
     for (const l of out) l.review = l.key.startsWith('c:') && waiting.has(l.key.slice(2));
     for (const l of out) l.client = l.key.startsWith('c:') ? (l.category === 'school_programme' ? 'school' : paid.has(l.key.slice(2)) ? 'paid' : 'free') : l.key.startsWith('u:') ? 'free' : '';
@@ -79,7 +81,7 @@ export function createMasterRouter(pool) {
     if (STAGE_KEYS.includes(q.stage)) rows = rows.filter(r => r.stage === q.stage);
     if (['free', 'paid', 'school'].includes(q.client)) rows = rows.filter(r => r.client === q.client);
     const t = cut(q.q, 60).toLowerCase().trim();
-    if (t) rows = rows.filter(r => [r.name, r.contact, r.email, r.parent, r.sub].some(x => String(x || '').toLowerCase().includes(t)));
+    if (t) rows = rows.filter(r => [r.name, r.contact, r.email, r.parent, r.sub, r.code].some(x => String(x || '').toLowerCase().includes(t)));
     const names = new Map((await staffList()).map(u => [u.id, u.full_name]));
     rows.forEach(r => { r.assignedName = r.assignedTo ? names.get(r.assignedTo) || '' : ''; });
     rows.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -183,15 +185,20 @@ export function createMasterRouter(pool) {
     } else {
       const l = (await pool.query('SELECT l.*, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id=l.school_id WHERE l.id=$1', [Number(k.id)])).rows[0];
       Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: normStage(l.status), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id, loginUserId: l.user_id || null });
-      out.fields = [['Class', l.class_label], ['School', l.school_label || l.school_name], ['Parent / contact', l.contact_name], ['Stream', l.stream], ['Source', l.source === 'school' ? 'School link' : l.source === 'manual' ? 'Added by staff' : 'Free career app']];
+      out.fields = [['Student ID', l.student_code], ['Registered on', l.created_at ? new Date(l.created_at).toISOString().slice(0, 10) : ''], ['Class on date of registration', l.reg_class || l.class_label], ['Class', l.class_label], ['School', l.school_label || l.school_name], ['Parent / contact', l.contact_name], ['Stream', l.stream], ['Source', l.source === 'school' ? 'School link' : l.source === 'manual' ? 'Added by staff' : 'Free career app']];
       if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
       out.classBase = String(l.class_label || '').split('-')[0];
+      out.studentCode = l.student_code || ''; out.registeredAt = l.created_at; out.regClass = l.reg_class || l.class_label || ''; out.schoolOrigin = !!l.school_id; out.schoolId = l.school_id || null; out.schoolCode = '';
+      if (l.school_id) { const sc2 = (await pool.query('SELECT code, fee_per_student FROM cd_schools WHERE id=$1', [l.school_id])).rows[0]; if (sc2) { out.schoolCode = sc2.code; out.schoolFee = sc2.fee_per_student == null ? null : Number(sc2.fee_per_student); } }
+      out.accessFlags = { closed: !!l.access_closed_at, until: l.access_until || '', hold: !!l.retention_hold, dormant: !!l.dormant_at, purged: !!l.purged_at };
+      out.txns = (await pool.query('SELECT id, txn_date, kind, plan_key, amount, mode, reference, jv_no, invoice_no, note, file_name, recorded_by_name FROM cd_transactions WHERE lead_id=$1 ORDER BY txn_date DESC, id DESC', [l.id])).rows.map(t => ({ id: t.id, date: t.txn_date, kind: t.kind, plan: t.plan_key && PLANS[t.plan_key] ? PLANS[t.plan_key].name : '', amount: Number(t.amount), mode: t.mode || '', reference: t.reference || '', jvNo: t.jv_no || '', invoiceNo: t.invoice_no || '', note: t.note || '', hasFile: !!t.file_name, fileName: t.file_name || '', by: t.recorded_by_name || '' }));
       out.codes = (await pool.query('SELECT id, code, plan_key, status, uses, max_uses, note, created_at FROM cd_codes WHERE used_by_lead=$1 OR note LIKE $2 ORDER BY id DESC LIMIT 20', [l.id, '%[L' + l.id + ']%'])).rows.map(x => ({ id: x.id, code: x.code, plan: (planOf(x.plan_key) || {}).name || '', status: x.status, used: x.uses >= x.max_uses, createdAt: x.created_at }));
       const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1 ORDER BY id DESC LIMIT 1', [l.id])).rows[0];
       if (d) {
-        out.paidDetailed = !!(d.plan_key || d.code_id);
+        out.paidDetailed = !!((d.plan_key && !/-SCHOOL$/.test(d.plan_key)) || d.code_id);
         const plan = planOf(d.plan_key); out.reports.detailed = { id: d.id, status: d.status, preview: ['approved', 'submitted'].includes(d.status) ? '/premium.html?preview=' + d.id : '' };
-        if (plan) { out.plan = { key: plan.key, name: plan.name }; out.sessions = { detailedId: d.id, status: d.status, journey: journey(plan, d.status, d.stages || {}), deliverables: deliverables(plan, d.status, d.stages || {}) }; }
+        if (plan) { out.access = accessState({ lead: l, detailed: d, plan, now: new Date() }); out.quote = await upgradeQuote(pool, l, d); }
+        if (plan) { out.plan = { key: plan.key, name: plan.name, level: plan.level, school: plan.level === 'School' }; out.sessions = { detailedId: d.id, status: d.status, journey: journey(plan, d.status, d.stages || {}), deliverables: deliverables(plan, d.status, d.stages || {}) }; }
       }
     }
     if (!out.plan && meta.plan_key && planOf(meta.plan_key)) out.plan = { key: meta.plan_key, name: planOf(meta.plan_key).name, manual: true };

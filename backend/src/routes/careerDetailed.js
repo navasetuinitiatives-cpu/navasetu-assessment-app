@@ -4,7 +4,10 @@ import { properName } from '../utils/name.js';
 import { requireAuth } from '../middleware/auth.js';
 import { needDeletePw } from '../utils/deletePw.js';
 import { warm, libFor } from '../utils/careerLibrary.js';
-import { PLANS, planOf, plansForClass, journey, deliverables, validUntil, SESSION_SLOTS, MAX_RESCHEDULES } from '../utils/plans.js';
+import { PLANS, planOf, plansForClass, journey, deliverables, SESSION_SLOTS, maxResched } from '../utils/plans.js';
+import { accessState } from '../utils/access.js';
+import { touchLead, restoreLead } from '../utils/retention.js';
+import { upgradeQuote } from './careerAccounts.js';
 
 export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s }) {
   const J = v => JSON.stringify(v);
@@ -22,11 +25,17 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     return fallbackCounsellor();
   };
   // Plan, journey stages and deliverables for a detailed record (null plan for records made before plans existed)
-  const planView = d => {
+  const leadLike = r => ({ school_id: r.school_id, class_label: r.class_label, reg_class: r.reg_class, created_at: r.lead_created || r.created_at, access_closed_at: r.access_closed_at, access_until: r.access_until });
+  const accessOf = (lead, d) => { const plan = d && planOf(d.plan_key); return lead ? accessState({ lead, detailed: d, plan, now: new Date() }) : null; };
+  const planView = (d, lead) => {
     const plan = d && planOf(d.plan_key);
     if (!plan) return null;
-    return { key: plan.key, name: plan.name, product: plan.product, level: plan.level, months: plan.months, validUntil: d.status === 'approved' ? validUntil(plan, d.reviewed_at || d.submitted_at) : null, journey: journey(plan, d.status, d.stages), deliverables: deliverables(plan, d.status, d.stages) };
+    const access = lead ? accessOf(lead, d) : null;
+    return { key: plan.key, name: plan.name, product: plan.product, level: plan.level, months: plan.months, school: plan.level === 'School', validUntil: access ? access.lastOpen : null, access, maxResched: maxResched(plan), journey: journey(plan, d.status, d.stages), deliverables: deliverables(plan, d.status, d.stages) };
   };
+  // Who the student is: Student ID, when and in which class they registered, and (for the student's own dashboard) what an upgrade would cost
+  const idBlock = r => ({ studentCode: r.student_code || '', registeredAt: r.lead_created || r.created_at || null, regClass: r.reg_class || r.class_label || '' });
+  const isLockedFor = async uid => { const lead = await myLead(uid); if (!lead) return false; const d = await lastDetailed(lead.id); return !!d && accessOf(lead, d).state !== 'open'; };
   const getSetting = async k => ((await pool.query('SELECT value FROM cd_settings WHERE key=$1', [k])).rows[0] || {}).value || '';
   const eduwatch = async () => ({ title: await getSetting('eduwatch_title'), link: await getSetting('eduwatch_link'), at: await getSetting('eduwatch_at'), channel: await getSetting('eduwatch_channel') });
   const driveDirect = u => { const m = /drive\.google\.com\/file\/d\/([\w-]+)/.exec(u) || /drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/.exec(u); return m ? 'https://drive.google.com/uc?export=download&id=' + m[1] : u; };
@@ -36,6 +45,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const lead = await myLead(req.user.userId);
     if (!lead) return res.json({ status: 'none', freeDone: false });
     let d = await lastDetailed(lead.id);
+    if (d && await touchLead(pool, lead)) d = await lastDetailed(lead.id); // a dormant account wakes up on login
     const fs = freeStatus(lead);
     if (!d) return res.json({ status: 'none', freeDone: fs.ok, classLabel: lead.class_label || '', stream: lead.stream || '' });
     if (fs.ok && d.band === '1112' && d.stream !== fs.stream && ['draft', 'returned'].includes(d.status)) { // the subject combination is chosen while answering Part A
@@ -44,9 +54,12 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const out = shape(d);
     out.freeDone = fs.ok;
     if (['draft', 'returned'].includes(d.status) && fs.ok) { out.items = itemsFor(d.band, d.stream); out.answers = d.answers || {}; }
-    if (d.status === 'approved' && d.result) { out.result = visible(d.result); out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
-    out.student = { name: properName(lead.student_name || ''), classLabel: lead.class_label || '', school: lead.school_name || '' };
-    out.plan = planView(d); out.counsellor = await counsellorOf(lead.assigned_to); out.eduwatch = await eduwatch();
+    const acc = accessOf(lead, d), locked = acc.state !== 'open';
+    if (!locked && d.status === 'approved' && d.result) { out.result = visible(d.result); out.lib = await libFor(pool, d.result, d.favourite || d.result.favourite); }
+    if (locked) { delete out.items; delete out.answers; out.locked = true; }
+    out.student = { name: properName(lead.student_name || ''), classLabel: lead.class_label || '', school: lead.school_name || '', ...idBlock({ ...lead, lead_created: lead.created_at }) };
+    out.plan = planView(d, lead); out.counsellor = await counsellorOf(lead.assigned_to); out.eduwatch = locked ? { title: '', link: '', at: '', channel: '' } : await eduwatch();
+    if (!locked && planOf(d.plan_key)) out.upgrade = await upgradeQuote(pool, lead, d);
     res.json(out);
   }));
 
@@ -148,7 +161,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     r.rows[0] ? res.json({ ok: true }) : fail(res, 404, 'Not found');
   }));
 
-  const queueSql = `SELECT d.*, l.student_name, l.class_label, l.school_name, l.contact_name, l.mobile, l.assigned_to FROM cd_detailed d JOIN cd_leads l ON l.id=d.lead_id`;
+  const queueSql = `SELECT d.*, l.student_name, l.class_label, l.school_name, l.contact_name, l.mobile, l.assigned_to, l.school_id, l.student_code, l.reg_class, l.created_at AS lead_created, l.access_closed_at, l.access_until, l.dormant_at FROM cd_detailed d JOIN cd_leads l ON l.id=d.lead_id`;
   router.get('/admin/detailed', staff, wrap(async (req, res) => {
     const st = s(req.query.status, 12), p = [], w = [];
     if (['draft', 'submitted', 'approved', 'returned'].includes(st)) { p.push(st); w.push('d.status=$' + p.length); }
@@ -159,6 +172,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   const loadOne = async (req, id) => {
     const r = (await pool.query(`${queueSql} WHERE d.id=$1`, [id])).rows[0];
     if (!r || (isCouns(req) && r.assigned_to !== req.user.userId)) return null;
+    if (r.dormant_at) { await restoreLead(pool, r.lead_id); return (await pool.query(`${queueSql} WHERE d.id=$1`, [id])).rows[0]; } // staff opening a dormant student wakes them
     return r;
   };
   // One student's detailed report, in any status, for the counsellor (this is also what the dashboard preview uses)
@@ -166,7 +180,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const r = await loadOne(req, Number(req.params.id));
     if (!r) return fail(res, 404, 'Not found');
     const lib = r.result ? await libFor(pool, r.result, r.favourite || r.result.favourite) : {};
-    res.json({ ...shape(r), result: visible(r.result) || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r), eduwatch: await eduwatch(), student: { name: properName(r.student_name || ''), classLabel: r.class_label || '', school: r.school_name || '' } });
+    res.json({ ...shape(r), result: visible(r.result) || null, lib, counsellor: await counsellorOf(r.assigned_to), plan: planView(r, leadLike(r)), eduwatch: await eduwatch(), student: { name: properName(r.student_name || ''), classLabel: r.class_label || '', school: r.school_name || '', ...idBlock(r) } });
   }));
 
   // Plans the admin can pick when making a code (filtered by class); counsellors mark the counselling stages; EduWatch edition + WhatsApp channel
@@ -185,7 +199,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     if (st === 'scheduled' && (!at || !slot)) return fail(res, 400, 'Choose both the date and the time slot to confirm a session.');
     if (st === 'scheduled' && prev.status === 'scheduled' && (at !== prev.at || slot !== (prev.slot || null)) && !b.reschedule) return fail(res, 400, 'This session is confirmed and locked. Tick "Student asked to reschedule" to change the date or time.');
     let resched = prev.resched || 0;
-    if (b.reschedule && prev.status === 'scheduled') { if (resched >= MAX_RESCHEDULES) return fail(res, 400, 'This session has already been rescheduled ' + MAX_RESCHEDULES + ' times, which is the limit.'); resched++; }
+    if (b.reschedule && prev.status === 'scheduled') { if (resched >= maxResched(plan)) return fail(res, 400, 'This session has already been changed ' + resched + (resched === 1 ? ' time' : ' times') + ', which is the limit for this plan.'); resched++; }
     if (st === 'pending') { if (resched) marks[k] = { status: 'pending', resched }; else delete marks[k]; } else marks[k] = { status: st, at, slot: slot || prev.slot || null, resched };
     await pool.query('UPDATE cd_detailed SET stages=$2 WHERE id=$1', [r.id, J(marks)]);
     // keep the master lead sheet in step: a booked or finished session moves a lead on from New / Contacted
@@ -239,11 +253,13 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   /* ---------------- RESOURCES (PDFs uploaded by the team) + BELL NOTIFICATIONS ---------------- */
   const resRow = (r, seen) => ({ id: r.id, title: r.title, description: r.description || '', fileName: r.file_name || '', size: r.size_bytes || 0, at: r.created_at, isNew: seen ? !seen.has(r.id) : undefined });
   router.get('/resources', requireAuth, wrap(async (req, res) => {
+    if (await isLockedFor(req.user.userId)) return fail(res, 403, 'Your dashboard is on hold. Please contact NavaSetu to continue.');
     const rows = (await pool.query('SELECT id,title,description,file_name,size_bytes,created_at FROM cd_resources WHERE published=true AND audience=\'all\' ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
     const seen = new Set((await pool.query('SELECT resource_id FROM cd_resource_seen WHERE user_id=$1', [req.user.userId])).rows.map(x => x.resource_id));
     res.json({ resources: rows.map(r => resRow(r, seen)) });
   }));
   router.get('/resources/:id/file', requireAuth, wrap(async (req, res) => {
+    if (await isLockedFor(req.user.userId)) return fail(res, 403, 'Your dashboard is on hold. Please contact NavaSetu to continue.');
     const id = Number(req.params.id), f = (await pool.query('SELECT file_name,title,data FROM cd_resources WHERE id=$1 AND published=true AND audience=\'all\'', [id])).rows[0];
     if (!f) return fail(res, 404, 'This resource is no longer available.');
     await pool.query('INSERT INTO cd_resource_seen (user_id,resource_id) VALUES ($1,$2) ON CONFLICT (user_id,resource_id) DO NOTHING', [req.user.userId, id]);
@@ -257,6 +273,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
   // The bell: session reminders (until the session is marked done), a new EduWatch edition, and new resources. Built on the fly; only the "read" marks are stored.
   const readKeys = async uid => { const r = (await pool.query('SELECT read_keys FROM cd_notif_state WHERE user_id=$1', [uid])).rows[0]; try { return new Set(JSON.parse((r && r.read_keys) || '[]')); } catch (e) { return new Set(); } };
   router.get('/notifications', requireAuth, wrap(async (req, res) => {
+    if (await isLockedFor(req.user.userId)) return res.json({ items: [], unread: 0 });
     const read = await readKeys(req.user.userId), items = [], today = new Date().toISOString().slice(0, 10);
     const lead = await myLead(req.user.userId), d = lead && await lastDetailed(lead.id), plan = d && planView(d);
     if (plan) for (const x of plan.journey) if (x.status === 'scheduled' && x.at) {

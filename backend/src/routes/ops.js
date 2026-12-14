@@ -78,7 +78,7 @@ export function createOpsRouter(pool) {
   }));
 
   /* ---------------- school leads ---------------- */
-  const out = (r, names) => ({ id: r.id, school: r.school, city: r.city || '', state: r.state || '', board: r.board || '', contact: r.contact_name || '', designation: r.designation || '', phone: r.phone || '', whatsapp: r.whatsapp || '', email: r.email || '', status: r.status, nextFollowUp: r.next_follow_up || '', assignedTo: r.assigned_to || null, assignedName: r.assigned_to ? (names.get(r.assigned_to) || '') : '', source: r.source || '', note: r.note || '', schoolId: r.school_id || null, createdAt: r.created_at, updatedAt: r.updated_at });
+  const out = (r, names) => ({ id: r.id, school: r.school, city: r.city || '', state: r.state || '', board: r.board || '', contact: r.contact_name || '', designation: r.designation || '', phone: r.phone || '', whatsapp: r.whatsapp || '', email: r.email || '', status: r.status, nextFollowUp: r.next_follow_up || '', assignedTo: r.assigned_to || null, assignedName: r.assigned_to ? (names.get(r.assigned_to) || '') : '', source: r.source || '', note: r.note || '', schoolId: r.school_id || null, createdAt: r.created_at, updatedAt: r.updated_at, contacts: Array.isArray(r.contacts) ? r.contacts : [] });
   const staffNames = async () => new Map((await pool.query("SELECT id, full_name FROM users WHERE role IN ('counsellor','platform_admin')")).rows.map(u => [u.id, u.full_name]));
   const canSee = (req, r) => !!r && (!isC(req) || r.assigned_to === req.user.userId);
   const load = async id => (await pool.query('SELECT * FROM cd_school_leads WHERE id=$1', [Number(id)])).rows[0];
@@ -106,6 +106,22 @@ export function createOpsRouter(pool) {
     const r = (await pool.query('INSERT INTO cd_school_leads (school,city,state,board,contact_name,designation,phone,whatsapp,email,next_follow_up,assigned_to,source,note,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id', [x.school, x.city, x.state, x.board, x.contact, x.designation, x.phone, x.whatsapp || x.phone, x.email, x.next || null, owner, x.source, x.note, req.user.userId])).rows[0];
     await addLog(r.id, 'created', 'School lead added.', await myName(req));
     res.json({ ok: true, id: r.id });
+  }));
+  // Extra contacts for a school (another head, a coordinator, an accounts person...): name, designation, mobile, email
+  router.put('/school-leads/:id/contacts', wrap(async (req, res) => {
+    const cur = await load(req.params.id); if (!canSee(req, cur)) return fail(res, 404, 'Not found');
+    const list = Array.isArray((req.body || {}).contacts) ? req.body.contacts.slice(0, 15) : [], clean = [];
+    for (const c of list) {
+      const name = String(c.name || '').trim().slice(0, 80), phone = String(c.phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').slice(0, 10), email = String(c.email || '').trim().slice(0, 120), designation = String(c.designation || '').trim().slice(0, 80);
+      if (!name && !phone && !email) continue;
+      if (!name) return fail(res, 400, 'Please enter a name for each extra contact.');
+      if (phone && phone.length !== 10) return fail(res, 400, 'The mobile number for ' + name + ' should be 10 digits.');
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(res, 400, 'The email for ' + name + ' does not look right.');
+      clean.push({ name, designation, phone, email });
+    }
+    await pool.query('UPDATE cd_school_leads SET contacts=$2, updated_at=CURRENT_TIMESTAMP WHERE id=$1', [cur.id, JSON.stringify(clean)]);
+    await addLog(cur.id, 'note', 'Extra contacts updated (' + clean.length + ').', await myName(req));
+    res.json({ ok: true, contacts: clean });
   }));
   router.get('/school-leads/:id', wrap(async (req, res) => {
     const r = await load(req.params.id); if (!canSee(req, r)) return fail(res, 404, 'Not found');
