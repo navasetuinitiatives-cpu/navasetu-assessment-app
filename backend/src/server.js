@@ -18,6 +18,9 @@ import ssbRoutes from './routes/ssb.js';
 import { createCareerRouter } from './routes/career.js';
 import { createMasterRouter } from './routes/master.js';
 import { createOpsRouter } from './routes/ops.js';
+import { backfillStudentCodes } from './utils/studentId.js';
+import { backfillSchoolPlans } from './routes/careerAccounts.js';
+import { runRetention } from './utils/retention.js';
 // NOTE: routes/wellness.js is retired dead code from an earlier attempt at
 // this app (parallel scoring flow against tables that were never migrated).
 // It's intentionally not mounted below. Safe to delete the file entirely.
@@ -145,6 +148,15 @@ app.listen(PORT, () => {
   console.log(`✅ Backend API running on http://localhost:${PORT}`);
   console.log(`📡 Environment: ${process.env.NODE_ENV}`);
   console.log(`🗄️  Database: ${getDatabaseDisplay()}`);
+  // Student IDs for anyone who has none yet, and the School plan for school-link students who joined before plans existed
+  if (process.env.NODE_ENV !== 'test') {
+    setTimeout(() => backfillStudentCodes(pool).then(() => backfillSchoolPlans(pool)).catch(e => console.error('backfill:', e.message)), 5000);
+    // Automatic clean-up, once a day: students on hold for 2 months lose their answers and login (contact details and payments stay); idle accounts go dormant
+    if (!process.env.RETENTION_OFF) {
+      const tick = () => runRetention(pool).then(r => { if (r.purged.length || r.archived.length) console.log(`Retention: ${r.purged.length} cleared, ${r.archived.length} dormant`); }).catch(e => console.error('retention:', e.message));
+      setTimeout(tick, 120000); setInterval(tick, 24 * 3600e3);
+    }
+  }
 });
 
 export default app;

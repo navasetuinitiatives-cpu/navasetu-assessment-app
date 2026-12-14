@@ -216,7 +216,7 @@
     const link = c => location.origin + '/career.html?school=' + c;
     $('#cdBody').innerHTML = `
     ${isAdmin() ? `<div class="card"><h2>Add a school</h2>
-      <div class="row"><div><label>School name</label><input id="cdn" style="width:260px"></div><div><label>City</label><input id="cdc" style="width:140px"></div><div><label>Link code (optional)</label><input id="cdcode" style="width:120px" maxlength="12" placeholder="auto"></div></div>
+      <div class="row"><div><label>School name</label><input id="cdn" style="width:260px"></div><div><label>City</label><input id="cdc" style="width:140px"></div><div><label>School code (e.g. APSDK)</label><input id="cdcode" style="width:120px" maxlength="12" placeholder="auto"></div><div><label>Fee per student (Rs, incl. GST)</label><input id="cdfee" type="number" min="0" style="width:130px"></div></div>
       <label>Students per class (optional, used for participation %)</label>
       <div class="row">${E.CLASSES.map(c => `<div><label style="margin:0">${c}</label><input type="number" min="0" class="cdhc" data-c="${c}" style="width:80px"></div>`).join('')}</div>
       <div class="err" id="cdserr"></div><button class="btn" id="cdadd">Create school</button></div>` : ''}
@@ -228,6 +228,8 @@
         <div class="scroll" style="max-height:none;margin-top:6px"><table><thead><tr><th>Class</th><th>Students</th><th>Joined</th><th>Class link</th></tr></thead><tbody>${E.CLASSES.map(c => { const n = (s.headcount || {})[c] || 0, j = (s.joined || {})[c] || 0; return `<tr><td>${c}</td><td>${isAdmin() ? `<input type="number" min="0" class="cdhcs" data-id="${s.id}" data-c="${c}" value="${n || ''}" style="width:80px">` : (n || '-')}</td><td>${n ? j + ' of ' + n + bar(Math.min(100, Math.round(j * 100 / n))) : (j || '-')}</td><td>${n ? `<span class="link" style="font-size:.72rem">${esc(link(s.code) + '&class=' + c)}</span>` : '<span class="muted">set the student count first</span>'}</td></tr>`; }).join('')}</tbody></table></div>
         <div class="row" style="margin-top:8px">${isAdmin() ? `<button class="btn secondary cdhcsave" data-id="${s.id}" style="margin:0">Save student counts</button>` : ''}<button class="btn cdmsg1" data-id="${s.id}" style="margin:0">Message the school: single link</button><button class="btn secondary cdmsgN" data-id="${s.id}" style="margin:0">Message the school: class-wise links</button></div></div>
 
+      ${isAdmin() ? `<div class="row" style="margin-top:8px"><div><label>Fee per student (Rs, incl. GST). Used as the credit when a student upgrades.</label><input type="number" min="0" class="cdfeeS" data-id="${s.id}" style="width:130px" value="${s.feePerStudent == null ? '' : s.feePerStudent}"></div><button class="btn secondary cdfeesave" data-id="${s.id}" style="margin:0">Save fee</button><span class="muted">Student IDs here look like <b>NS-${esc(s.code)}-0001</b></span></div>
+      <details class="cdpay" data-id="${s.id}" style="margin-top:8px"><summary style="cursor:pointer;font-weight:600">School payments</summary><div class="cdpayb muted" style="margin-top:6px">Loading...</div></details>` : ''}
       ${isAdmin() ? `<div class="row" style="margin-top:8px">
         <div><label>Parental consent confirmed by (name and role at school)</label><input class="cdby" data-id="${s.id}" style="width:280px" value="${esc(s.consentBy || '')}"></div>
         <div><label>Note (e.g. circular no. / date)</label><input class="cdnote" data-id="${s.id}" style="width:240px" value="${esc(s.consentNote || '')}"></div>
@@ -238,8 +240,10 @@
     </div>`).join('') || '<div class="card muted">No schools yet.</div>'}`;
     if ($('#cdadd')) $('#cdadd').onclick = async () => {
       const hc = {}; $$('.cdhc').forEach(i => { if (i.value) hc[i.dataset.c] = Number(i.value); });
-      try { await A('/schools', J({ name: $('#cdn').value, city: $('#cdc').value, code: $('#cdcode').value, headcount: hc })); window.loadCareer(); } catch (e) { $('#cdserr').textContent = e.message; }
+      try { await A('/schools', J({ name: $('#cdn').value, city: $('#cdc').value, code: $('#cdcode').value, feePerStudent: $('#cdfee').value, headcount: hc })); window.loadCareer(); } catch (e) { $('#cdserr').textContent = e.message; }
     };
+    $$('.cdfeesave').forEach(b => b.onclick = async () => { const id = b.dataset.id; try { await A('/schools/' + id, { method: 'PATCH', body: JSON.stringify({ feePerStudent: $(`.cdfeeS[data-id="${id}"]`).value }) }); b.textContent = 'Saved'; } catch (e) { alert(e.message); } });
+    $$('.cdpay').forEach(d => d.addEventListener('toggle', () => { if (d.open) loadSchoolPay(d); }));
     $$('.cdhcsave').forEach(b => b.onclick = async () => { const id = b.dataset.id, hc = {}; $$(`.cdhcs[data-id="${id}"]`).forEach(i => { if (i.value) hc[i.dataset.c] = Number(i.value); }); try { await A('/schools/' + id, { method: 'PATCH', body: JSON.stringify({ headcount: hc }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
     const schoolCtx = (id, many) => { const sc = st.schools.find(x => String(x.id) === String(id)), hc = sc.headcount || {}, cls = E.CLASSES.filter(c => hc[c] > 0), lk = link(sc.code), total = cls.reduce((a, c) => a + hc[c], 0), done = cls.reduce((a, c) => a + ((sc.joined || {})[c] || 0), 0);
       return { school: sc.name, schoolId: sc.id, link: lk, links: (cls.length ? cls : E.CLASSES).map(c => 'Class ' + c + ': ' + lk + '&class=' + c).join('\n'), classes: (cls.length ? cls : E.CLASSES).join(', '), total: total || '', done: total ? done : '', date: '' }; };
@@ -248,6 +252,17 @@
     $$('.cdsavec').forEach(b => b.onclick = async () => { const id = b.dataset.id; try { await A('/schools/' + id, { method: 'PATCH', body: JSON.stringify({ consent: { by: $(`.cdby[data-id="${id}"]`).value, note: $(`.cdnote[data-id="${id}"]`).value } }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
     $$('.cdtoggle').forEach(b => b.onclick = async () => { try { await A('/schools/' + b.dataset.id, { method: 'PATCH', body: JSON.stringify({ isOpen: b.dataset.open === '1' }) }); window.loadCareer(); } catch (e) { alert(e.message); } });
     $$('.cddelsch').forEach(b => b.onclick = async () => { const withKids = confirm('Delete "' + b.dataset.name + '".\n\nOK = also delete every student who joined through its link.\nCancel = keep the students (they just lose the school link).'); try { if (await permDelete('/master/career-schools/' + b.dataset.id + (withKids ? '?students=1' : ''), 'Permanently delete the school "' + b.dataset.name + '"' + (withKids ? ' and all its students' : '') + '?')) window.loadCareer(); } catch (e) { alert(e.message); } });
+  }
+
+  async function loadSchoolPay(d) {
+    const id = d.dataset.id, box = d.querySelector('.cdpayb'), P = window.NSPay;
+    try {
+      const r = await A('/transactions?schoolId=' + id), tx = r.transactions.filter(x => x.kind === 'school');
+      box.className = 'cdpayb';
+      box.innerHTML = (tx.length ? `<div class="scroll" style="max-height:none"><table><thead><tr><th>Date</th><th>Amount</th><th>Mode</th><th>JV no.</th><th>Invoice no.</th><th>File</th></tr></thead><tbody>${tx.map(t => `<tr><td>${esc(t.date)}</td><td>Rs ${P.fmtR(t.amount)}</td><td>${esc(t.mode)}${t.reference ? '<div class="muted">' + esc(t.reference) + '</div>' : ''}</td><td>${esc(t.jvNo)}</td><td>${esc(t.invoiceNo)}</td><td>${t.hasFile ? `<a href="#" class="spF" data-id="${t.id}">Open</a>` : ''}</td></tr>`).join('')}</tbody></table></div><p class="muted">Total received: Rs ${P.fmtR(tx.reduce((a, x) => a + x.amount, 0))}</p>` : '<p class="muted">No school payment recorded yet.</p>') + '<b>Record a school payment</b>' + P.payForm('sp' + id, '') + `<div class="row" style="margin-top:8px"><button class="btn spGo" style="margin:0">Save payment</button><span class="spM err"></span></div>`;
+      box.querySelectorAll('.spF').forEach(a => a.onclick = e => { e.preventDefault(); P.openTxnFile(a.dataset.id); });
+      box.querySelector('.spGo').onclick = async () => { try { const p = await P.readPay(box, 'sp' + id); await A('/transactions', J({ schoolId: id, ...p })); loadSchoolPay(d); } catch (e) { box.querySelector('.spM').textContent = e.message; } };
+    } catch (e) { box.textContent = e.message; }
   }
 
   /* ---------- review & approve ---------- */

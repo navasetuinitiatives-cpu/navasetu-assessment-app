@@ -11,6 +11,9 @@ import { requireAuth, requireAdmin, requireStaff, optionalAuth } from '../middle
 import { buildReport } from '../utils/careerReport.js';
 import { reportToXlsx } from '../utils/careerXlsx.js';
 import { registerDetailed } from './careerDetailed.js';
+import { registerAccounts, loadPrices } from './careerAccounts.js';
+import { assignStudentCode } from '../utils/studentId.js';
+import { schoolPlanKey } from '../utils/plans.js';
 import { freeStatus } from '../utils/detailed.js';
 
 
@@ -88,8 +91,13 @@ export function createCareerRouter(pool) {
   }));
 
   /* ---------- PUBLIC: lead capture (name, mobile, email) ---------- */
-  const insertLead = l => pool.query(`INSERT INTO cd_leads (source,school_id,contact_name,mobile,email,student_name,class_label,stream,top_areas,consent_at,assigned_to,answers,school_name,user_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [l.source, l.schoolId || null, l.contactName, l.mobile, l.email || null, l.studentName ? properName(l.studentName) : null, l.classLabel || null, l.stream || null, JSON.stringify(l.topAreas || []), l.consentAt || null, l.assignedTo || null, l.answers ? JSON.stringify(l.answers) : null, l.schoolName || null, l.userId || null]);
+  // Every lead gets a Student ID (NS-<school code>-0001, or NS-IND-0001), the date registered and the class on that date.
+  const insertLead = async l => {
+    const r = await pool.query(`INSERT INTO cd_leads (source,school_id,contact_name,mobile,email,student_name,class_label,stream,top_areas,consent_at,assigned_to,answers,school_name,user_id,reg_class)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`, [l.source, l.schoolId || null, l.contactName, l.mobile, l.email || null, l.studentName ? properName(l.studentName) : null, l.classLabel || null, l.stream || null, JSON.stringify(l.topAreas || []), l.consentAt || null, l.assignedTo || null, l.answers ? JSON.stringify(l.answers) : null, l.schoolName || null, l.userId || null, l.classLabel || null]);
+    await assignStudentCode(pool, r.rows[0].id).catch(() => {});
+    return r;
+  };
 
   /* ---------- SCHOOL LINKS ARE PAID: the student registers, answers Part A (free questions) then Part B, and a counsellor approves ---------- */
   const signFor = u => jwt.sign({ userId: u.id, email: u.email, role: u.role }, process.env.JWT_SECRET || 'test-secret', { expiresIn: process.env.JWT_EXPIRY || '24h' });
@@ -110,7 +118,7 @@ export function createCareerRouter(pool) {
     try { await pool.query("INSERT INTO users (id,email,password_hash,full_name,phone_number,role) VALUES ($1,$2,$3,$4,$5,'individual')", [id, email, await bcrypt.hash(pw, 10), name, pm || null]); }
     catch (e) { if (isUnique(e)) return fail(res, 409, 'This class, section and roll number is already registered. Please use "Already registered: log in".'); throw e; }
     const lr = await insertLead({ source: 'school', schoolId: sc.id, contactName: 'Via school', mobile: pm, studentName: name, schoolName: sc.name, classLabel: cls + '-' + sec, consentAt: new Date(), userId: id });
-    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,band,stream,answers,status) VALUES ($1,$2,$3,$4,$5,$6)', [lr.rows[0].id, id, E.bandOf(cls), '', '{}', 'draft']);
+    await pool.query('INSERT INTO cd_detailed (lead_id,user_id,band,stream,answers,status,plan_key,plan_activated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,CURRENT_TIMESTAMP)', [lr.rows[0].id, id, E.bandOf(cls), '', '{}', 'draft', schoolPlanKey(E.bandOf(cls))]);
     res.json({ success: true, accessToken: signFor({ id, email, role: 'individual' }) });
   }));
   router.post('/school-login', wrap(async (req, res) => {
@@ -174,7 +182,7 @@ export function createCareerRouter(pool) {
   /* ---------- STAFF (admins and counsellors) ---------- */
   const staff = [requireAuth, requireStaff], adminOnly = [requireAuth, requireAdmin];
 
-  const schoolOut = r => ({ id: r.id, code: r.code, name: r.name, city: r.city, headcount: r.headcount || {}, isOpen: r.is_open, consentBy: r.consent_by, consentAt: r.consent_at, consentNote: r.consent_note, createdAt: r.created_at, counts: r.counts, joined: r.joined || {} });
+  const schoolOut = r => ({ id: r.id, code: r.code, name: r.name, city: r.city, headcount: r.headcount || {}, isOpen: r.is_open, consentBy: r.consent_by, consentAt: r.consent_at, consentNote: r.consent_note, createdAt: r.created_at, counts: r.counts, joined: r.joined || {}, feePerStudent: r.fee_per_student == null ? null : Number(r.fee_per_student) });
   router.get('/admin/schools', staff, wrap(async (req, res) => {
     const rows = (await pool.query('SELECT * FROM cd_schools ORDER BY id DESC')).rows;
     const cnt = (await pool.query('SELECT school_id, status, COUNT(*) AS n FROM cd_submissions GROUP BY school_id, status')).rows;
@@ -183,13 +191,16 @@ export function createCareerRouter(pool) {
     rows.forEach(r => { r.counts = { pending: 0, approved: 0, held: 0 }; cnt.filter(c => c.school_id === r.id).forEach(c => { r.counts[c.status] = Number(c.n); }); });
     res.json({ schools: rows.map(schoolOut) });
   }));
+  const cleanFee = v => (v === '' || v == null ? null : Math.max(0, Math.min(100000, Math.round(Number(v)) || 0)));
   const cleanHead = h => Object.fromEntries(E.CLASSES.filter(c => h && Number(h[c]) > 0).map(c => [c, Math.min(5000, Math.round(Number(h[c])))]));
   router.post('/admin/schools', adminOnly, wrap(async (req, res) => {
     const b = req.body || {}, name = s(b.name, 100).trim();
     if (name.length < 3) return fail(res, 400, 'School name is required.');
     const code = s(b.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '') || newCode(5);
+    if (code === 'IND') return fail(res, 400, 'IND is kept for students who join on their own. Please choose another school code.');
+    const fee = cleanFee(b.feePerStudent);
     try {
-      const r = await pool.query('INSERT INTO cd_schools (code,name,city,headcount) VALUES ($1,$2,$3,$4) RETURNING *', [code, name, s(b.city, 60), JSON.stringify(cleanHead(b.headcount))]);
+      const r = await pool.query('INSERT INTO cd_schools (code,name,city,headcount,fee_per_student) VALUES ($1,$2,$3,$4,$5) RETURNING *', [code, name, s(b.city, 60), JSON.stringify(cleanHead(b.headcount)), fee]);
       res.json({ school: schoolOut(r.rows[0]) });
     } catch (e) { if (isUnique(e)) return fail(res, 409, 'That school code is already used.'); throw e; }
   }));
@@ -201,8 +212,9 @@ export function createCareerRouter(pool) {
     if (b.consent) { consentBy = s(b.consent.by, 100).trim(); consentNote = s(b.consent.note, 300); consentAt = consentBy ? new Date(b.consent.date || Date.now()) : null; }
     const isOpen = b.isOpen === undefined ? cur.is_open : !!b.isOpen;
     if (isOpen && !consentAt) return fail(res, 400, "Record the school's parental-consent confirmation before opening the activity.");
-    const r = await pool.query('UPDATE cd_schools SET name=$1, city=$2, headcount=$3, is_open=$4, consent_by=$5, consent_at=$6, consent_note=$7 WHERE id=$8 RETURNING *',
-      [b.name ? s(b.name, 100) : cur.name, b.city === undefined ? cur.city : s(b.city, 60), JSON.stringify(b.headcount ? cleanHead(b.headcount) : cur.headcount), isOpen, consentBy, consentAt, consentNote, id]);
+    const fee = b.feePerStudent === undefined ? cur.fee_per_student : cleanFee(b.feePerStudent);
+    const r = await pool.query('UPDATE cd_schools SET name=$1, city=$2, headcount=$3, is_open=$4, consent_by=$5, consent_at=$6, consent_note=$7, fee_per_student=$9 WHERE id=$8 RETURNING *',
+      [b.name ? s(b.name, 100) : cur.name, b.city === undefined ? cur.city : s(b.city, 60), JSON.stringify(b.headcount ? cleanHead(b.headcount) : cur.headcount), isOpen, consentBy, consentAt, consentNote, id, fee]);
     res.json({ school: schoolOut(r.rows[0]) });
   }));
   router.delete('/admin/schools/:id', adminOnly, wrap(async (req, res) => {
@@ -355,6 +367,8 @@ export function createCareerRouter(pool) {
   }));
 
   registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s });
+  registerAccounts(router, { pool, wrap, fail, staff, adminOnly, isCouns, s, hit });
+  loadPrices(pool).catch(() => {});
 
   // A signed-in student gets their own saved result back (login id + password, same as the other two apps)
   router.get('/me', requireAuth, wrap(async (req, res) => {

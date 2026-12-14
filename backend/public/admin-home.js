@@ -231,6 +231,7 @@
       <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn secondary" id="lpWa" style="margin:0">WhatsApp template</button><button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
     ${(rep.detailed && rep.detailed.status === 'submitted') ? `<div class="card" style="border-left:4px solid #D9822B;background:#FFF7ED"><b>Assessment filled.</b> ${esc(d.name)} has submitted the detailed assessment. The report stays locked for the student until you review and approve it.
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><a class="btn secondary" style="margin:0;text-decoration:none" href="${esc(rep.detailed.preview)}" target="_blank">1. Review the report</a><button class="btn" id="lpAppr" style="margin:0">2. Approve and release</button><button class="btn secondary danger" id="lpRet" style="margin:0">Return to student</button></div><div class="muted" id="lpRM" style="margin-top:.4rem"></div></div>` : ''}
+    ${studentCard(d)}
     ${codesCard(d)}
     ${planCard(d)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem;align-items:start"><div>
@@ -266,8 +267,9 @@
     host.querySelectorAll('.evdel').forEach(b => b.onclick = async () => { try { await M(`/leads/${d.key}/events/${b.dataset.id}`, { method: 'DELETE' }); reload(); } catch (e) { alert(e.message); } });
     $('#lpMail').onclick = () => mailModal(d, reload);
     const fld = n => ((d.fields || []).find(f => f[0] === n) || [0, ''])[1];
-    const waCtx = extra => ({ parent: fld('Parent / contact'), child: d.name, class: d.classBase || '', mobile: d.contact, leadKey: d.key, ...(extra || {}) });
+    const waCtx = extra => ({ student_id: d.studentCode || '', parent: fld('Parent / contact'), child: d.name, class: d.classBase || '', mobile: d.contact, leadKey: d.key, ...(extra || {}) });
     $('#lpWa').onclick = () => window.NSOps.compose({ category: 'parent', ctx: waCtx() });
+    wireStudent(d, host, reload);
     host.querySelectorAll('.cdCopy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.c); b.textContent = 'Copied'; } catch (e) { alert(b.dataset.c); } });
     host.querySelectorAll('.cdSend').forEach(b => b.onclick = () => window.NSOps.compose({ category: 'parent', pick: 'Send access code', ctx: waCtx({ code: b.dataset.c }) }));
     if ($('#lpGen')) $('#lpGen').onclick = async () => { const pk = $('#lpGenPlan').value; if (!pk) { msg('#lpGenM', 'Choose the plan first.'); return; }
@@ -283,6 +285,70 @@
       const b = row.querySelector('.sesSave'); b.onclick = async () => { const e = host.querySelector('#sesE'); e.textContent = '';
         try { await api('/career/admin/detailed/' + d.sessions.detailedId + '/stage', J('POST', { key: row.dataset.k, status: row.querySelector('.sesS').value, at: row.querySelector('.sesD').value, slot: row.querySelector('.sesT').value, reschedule: !!(row.querySelector('.sesR') && row.querySelector('.sesR').checked) })); reload(); }
         catch (x) { e.textContent = x.message; } }; });
+  }
+
+  /* ---------- Student ID, access, payments and upgrade (lead page) ---------- */
+  const fmtR = n => Number(n || 0).toLocaleString('en-IN');
+  const dDay = x => (x ? new Date(String(x).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const MODES = ['UPI', 'Bank transfer', 'Cash', 'Cheque', 'Card', 'Other'];
+  const payForm = (p, amount) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.4rem .6rem">
+    <div><label>Amount received (Rs)</label><input id="${p}Amt" type="number" min="0" value="${amount == null ? '' : amount}"></div>
+    <div><label>Date received</label><input id="${p}Dt" type="date" value="${new Date().toISOString().slice(0, 10)}"></div>
+    <div><label>Mode</label><select id="${p}Mode">${MODES.map(m => `<option>${m}</option>`).join('')}</select></div>
+    <div><label>Reference / UTR</label><input id="${p}Ref" maxlength="80"></div>
+    <div><label>JV number</label><input id="${p}Jv" maxlength="40" placeholder="from NS-ERP"></div>
+    <div><label>Invoice number</label><input id="${p}Inv" maxlength="40" placeholder="from NS-ERP"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.4rem .6rem"><div><label>Attach invoice <span class="muted">(PDF, PNG or JPG, up to 2 MB)</span></label><input id="${p}File" type="file" accept="application/pdf,image/png,image/jpeg"></div><div><label>Note</label><input id="${p}Note" maxlength="300"></div></div>`;
+  async function readPay(host, p) {
+    const g = id => host.querySelector('#' + p + id), f = g('File').files[0];
+    let file = null;
+    if (f) { if (f.size > 2e6) throw new Error('That file is over 2 MB.'); file = { name: f.name, data: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Could not read the file.')); r.readAsDataURL(f); }) }; }
+    return { amount: g('Amt').value, date: g('Dt').value, mode: g('Mode').value, reference: g('Ref').value, jvNo: g('Jv').value, invoiceNo: g('Inv').value, note: g('Note').value, file };
+  }
+  async function openTxnFile(id) {
+    const w = window.open('', '_blank');
+    try { const r = await fetch('/api/career/admin/transactions/' + id + '/file', { headers: { Authorization: 'Bearer ' + token } }); if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || 'Could not open the file.'); w.location = URL.createObjectURL(await r.blob()); }
+    catch (e) { w.close(); alert(e.message); }
+  }
+  window.openTxnFile = openTxnFile;
+  window.NSPay = { payForm, readPay, openTxnFile, fmtR, dDay };
+  function studentCard(d) {
+    if (!d.studentCode) return '';
+    const A = d.access, fl = d.accessFlags || {}, tx = d.txns || [], q = d.quote, adm = !!d.canTransfer;
+    const stTxt = !A ? 'No plan yet' : A.state === 'open' ? 'Open' + (A.unlimited ? ', no end date' : A.lastOpen ? ' until ' + dDay(A.lastOpen) + (A.daysLeft != null && A.daysLeft <= 30 ? ' (' + A.daysLeft + ' days left)' : '') : '') : A.state === 'locked' ? 'On hold since ' + dDay(A.lockedFrom) + '. Login ends and answers are deleted on ' + dDay(A.revokeOn) : 'Past the hold period: due for clean-up';
+    const col = !A || A.state === 'open' ? ['#E3F4EA', '#1E7A4A'] : ['#FEF3C7', '#92400E'];
+    const chips = `${d.schoolOrigin ? `<span class="chip" style="background:#EEF1FB;color:#1E2A78">School: ${esc(d.schoolCode || '')}${d.fields && (d.fields.find(f => f[0] === 'School') || [0, ''])[1] ? ' · ' + esc((d.fields.find(f => f[0] === 'School') || [0, ''])[1]) : ''}</span>` : '<span class="chip" style="background:#F3EEF9;color:#5A3E8A">Individual client</span>'}${d.plan ? `<span class="chip" style="background:#FBF3E0;color:#8A5F0E">Plan: ${esc(d.plan.name)}</span>` : ''}`;
+    const txRows = tx.map(t => `<tr><td>${esc(t.date)}</td><td>Rs ${fmtR(t.amount)}</td><td>${esc(t.kind === 'upgrade' ? 'Upgrade' : t.kind === 'other' ? 'Other' : 'Plan')}${t.plan ? '<div class="muted" style="font-size:.75rem">' + esc(t.plan) + '</div>' : ''}</td><td>${esc(t.mode)}${t.reference ? '<div class="muted" style="font-size:.75rem">' + esc(t.reference) + '</div>' : ''}</td><td>${esc(t.jvNo) || '<span class="muted">-</span>'}</td><td>${esc(t.invoiceNo) || '<span class="muted">-</span>'}</td><td>${t.hasFile ? `<a href="#" class="txF" data-id="${t.id}">Open</a>` : ''}</td></tr>`).join('');
+    const upBox = q && q.options && q.options.length ? `<div style="border:1px solid #EAD9A8;background:#FBF7EA;border-radius:10px;padding:.7rem;margin-top:.9rem"><b>Upgrade the plan</b> <span class="muted">(only upwards; the student's timeline and dashboard change straight away)</span>
+      <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0"><select id="upTo" style="width:auto;min-width:220px">${q.options.map(o => `<option value="${o.key}" data-a="${o.amount}">${esc(o.name)}</option>`).join('')}</select><span id="upCalc" class="muted"></span></div>
+      ${payForm('up', q.options[0].amount)}<div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;flex-wrap:wrap"><button class="btn" id="upGo" style="margin:0">Record payment and upgrade</button><button class="btn secondary" id="upWa" style="margin:0">WhatsApp the price</button><span id="upMsg" style="font-size:.85rem"></span></div></div>` : '';
+    return `<div class="card"><h3 style="margin-top:0">Student ID, access and payments</h3>
+      <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><code style="font-size:1.05rem;background:#EEF1FB;padding:.25rem .6rem;border-radius:6px;font-weight:700" id="sidCode">${esc(d.studentCode)}</code><button class="btn secondary" id="sidCopy" style="margin:0;padding:.2rem .6rem">Copy</button>${chips}</div>
+      <div class="muted" style="margin-top:.35rem">Registered on ${esc(dDay(d.registeredAt))}${d.regClass ? ' in Class ' + esc(d.regClass) : ''}.</div>
+      <div style="margin-top:.7rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><span class="chip" style="background:${col[0]};color:${col[1]}">Dashboard: ${esc(stTxt)}</span>${fl.closed ? '<span class="chip" style="background:#FEE2E2;color:#991B1B">Closed by staff</span>' : ''}${fl.until ? `<span class="chip" style="background:#E0F2FE;color:#075985">Extended to ${esc(dDay(fl.until))}</span>` : ''}${fl.hold ? '<span class="chip" style="background:#E9D5FF;color:#6B21A8">Protected from deletion</span>' : ''}${fl.dormant ? '<span class="chip" style="background:#E5E7EB;color:#374151">Dormant</span>' : ''}</div>
+      <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem"><button class="btn secondary acAct" data-a="${fl.closed || (A && A.state !== 'open') ? 'reopen' : 'close'}" style="margin:0">${fl.closed || (A && A.state !== 'open') ? 'Reopen the dashboard' : 'Close the dashboard'}</button><input type="date" id="acUntil" style="width:auto"><button class="btn secondary acAct" data-a="extend" style="margin:0">Keep open until this date</button>${adm ? `<button class="btn secondary acAct" data-a="${fl.hold ? 'unhold' : 'hold'}" style="margin:0">${fl.hold ? 'Remove deletion protection' : 'Protect from deletion'}</button>` : ''}${fl.dormant ? '<button class="btn secondary acAct" data-a="wake" style="margin:0">Wake this account</button>' : ''}</div><div id="acMsg" style="font-size:.85rem;min-height:1.1em"></div>
+      <h4 style="margin:1rem 0 .3rem">Payments</h4>${tx.length ? `<div style="overflow:auto"><table style="margin:0"><thead><tr><th>Date</th><th>Amount</th><th>For</th><th>Mode</th><th>JV no.</th><th>Invoice no.</th><th>File</th></tr></thead><tbody>${txRows}</tbody></table></div>` : '<p class="muted" style="margin:0">No payment recorded yet.</p>'}
+      <details style="margin-top:.6rem"><summary style="cursor:pointer;font-weight:600">Record a payment</summary><div style="margin-top:.5rem">${payForm('pm', '')}<div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem"><button class="btn" id="pmGo" style="margin:0">Save payment</button><span id="pmMsg" style="font-size:.85rem"></span></div></div></details>
+      ${upBox}</div>`;
+  }
+  function wireStudent(d, host, reload) {
+    if (!d.studentCode) return;
+    const $ = s => host.querySelector(s), say = (id, t, ok) => { const e = $(id); if (e) { e.style.color = ok ? '#1f7a55' : '#b91c1c'; e.textContent = t; } };
+    $('#sidCopy').onclick = async () => { try { await navigator.clipboard.writeText(d.studentCode); $('#sidCopy').textContent = 'Copied'; } catch (e) { alert(d.studentCode); } };
+    host.querySelectorAll('.txF').forEach(a => a.onclick = e => { e.preventDefault(); openTxnFile(a.dataset.id); });
+    host.querySelectorAll('.acAct').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a; if (a === 'close' && !confirm('Close the dashboard for ' + d.name + '? Their report, career analysis, EduWatch, resources and booking will be locked.')) return;
+      try { await api('/career/admin/leads/' + d.leadId + '/access', J('POST', { action: a, until: $('#acUntil').value })); reload(); } catch (e) { say('#acMsg', e.message); } });
+    $('#pmGo').onclick = async () => { try { const p = await readPay(host, 'pm'); await api('/career/admin/transactions', J('POST', { leadId: d.leadId, ...p })); reload(); } catch (e) { say('#pmMsg', e.message); } };
+    const q = d.quote;
+    if ($('#upTo') && q) {
+      const calc = () => { const o = q.options.find(x => x.key === $('#upTo').value); $('#upCalc').textContent = 'Plan price Rs ' + fmtR(o.price) + (o.credit ? ', less Rs ' + fmtR(o.credit) + ' ' + q.creditLabel : '') + ' = Rs ' + fmtR(o.amount) + ' to collect'; $('#upAmt').value = o.amount; };
+      $('#upTo').onchange = calc; calc();
+      $('#upGo').onclick = async () => { const o = q.options.find(x => x.key === $('#upTo').value);
+        if (!confirm('Upgrade ' + d.name + ' to ' + o.name + '? This cannot be undone. The payment details you entered are saved with it.')) return;
+        try { const p = await readPay(host, 'up'); await api('/career/admin/leads/' + d.leadId + '/upgrade', J('POST', { toPlan: o.key, ...p })); reload(); } catch (e) { say('#upMsg', e.message); } };
+      $('#upWa').onclick = () => { const o = q.options.find(x => x.key === $('#upTo').value); window.NSOps.compose({ category: 'parent', ctx: { parent: ((d.fields || []).find(f => f[0] === 'Parent / contact') || [0, ''])[1], child: d.name, class: d.classBase || '', mobile: d.contact, leadKey: d.key, student_id: d.studentCode, plan: o.name, amount: 'Rs ' + fmtR(o.amount) } }); };
+    }
   }
   function codesCard(d) {
     if (!d.leadId || d.category === 'school_programme') return '';

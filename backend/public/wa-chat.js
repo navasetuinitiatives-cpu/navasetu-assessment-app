@@ -15,7 +15,7 @@
   document.body.appendChild(box);
   var go = box.querySelector('.go');
   function msg() { var c = {}; try { c = (window.NSWA_CTX && window.NSWA_CTX()) || {}; } catch (e) {}
-    var who = c.name ? 'I am ' + c.name + (c.cls ? ' (Class ' + c.cls + ')' : '') + '. ' : '';
+    var who = c.name ? 'I am ' + c.name + (c.cls ? ' (Class ' + c.cls + ')' : '') + (c.id ? ', Student ID ' + c.id : '') + '. ' : '';
     return 'Hello NavaSetu, ' + who + 'I would like some help with: '; }
   box.querySelector('.fab').onclick = function () { go.href = 'https://wa.me/' + NUM + '?text=' + encodeURIComponent(msg()); box.classList.toggle('open'); };
   box.querySelector('.x').onclick = function () { box.classList.remove('open'); };

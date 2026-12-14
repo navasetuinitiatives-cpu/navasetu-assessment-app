@@ -376,3 +376,32 @@ CREATE TABLE IF NOT EXISTS cd_school_leads (
   status TEXT NOT NULL DEFAULT 'new', next_follow_up TEXT, assigned_to UUID, source TEXT, note TEXT, school_id INTEGER, created_by UUID,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS cd_school_lead_log (id SERIAL PRIMARY KEY, lead_id INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'note', text TEXT NOT NULL, by_name TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+
+-- ===== Build 19: Student ID, School plan and upgrades, access lifecycle, transactions =====
+ALTER TABLE cd_schools ADD COLUMN IF NOT EXISTS fee_per_student INTEGER;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS student_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS cd_leads_student_code_uq ON cd_leads(student_code);
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS reg_class TEXT;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS access_closed_at TIMESTAMP;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS access_until TEXT;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS retention_hold BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMP;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS dormant_at TIMESTAMP;
+ALTER TABLE cd_leads ADD COLUMN IF NOT EXISTS purged_at TIMESTAMP;
+UPDATE cd_leads SET reg_class = class_label WHERE reg_class IS NULL;
+CREATE TABLE IF NOT EXISTS cd_id_seq (prefix TEXT PRIMARY KEY, last INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE cd_detailed ADD COLUMN IF NOT EXISTS plan_activated_at TIMESTAMP;
+ALTER TABLE cd_detailed ADD COLUMN IF NOT EXISTS stages JSONB;
+CREATE TABLE IF NOT EXISTS cd_plan_prices (plan_key TEXT PRIMARY KEY, price INTEGER NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_transactions (
+  id SERIAL PRIMARY KEY, txn_date TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'plan', lead_id BIGINT, school_id INTEGER, plan_key TEXT,
+  amount INTEGER NOT NULL, mode TEXT, reference TEXT, jv_no TEXT, invoice_no TEXT, note TEXT,
+  file_name TEXT, file_mime TEXT, file_data TEXT, recorded_by UUID, recorded_by_name TEXT, upgrade_id INTEGER, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS cd_txn_lead ON cd_transactions(lead_id);
+CREATE INDEX IF NOT EXISTS cd_txn_school ON cd_transactions(school_id);
+CREATE TABLE IF NOT EXISTS cd_upgrades (
+  id SERIAL PRIMARY KEY, detailed_id INTEGER NOT NULL, lead_id BIGINT NOT NULL, from_plan TEXT, to_plan TEXT NOT NULL, list_price INTEGER, credit INTEGER, amount_due INTEGER,
+  by_name TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_archive (lead_id BIGINT PRIMARY KEY, payload TEXT NOT NULL, archived_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cd_purge_log (id SERIAL PRIMARY KEY, lead_id BIGINT, student_code TEXT, kind TEXT, at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+ALTER TABLE cd_school_leads ADD COLUMN IF NOT EXISTS contacts JSONB NOT NULL DEFAULT '[]';

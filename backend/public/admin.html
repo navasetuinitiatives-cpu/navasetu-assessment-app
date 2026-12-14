@@ -154,6 +154,7 @@
     <button id="navLibrary" onclick="showTab('library')">EduWatch &amp; Resources</button>
     <button id="navTemplates" onclick="showTab('templates')">Templates</button>
     <button id="navCareer" onclick="showTab('career')">Career Discovery</button>
+    <button id="navAccounts" onclick="showTab('accounts')">Accounts</button>
     <button id="navCalendar" onclick="showTab('calendar')">Calendar</button>
     
     <button id="navStaff" onclick="showTab('admins')">Staff</button>
@@ -295,6 +296,7 @@
     <section id="tab-codes"><div id="codesRoot"></div></section>
     <section id="tab-reports"><div id="reportsRoot"></div></section>
     <section id="tab-library"><div id="libraryRoot"></div></section>
+    <section id="tab-accounts"><div id="accountsRoot"></div></section>
     <section id="tab-templates"><div id="templatesRoot"></div></section>
 
     <section id="tab-calendar">
@@ -436,6 +438,7 @@
 <script src="/detailed-view.js"></script>
 <script src="/career-admin.js"></script>
 <script src="/admin-home.js"></script>
+<script src="/admin-accounts.js"></script>
 <script src="/admin-ops.js"></script>
 <script>
 const API = '/api';
@@ -532,6 +535,7 @@ function enterApp() {
 function applyRoleVisibility() {
   const isCounsellor = currentAdmin && currentAdmin.role === 'counsellor';
   document.getElementById('navSchools').style.display = isCounsellor ? 'none' : '';
+  document.getElementById('navAccounts').style.display = isCounsellor ? 'none' : '';
   const _no = document.getElementById('navOrders'); if (_no) _no.style.display = 'none';
   document.getElementById('navStaff').style.display = isCounsellor ? 'none' : '';
   document.getElementById('adminOnlySettings').style.display = isCounsellor ? 'none' : 'block';
@@ -568,6 +572,7 @@ function showTab(name) {
   if (name === 'codes') loadCodes();
   if (name === 'reports') loadReports();
   if (name === 'library') loadLibrary();
+  if (name === 'accounts' && window.loadAccounts) loadAccounts();
   if (name === 'templates' && window.NSOps) NSOps.loadTemplates();
   if (name === 'orders') loadOrders();
   if (name === 'admins') loadAdmins();
