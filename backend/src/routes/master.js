@@ -1,29 +1,34 @@
 // Counsellor home + master lead sheet + password-protected deletes.
-// "Leads" live in four places (CRM individuals, Career Discovery students, school-programme students, Teacher Wellness schools);
+// "Leads" live in four places (CRM individuals, Learning Curve students, school-programme students, Teacher Wellness schools);
 // this router presents them as one sheet. It is a live view over those tables, so a status change made anywhere shows everywhere.
 import express from 'express';
 import { properName } from '../utils/name.js';
 import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware/auth.js';
 import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
-import { sendLeadMail, mailConfigured } from '../utils/leadMail.js';
+import { sendLeadMail, mailConfigured, mailRoute, MAX_ATTACH_BYTES } from '../utils/leadMail.js';
 import crypto from 'crypto';
 import { PLANS, planOf, journey, deliverables, SESSION_SLOTS } from '../utils/plans.js';
 import { accessState } from '../utils/access.js';
 import { upgradeQuote } from './careerAccounts.js';
 
-export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['assessment_filled', 'Assessment filled'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed']];
+export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['assessment_filled', 'Assessment filled'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed'], ['identified', 'Identified'], ['outreach_sent', 'Outreach sent'], ['follow_up_pending', 'Follow-up pending'], ['proposal_sent', 'Proposal sent'], ['counselling_2', 'Counselling 2 delivered'], ['counselling_3', 'Counselling 3 delivered']];
 export const STAGE_KEYS = STAGES.map(s => s[0]);
 const LEGACY = { new: 'fresh_lead', submitted: 'fresh_lead', interested: 'contacted', converted: 'plan_taken', 'not-interested': 'junked' };
 export const normStage = s => (STAGE_KEYS.includes(s) ? s : LEGACY[s] || 'fresh_lead');
-export const CATEGORIES = [['individual', 'Individual clients'], ['career_discovery', 'Career Discovery students'], ['school_programme', 'School programme students'], ['teacher_wellness', 'Teacher Wellness B2B']];
+export const CATEGORIES = [['individual', 'Individual clients'], ['career_discovery', 'Learning Curve students'], ['school_programme', 'School programme students'], ['teacher_wellness', 'Teacher Wellness B2B'], ['crm_institution', 'Schools and institutions'], ['crm_individual', 'Admissions and counselling clients'], ['crm_professional', 'Working professionals']];
+// Lead types and sub-categories brought over from NS CRM
+export const CRM_TYPES = { Institution: 'crm_institution', Individual: 'crm_individual', 'Working Professionals': 'crm_professional' };
+export const CRM_SUBCATS = ['Defence Schools', 'Private Schools', 'Government Schools', 'Career Counselling - School', 'Foreign UG', 'Online - UG', 'Online - PG', 'Online MBA/ Ex-MBAs', 'Career Counselling - Professional', 'Transition Support'];
+export const CRM_PRIORITY = ['Urgent', 'High', 'Medium', 'Low'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const parseKey = k => { const m = /^([ucs]):(.+)$/.exec(String(k || '')); if (!m) return null; if (m[1] === 'c' && !/^\d+$/.test(m[2])) return null; if (m[1] !== 'c' && !UUID.test(m[2])) return null; return { t: m[1], id: m[2] }; };
+const parseKey = k => { const m = /^([ucsm]):(.+)$/.exec(String(k || '')); if (!m) return null; if ((m[1] === 'c' || m[1] === 'm') && !/^\d+$/.test(m[2])) return null; if (m[1] !== 'c' && m[1] !== 'm' && !UUID.test(m[2])) return null; return { t: m[1], id: m[2] }; };
 const cut = (v, n) => String(v == null ? '' : v).slice(0, n);
 
 export function createMasterRouter(pool) {
   const router = express.Router();
   const wrap = f => (req, res) => f(req, res).catch(e => { console.error('master:', e); res.status(500).json({ error: 'Something went wrong.' }); });
+  const stageName = k => (STAGES.find(s => s[0] === k) || [0, k || '—'])[1];
   const staff = (req, res, next) => (['platform_admin', 'counsellor'].includes(req.user.role) ? next() : res.status(403).json({ error: 'Staff access required.' }));
   const adminOnly = (req, res, next) => (req.user.role === 'platform_admin' ? next() : res.status(403).json({ error: 'Admin access required.' }));
   const isC = req => req.user.role === 'counsellor';
@@ -47,6 +52,9 @@ export function createMasterRouter(pool) {
     }
     const sc = await pool.query(`SELECT id, name, district, state, contact_name, contact_phone, contact_email, lead_status, assigned_to, created_at FROM schools WHERE COALESCE(status,'active') <> 'archived'${scope('assigned_to')}`, args);
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
+    // Leads brought over from NS CRM (and any added since). The lead's own status is one of the stage keys.
+    const cr = await pool.query(`SELECT c.*, COALESCE(m.priority, c.priority) AS pr FROM crm_leads c LEFT JOIN lead_meta m ON m.lead_key = 'm:' || c.id::text WHERE 1=1 ${scope('c.assigned_to')}`, args);
+    for (const r of cr.rows) out.push({ key: 'm:' + r.id, category: CRM_TYPES[r.lead_type] || 'crm_individual', subcategory: r.lead_category || '', priority: r.pr || '', name: r.name, sub: [r.lead_category, r.location].filter(Boolean).join(' · '), parent: r.contact_person || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, legacyOwner: r.legacy_owner || '' });
     // Free (registered, no plan yet) or Paid (a plan was activated with an access code); school-link students come under their school programme
     const paid = new Set((await pool.query("SELECT lead_id FROM cd_detailed WHERE (plan_key IS NOT NULL AND plan_key NOT IN ('FB-SCHOOL','CC-SCHOOL')) OR code_id IS NOT NULL")).rows.map(r => String(r.lead_id)));
     const waiting = new Set((await pool.query("SELECT DISTINCT lead_id FROM cd_detailed WHERE status='submitted'")).rows.map(r => String(r.lead_id)));
@@ -78,6 +86,7 @@ export function createMasterRouter(pool) {
     const q = req.query || {};
     let rows = await allLeads(req, q);
     if (CATEGORIES.some(c => c[0] === q.category)) rows = rows.filter(r => r.category === q.category);
+    if (q.sub) rows = rows.filter(r => r.subcategory === q.sub);
     if (STAGE_KEYS.includes(q.stage)) rows = rows.filter(r => r.stage === q.stage);
     if (['free', 'paid', 'school'].includes(q.client)) rows = rows.filter(r => r.client === q.client);
     const t = cut(q.q, 60).toLowerCase().trim();
@@ -85,12 +94,12 @@ export function createMasterRouter(pool) {
     const names = new Map((await staffList()).map(u => [u.id, u.full_name]));
     rows.forEach(r => { r.assignedName = r.assignedTo ? names.get(r.assignedTo) || '' : ''; });
     rows.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json({ total: rows.length, leads: rows.slice(0, 1000), canTransfer: !isC(req) });
+    res.json({ total: rows.length, leads: rows.slice(0, 1000), canTransfer: !isC(req), subcategories: CRM_SUBCATS });
   }));
 
   // Can this user touch this lead? Returns the row's assigned_to (null if unassigned) or undefined when it does not exist.
-  const TBL = { u: ['users', 'id', 'lead_status', "AND role='individual'"], c: ['cd_leads', 'id', 'status', ''], s: ['schools', 'id', 'lead_status', ''] };
-  const owner = async (k) => { const [t, id, , x] = TBL[k.t]; const r = (await pool.query(`SELECT assigned_to FROM ${t} WHERE ${id}=$1 ${x}`, [k.t === 'c' ? Number(k.id) : k.id])).rows[0]; return r ? r.assigned_to || null : undefined; };
+  const TBL = { u: ['users', 'id', 'lead_status', "AND role='individual'"], c: ['cd_leads', 'id', 'status', ''], s: ['schools', 'id', 'lead_status', ''], m: ['crm_leads', 'id', 'status', ''] };
+  const owner = async (k) => { const [t, id, , x] = TBL[k.t]; const r = (await pool.query(`SELECT assigned_to FROM ${t} WHERE ${id}=$1 ${x}`, [(k.t === 'c' || k.t === 'm') ? Number(k.id) : k.id])).rows[0]; return r ? r.assigned_to || null : undefined; };
 
   router.put('/leads/:key/status', wrap(async (req, res) => {
     const k = parseKey(req.params.key), stage = (req.body || {}).stage;
@@ -99,7 +108,9 @@ export function createMasterRouter(pool) {
     const o = await owner(k);
     if (o === undefined || (isC(req) && o !== req.user.userId)) return res.status(404).json({ error: 'Lead not found.' });
     const [t, id, col, x] = TBL[k.t];
-    await pool.query(`UPDATE ${t} SET ${col}=$1 WHERE ${id}=$2 ${x}`, [stage, k.t === 'c' ? Number(k.id) : k.id]);
+    const was = await pool.query(`SELECT ${col} AS s FROM ${t} WHERE ${id}=$1 ${x}`, [(k.t === 'c' || k.t === 'm') ? Number(k.id) : k.id]);
+    await pool.query(`UPDATE ${t} SET ${col}=$1 WHERE ${id}=$2 ${x}`, [stage, (k.t === 'c' || k.t === 'm') ? Number(k.id) : k.id]);
+    await logAct(req.params.key, 'status', normStage((was.rows[0] || {}).s), stage, '', await myName(req));
     res.json({ ok: true, stage });
   }));
 
@@ -110,7 +121,10 @@ export function createMasterRouter(pool) {
     if (to && (!UUID.test(to) || !(await pool.query("SELECT id FROM users WHERE id=$1 AND role IN ('counsellor','platform_admin') AND COALESCE(status,'active')='active'", [to])).rows[0])) return res.status(400).json({ error: 'That counsellor is not available.' });
     if ((await owner(k)) === undefined) return res.status(404).json({ error: 'Lead not found.' });
     const [t, id, , x] = TBL[k.t];
-    await pool.query(`UPDATE ${t} SET assigned_to=$1 WHERE ${id}=$2 ${x}`, [to, k.t === 'c' ? Number(k.id) : k.id]);
+    const prev = await owner(k);
+    await pool.query(`UPDATE ${t} SET assigned_to=$1 WHERE ${id}=$2 ${x}`, [to, (k.t === 'c' || k.t === 'm') ? Number(k.id) : k.id]);
+    const nm = async id2 => (id2 ? ((await pool.query('SELECT full_name FROM users WHERE id=$1', [id2])).rows[0] || {}).full_name || '' : 'Unassigned');
+    await logAct(req.params.key, 'transfer', await nm(prev), await nm(to), '', await myName(req));
     res.json({ ok: true });
   }));
 
@@ -118,6 +132,7 @@ export function createMasterRouter(pool) {
   const wall = d => { if (!(d instanceof Date)) return String(d || ''); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':00'; };
   const EMAILRE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/, COMM_TYPES = ['call', 'whatsapp', 'email', 'sms', 'meeting', 'note'];
   const myName = async req => ((await pool.query('SELECT full_name FROM users WHERE id=$1', [req.user.userId])).rows[0] || {}).full_name || '';
+  const logAct = (key, kind, from, to, text, by) => pool.query('INSERT INTO lead_timeline (lead_key,kind,from_value,to_value,text,by_name) VALUES ($1,$2,$3,$4,$5,$6)', [key, kind, from || null, to || null, text || null, by || null]).catch(() => {});
   // Loads the lead and refuses (404) when a counsellor asks for someone else's lead
   async function guard(req, res) {
     const k = parseKey(req.params.key); if (!k) { res.status(400).json({ error: 'Bad lead.' }); return null; }
@@ -178,6 +193,10 @@ export function createMasterRouter(pool) {
       const u = (await pool.query('SELECT id, full_name, email, phone_number, city, state, lead_status, assigned_to, created_at FROM users WHERE id=$1', [k.id])).rows[0];
       Object.assign(out, { category: 'individual', name: u.full_name || u.email, stage: normStage(u.lead_status), contact: u.phone_number || '', email: u.email || '', assignedTo: u.assigned_to, createdAt: u.created_at, classicUserId: u.id, loginUserId: u.id });
       out.fields = [['Location', [u.city, u.state].filter(Boolean).join(', ')]];
+    } else if (k.t === 'm') {
+      const m = (await pool.query('SELECT * FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0];
+      Object.assign(out, { category: CRM_TYPES[m.lead_type] || 'crm_individual', subcategory: m.lead_category || '', name: m.name, stage: normStage(m.status), contact: m.mobile || '', email: m.email || '', assignedTo: m.assigned_to, createdAt: m.created_at, crm: { leadType: m.lead_type, subcategory: m.lead_category || '', contactPerson: m.contact_person || '', designation: m.designation || '', location: m.location || '', school: m.school || '', source: m.source || '', legacyOwner: m.legacy_owner || '', crmStatus: m.crm_status || '' }, editable: true });
+      out.fields = [['Lead type', m.lead_type], ['Category', m.lead_category], ['Contact person', [m.contact_person, m.designation].filter(Boolean).join(', ')], ['Location', m.location], ['School / institution', m.school], ['Source', m.source], ['Earlier owner in NS CRM', m.legacy_owner], ['Lead notes', m.notes]];
     } else if (k.t === 's') {
       const s = (await pool.query('SELECT * FROM schools WHERE id=$1', [k.id])).rows[0];
       Object.assign(out, { category: 'teacher_wellness', name: s.name, stage: normStage(s.lead_status), contact: s.contact_phone || '', email: s.contact_email || '', assignedTo: s.assigned_to, createdAt: s.created_at, schoolId: s.id });
@@ -207,6 +226,16 @@ export function createMasterRouter(pool) {
     out.comms = (await pool.query('SELECT id, type, direction, summary, body, created_by_name, created_at FROM lead_comms WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
     out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
     out.client = k.t === 'c' ? (out.category === 'school_programme' ? 'school' : out.paidDetailed ? 'paid' : 'free') : k.t === 'u' ? 'free' : '';
+    out.contacts = (await pool.query('SELECT id, name, designation, phone, email FROM lead_contacts WHERE lead_key=$1 ORDER BY id', [key])).rows;
+    out.priority = (await pool.query('SELECT priority FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.priority || (k.t === 'm' ? (await pool.query('SELECT priority FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0]?.priority : '') || '';
+    // one timeline: status changes, transfers, communications and calendar events, newest first
+    const acts = (await pool.query('SELECT kind, from_value, to_value, text, by_name, created_at FROM lead_timeline WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
+    out.timeline = [
+      ...acts.map(a => ({ at: a.created_at, kind: a.kind, by: a.by_name || '', title: a.kind === 'status' ? 'Stage: ' + stageName(a.from_value) + ' to ' + stageName(a.to_value) : a.kind === 'transfer' ? 'Handed over: ' + (a.from_value || '—') + ' to ' + (a.to_value || '—') : a.kind === 'created' ? 'Lead created' : a.kind === 'email' ? 'Email sent' : a.kind === 'category' ? 'Category: ' + (a.from_value || '—') + ' to ' + (a.to_value || '—') : 'Note', text: a.text || '' })),
+      ...out.comms.map(c => ({ at: c.created_at, kind: c.type, by: c.created_by_name || '', title: c.summary || c.type, text: '' })),
+      ...out.events.map(e => ({ at: e.starts_at, kind: 'event', by: e.created_by_name || '', title: 'Calendar: ' + e.title, text: e.notes || '' }))
+    ].filter(x => x.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 200);
+    out.chatOn = true; out.priorities = CRM_PRIORITY;
     out.mail = mailConfigured(); out.canTransfer = !isC(req);
     res.json(out);
   }));
@@ -224,14 +253,74 @@ export function createMasterRouter(pool) {
   }));
 
   // Email the lead from NavaSetu's address; the message is saved in the communication log
+  // The files staff can attach: the team resource library (EduWatch & Resources). Sizes only, never the file data.
+  router.get('/mail/attachments', wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT id,title,file_name,size_bytes,mime FROM cd_resources ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
+    res.json({ files: rows.map(r => ({ id: r.id, title: r.title, name: r.file_name, size: Number(r.size_bytes) || 0, mime: r.mime || 'application/pdf' })), configured: mailConfigured(), route: mailRoute() });
+  }));
   router.post('/leads/:key/email', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
     const b = req.body || {}, to = cut(b.to, 200).trim(), subject = cut(b.subject, 200).trim(), body = cut(b.body, 8000).trim();
     if (!EMAILRE.test(to)) return res.status(400).json({ error: 'That email address does not look right.' });
     if (!subject || !body) return res.status(400).json({ error: 'Add a subject and a message.' });
-    try { await sendLeadMail({ to, subject, text: body }); }
+    const ids = [...new Set((Array.isArray(b.attachmentIds) ? b.attachmentIds : []).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
+    const attachments = []; let total = 0;
+    for (const id of ids) {
+      const f = (await pool.query('SELECT file_name,title,data,mime FROM cd_resources WHERE id=$1', [id])).rows[0];
+      if (!f) return res.status(400).json({ error: 'One of the attachments is no longer in the resource library.' });
+      const mime = f.mime || 'application/pdf', ext = mime === 'image/png' ? '.png' : mime === 'image/jpeg' ? '.jpg' : '.pdf';
+      let fn = String(f.file_name || f.title || 'Attachment').replace(/[^\w. -]/g, '_'); if (!/\.[A-Za-z0-9]{2,4}$/.test(fn)) fn += ext;
+      total += Math.floor(String(f.data || '').length * 0.75); attachments.push({ filename: fn, mime, base64: f.data });
+    }
+    if (total > MAX_ATTACH_BYTES) return res.status(400).json({ error: 'The attachments add up to more than 18 MB. Attach fewer files.' });
+    try { await sendLeadMail({ to, subject, text: body, attachments }); }
     catch (e) { return res.status(e.code === 'not_configured' ? 503 : 502).json({ error: e.message }); }
-    await pool.query('INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,\'email\',\'out\',$2,$3,$4,$5)', [req.params.key, 'Email: ' + subject, 'To: ' + to + '\nSubject: ' + subject + '\n\n' + body, req.user.userId, await myName(req)]);
+    const names = attachments.map(a => a.filename);
+    await pool.query('INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,\'email\',\'out\',$2,$3,$4,$5)', [req.params.key, 'Email: ' + subject + (names.length ? ' (' + names.length + ' attached)' : ''), 'To: ' + to + '\nSubject: ' + subject + (names.length ? '\nAttachments: ' + names.join(', ') : '') + '\n\n' + body, req.user.userId, await myName(req)]);
+    res.json({ ok: true, attached: names.length });
+  }));
+
+  /* ---------- CRM-style leads: add, edit, priority, extra contacts ---------- */
+  const TYPES = Object.keys(CRM_TYPES), clean = (v, n) => cut(v, n).trim();
+  router.post('/leads', wrap(async (req, res) => {
+    const b = req.body || {}, name = clean(b.name, 160);
+    if (!name) return res.status(400).json({ error: 'Add the lead name.' });
+    const type = TYPES.includes(b.leadType) ? b.leadType : 'Individual', sub = CRM_SUBCATS.includes(b.subcategory) ? b.subcategory : null;
+    const email = clean(b.email, 200); if (email && !EMAILRE.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
+    const mob = clean(b.mobile, 30), me = req.user.userId, mine = isC(req) ? me : (/^[0-9a-f-]{36}$/i.test(b.assignedTo || '') ? b.assignedTo : null);
+    const st = STAGE_KEYS.includes(b.stage) ? b.stage : 'fresh_lead', pr = CRM_PRIORITY.includes(b.priority) ? b.priority : null;
+    const r = (await pool.query('INSERT INTO crm_leads (lead_type,lead_category,name,contact_person,designation,mobile,email,location,school,notes,status,priority,assigned_to,source,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id', [type, sub, name, clean(b.contactPerson, 120) || null, clean(b.designation, 120) || null, mob || null, email || null, clean(b.location, 160) || null, clean(b.school, 160) || null, clean(b.notes, 2000) || null, st, pr, mine, clean(b.source, 60) || 'Manual', me])).rows[0];
+    await logAct('m:' + r.id, 'created', '', '', 'Lead added by hand', await myName(req));
+    res.json({ ok: true, key: 'm:' + r.id });
+  }));
+  router.put('/leads/:key/profile', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    if (k.t !== 'm') return res.status(400).json({ error: 'Only added leads can be edited here.' });
+    const b = req.body || {}, name = clean(b.name, 160); if (!name) return res.status(400).json({ error: 'The lead needs a name.' });
+    const email = clean(b.email, 200); if (email && !EMAILRE.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
+    const type = TYPES.includes(b.leadType) ? b.leadType : 'Individual', sub = CRM_SUBCATS.includes(b.subcategory) ? b.subcategory : null;
+    const old = (await pool.query('SELECT lead_category FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0] || {};
+    await pool.query('UPDATE crm_leads SET lead_type=$1,lead_category=$2,name=$3,contact_person=$4,designation=$5,mobile=$6,email=$7,location=$8,school=$9,notes=$10,updated_at=now() WHERE id=$11', [type, sub, name, clean(b.contactPerson, 120) || null, clean(b.designation, 120) || null, clean(b.mobile, 30) || null, email || null, clean(b.location, 160) || null, clean(b.school, 160) || null, clean(b.notes, 2000) || null, Number(k.id)]);
+    if ((old.lead_category || '') !== (sub || '')) await logAct(req.params.key, 'category', old.lead_category, sub, '', await myName(req));
+    res.json({ ok: true });
+  }));
+  router.put('/leads/:key/priority', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const pr = CRM_PRIORITY.includes((req.body || {}).priority) ? req.body.priority : null;
+    await pool.query('INSERT INTO lead_meta (lead_key,priority,updated_at) VALUES ($1,$2,now()) ON CONFLICT (lead_key) DO UPDATE SET priority=EXCLUDED.priority, updated_at=now()', [req.params.key, pr]);
+    if (k.t === 'm') await pool.query('UPDATE crm_leads SET priority=$1 WHERE id=$2', [pr, Number(k.id)]);
+    res.json({ ok: true });
+  }));
+  router.post('/leads/:key/contacts', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const b = req.body || {}, name = clean(b.name, 120); if (!name) return res.status(400).json({ error: 'Add the person\'s name.' });
+    const email = clean(b.email, 200); if (email && !EMAILRE.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
+    await pool.query('INSERT INTO lead_contacts (lead_key,name,designation,phone,email) VALUES ($1,$2,$3,$4,$5)', [req.params.key, name, clean(b.designation, 120) || null, clean(b.phone, 30) || null, email || null]);
+    res.json({ ok: true });
+  }));
+  router.delete('/leads/:key/contacts/:id', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    await pool.query('DELETE FROM lead_contacts WHERE id=$1 AND lead_key=$2', [Number(req.params.id) || 0, req.params.key]);
     res.json({ ok: true });
   }));
 
@@ -305,8 +394,9 @@ export function createMasterRouter(pool) {
     if ((await owner(k)) === undefined) return res.status(404).json({ error: 'Lead not found.' });
     if (k.t === 'u') await purgeUser(k.id);
     else if (k.t === 'c') await purgeCdLead(Number(k.id));
+    else if (k.t === 'm') await pool.query('DELETE FROM crm_leads WHERE id=$1', [Number(k.id)]);
     else await purgeTeacherSchool(k.id);
-    for (const q of ['lead_comms', 'lead_events', 'lead_meta']) await attempt([`DELETE FROM ${q} WHERE lead_key=$1`, [req.params.key]]);
+    for (const q of ['lead_comms', 'lead_events', 'lead_meta', 'lead_contacts', 'lead_timeline']) await attempt([`DELETE FROM ${q} WHERE lead_key=$1`, [req.params.key]]);
     res.json({ ok: true });
   }));
 
@@ -327,7 +417,7 @@ export function createMasterRouter(pool) {
     if (!(await gate(req, res))) return;
     await pool.query('DELETE FROM school_teachers WHERE id=$1 AND school_id=$2', [req.params.teacherId, req.params.schoolId]); res.json({ ok: true });
   }));
-  // A Career Discovery school; ?students=1 also removes the children who joined through its link
+  // A Learning Curve school; ?students=1 also removes the children who joined through its link
   router.delete('/career-schools/:id', adminOnly, wrap(async (req, res) => {
     const id = Number(req.params.id); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Bad school.' });
     if (!(await gate(req, res))) return;
