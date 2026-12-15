@@ -19,6 +19,11 @@ export const normStage = s => (STAGE_KEYS.includes(s) ? s : LEGACY[s] || 'fresh_
 export const CATEGORIES = [['individual', 'Individual clients'], ['career_discovery', 'Learning Curve students'], ['school_programme', 'School programme students'], ['teacher_wellness', 'Teacher Wellness B2B'], ['crm_institution', 'Schools and institutions'], ['crm_individual', 'Admissions and counselling clients'], ['crm_professional', 'Working professionals']];
 // Lead types and sub-categories brought over from NS CRM
 export const CRM_TYPES = { Institution: 'crm_institution', Individual: 'crm_individual', 'Working Professionals': 'crm_professional' };
+// One list: the category of a lead is also its type. Short names as used by the team.
+export const CATS = ['A&C - School', 'A&C - UG', 'A&C - PG', 'Online - UG', 'Online - PG', 'WX', 'LC', 'TW', 'Def Sch', 'Pub Sch', 'Pvt Sch', 'SPS'];
+// Older NS CRM wording, shown under the nearest new category (stored values are left as they are)
+const OLDCAT = { 'Defence Schools': 'Def Sch', 'Private Schools': 'Pvt Sch', 'Government Schools': 'Pub Sch', 'Career Counselling - School': 'A&C - School', 'Foreign UG': 'A&C - UG', 'Online - UG': 'Online - UG', 'Online - PG': 'Online - PG', 'Online MBA/ Ex-MBAs': 'WX' };
+const catKind = c => (['Def Sch', 'Pub Sch', 'Pvt Sch'].includes(c) ? 'Institution' : c === 'WX' ? 'Working Professionals' : 'Individual');
 export const CRM_SUBCATS = ['Defence Schools', 'Private Schools', 'Government Schools', 'Career Counselling - School', 'Foreign UG', 'Online - UG', 'Online - PG', 'Online MBA/ Ex-MBAs', 'Career Counselling - Professional', 'Transition Support'];
 const ASSESS_STAGES = [['25', 'Class II–V'], ['67', 'Class VI–VII'], ['810', 'Class VIII–X'], ['12PCM', 'Class XI–XII Science with Maths'], ['12PCB', 'Class XI–XII Science with Biology'], ['12C', 'Class XI–XII Commerce with Maths'], ['12CNM', 'Class XI–XII Commerce without Maths'], ['12ARTS', 'Class XI–XII Humanities'], ['UG', 'College student'], ['WP', 'Working professional']];
 export const ASSESS_STATUS = ['ID issued', 'Assessment in progress', 'Assessment completed', 'Closed'];
@@ -56,7 +61,7 @@ export function createMasterRouter(pool) {
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
     // Leads brought over from NS CRM (and any added since). The lead's own status is one of the stage keys.
     const cr = await pool.query(`SELECT c.*, COALESCE(m.priority, c.priority) AS pr FROM crm_leads c LEFT JOIN lead_meta m ON m.lead_key = 'm:' || c.id::text WHERE 1=1 ${scope('c.assigned_to')}`, args);
-    for (const r of cr.rows) out.push({ key: 'm:' + r.id, category: CRM_TYPES[r.lead_type] || 'crm_individual', subcategory: r.lead_category || '', priority: r.pr || '', name: r.name, sub: [r.lead_category, r.location].filter(Boolean).join(' · '), parent: r.contact_person || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, legacyOwner: r.legacy_owner || '' });
+    for (const r of cr.rows) out.push({ key: 'm:' + r.id, category: CRM_TYPES[r.lead_type] || 'crm_individual', cat: CATS.includes(r.lead_category) ? r.lead_category : OLDCAT[r.lead_category] || '', priority: r.pr || '', name: r.name, sub: r.location || '', parent: r.contact_person || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, legacyOwner: r.legacy_owner || '' });
     // Free (registered, no plan yet) or Paid (a plan was activated with an access code); school-link students come under their school programme
     const paid = new Set((await pool.query("SELECT lead_id FROM cd_detailed WHERE (plan_key IS NOT NULL AND plan_key NOT IN ('FB-SCHOOL','CC-SCHOOL')) OR code_id IS NOT NULL")).rows.map(r => String(r.lead_id)));
     const waiting = new Set((await pool.query("SELECT DISTINCT lead_id FROM cd_detailed WHERE status='submitted'")).rows.map(r => String(r.lead_id)));
@@ -64,22 +69,26 @@ export function createMasterRouter(pool) {
     for (const l of out) l.client = l.key.startsWith('c:') ? (l.category === 'school_programme' ? 'school' : paid.has(l.key.slice(2)) ? 'paid' : 'free') : l.key.startsWith('u:') ? 'free' : '';
     // a sub-category set by hand on leads that do not have one of their own (students, schools, individuals)
     const subs = new Map((await pool.query("SELECT lead_key, subcategory FROM lead_meta WHERE subcategory IS NOT NULL AND subcategory<>''")).rows.map(r => [r.lead_key, r.subcategory]));
-    for (const l of out) if (!l.subcategory && subs.has(l.key)) l.subcategory = subs.get(l.key);
+    for (const l of out) {
+      if (l.key.startsWith('m:')) continue;
+      const v = subs.get(l.key);   // a hand-set category counts only if it is one of the new ones
+      l.cat = CATS.includes(v) ? v : l.key.startsWith('s:') ? 'TW' : l.category === 'school_programme' ? 'SPS' : 'LC';
+    }
     return out;
   }
 
   // Home: one card per counsellor with their pipeline. Admin sees everyone (plus unassigned); a counsellor sees only themselves.
   router.get('/summary', wrap(async (req, res) => {
     const leads = await allLeads(req), staffRows = await staffList(), by = new Map();
-    const blank = () => ({ total: 0, stages: Object.fromEntries(STAGE_KEYS.map(k => [k, 0])), categories: Object.fromEntries(CATEGORIES.map(c => [c[0], 0])) });
-    const bump = (o, l) => { o.total++; o.stages[l.stage]++; o.categories[l.category]++; };
+    const blank = () => ({ total: 0, stages: Object.fromEntries(STAGE_KEYS.map(k => [k, 0])), categories: Object.fromEntries(CATS.map(c => [c, 0])) });
+    const bump = (o, l) => { o.total++; o.stages[l.stage]++; if (l.cat) o.categories[l.cat]++; };
     for (const l of leads) { const k = l.assignedTo || 'none'; if (!by.has(k)) by.set(k, blank()); bump(by.get(k), l); }
     const card = u => ({ id: u.id, name: u.full_name, title: u.display_title || '', photo: u.profile_photo || '', role: u.role, ...(by.get(u.id) || blank()) });
     let cards = staffRows.filter(u => u.role === 'counsellor' || u.profile_photo || by.has(u.id)).map(card);
     if (isC(req)) cards = cards.filter(c => c.id === req.user.userId);
     const un = isC(req) ? null : { id: 'none', name: 'Unassigned', title: 'Waiting for a counsellor', photo: '', role: '', ...(by.get('none') || blank()) };
     const all = blank(); leads.forEach(l => bump(all, l));
-    res.json({ stages: STAGES.map(([key, label]) => ({ key, label })), categories: CATEGORIES.map(([key, label]) => ({ key, label })), counsellors: cards, unassigned: un, totals: all });
+    res.json({ stages: STAGES.map(([key, label]) => ({ key, label })), categories: CATS.map(c => ({ key: c, label: c })), counsellors: cards, unassigned: un, totals: all });
   }));
 
   router.get('/staff', wrap(async (req, res) => {
@@ -90,8 +99,7 @@ export function createMasterRouter(pool) {
   router.get('/leads', wrap(async (req, res) => {
     const q = req.query || {};
     let rows = await allLeads(req, q);
-    if (CATEGORIES.some(c => c[0] === q.category)) rows = rows.filter(r => r.category === q.category);
-    if (q.sub) rows = rows.filter(r => r.subcategory === q.sub);
+    if (CATS.includes(q.category)) rows = rows.filter(r => r.cat === q.category);
     if (STAGE_KEYS.includes(q.stage)) rows = rows.filter(r => r.stage === q.stage);
     if (['free', 'paid', 'school'].includes(q.client)) rows = rows.filter(r => r.client === q.client);
     const t = cut(q.q, 60).toLowerCase().trim();
@@ -99,7 +107,7 @@ export function createMasterRouter(pool) {
     const names = new Map((await staffList()).map(u => [u.id, u.full_name]));
     rows.forEach(r => { r.assignedName = r.assignedTo ? names.get(r.assignedTo) || '' : ''; });
     rows.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    res.json({ total: rows.length, leads: rows.slice(0, 1000), canTransfer: !isC(req), subcategories: CRM_SUBCATS });
+    res.json({ total: rows.length, leads: rows.slice(0, 1000), canTransfer: !isC(req) });
   }));
 
   // Can this user touch this lead? Returns the row's assigned_to (null if unassigned) or undefined when it does not exist.
@@ -200,8 +208,8 @@ export function createMasterRouter(pool) {
       out.fields = [['Location', [u.city, u.state].filter(Boolean).join(', ')]];
     } else if (k.t === 'm') {
       const m = (await pool.query('SELECT * FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0];
-      Object.assign(out, { category: CRM_TYPES[m.lead_type] || 'crm_individual', subcategory: m.lead_category || '', name: m.name, stage: normStage(m.status), contact: m.mobile || '', email: m.email || '', assignedTo: m.assigned_to, createdAt: m.created_at, crm: { leadType: m.lead_type, subcategory: m.lead_category || '', contactPerson: m.contact_person || '', designation: m.designation || '', location: m.location || '', school: m.school || '', source: m.source || '', legacyOwner: m.legacy_owner || '', crmStatus: m.crm_status || '' }, editable: true });
-      out.fields = [['Lead type', m.lead_type], ['Category', m.lead_category], ['Contact person', [m.contact_person, m.designation].filter(Boolean).join(', ')], ['Location', m.location], ['School / institution', m.school], ['Source', m.source], ['Earlier owner in NS CRM', m.legacy_owner], ['Lead notes', m.notes]];
+      Object.assign(out, { category: CRM_TYPES[m.lead_type] || 'crm_individual', cat: CATS.includes(m.lead_category) ? m.lead_category : OLDCAT[m.lead_category] || '', name: m.name, stage: normStage(m.status), contact: m.mobile || '', email: m.email || '', assignedTo: m.assigned_to, createdAt: m.created_at, crm: { contactPerson: m.contact_person || '', designation: m.designation || '', location: m.location || '', school: m.school || '', source: m.source || '', legacyOwner: m.legacy_owner || '', crmStatus: m.crm_status || '' }, editable: true });
+      out.fields = [['Contact person', [m.contact_person, m.designation].filter(Boolean).join(', ')], ['Location', m.location], ['School / institution', m.school], ['Source', m.source], ['Earlier owner in NS CRM', m.legacy_owner], ['Lead notes', m.notes]];
     } else if (k.t === 's') {
       const s = (await pool.query('SELECT * FROM schools WHERE id=$1', [k.id])).rows[0];
       Object.assign(out, { category: 'teacher_wellness', name: s.name, stage: normStage(s.lead_status), contact: s.contact_phone || '', email: s.contact_email || '', assignedTo: s.assigned_to, createdAt: s.created_at, schoolId: s.id });
@@ -231,7 +239,8 @@ export function createMasterRouter(pool) {
     out.comms = (await pool.query('SELECT id, type, direction, summary, body, created_by_name, created_at FROM lead_comms WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
     out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
     out.client = k.t === 'c' ? (out.category === 'school_programme' ? 'school' : out.paidDetailed ? 'paid' : 'free') : k.t === 'u' ? 'free' : '';
-    if (k.t !== 'm') out.subcategory = (await pool.query('SELECT subcategory FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.subcategory || '';
+    if (k.t !== 'm') { const v = (await pool.query('SELECT subcategory FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.subcategory; out.cat = CATS.includes(v) ? v : k.t === 's' ? 'TW' : out.category === 'school_programme' ? 'SPS' : 'LC'; }
+    out.cats = CATS;
     out.contacts = (await pool.query('SELECT id, name, designation, phone, email FROM lead_contacts WHERE lead_key=$1 ORDER BY id', [key])).rows;
     out.priority = (await pool.query('SELECT priority FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.priority || (k.t === 'm' ? (await pool.query('SELECT priority FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0]?.priority : '') || '';
     // one timeline: status changes, transfers, communications and calendar events, newest first
@@ -301,7 +310,7 @@ export function createMasterRouter(pool) {
   router.post('/leads', wrap(async (req, res) => {
     const b = req.body || {}, name = clean(b.name, 160);
     if (!name) return res.status(400).json({ error: 'Add the lead name.' });
-    const type = TYPES.includes(b.leadType) ? b.leadType : 'Individual', sub = CRM_SUBCATS.includes(b.subcategory) ? b.subcategory : null;
+    const sub = CATS.includes(b.category) ? b.category : null, type = catKind(sub);
     const email = clean(b.email, 200); if (email && !EMAILRE.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
     const mob = clean(b.mobile, 30), me = req.user.userId, mine = isC(req) ? me : (/^[0-9a-f-]{36}$/i.test(b.assignedTo || '') ? b.assignedTo : null);
     const st = STAGE_KEYS.includes(b.stage) ? b.stage : 'fresh_lead', pr = CRM_PRIORITY.includes(b.priority) ? b.priority : null;
@@ -314,7 +323,7 @@ export function createMasterRouter(pool) {
     if (k.t !== 'm') return res.status(400).json({ error: 'Only added leads can be edited here.' });
     const b = req.body || {}, name = clean(b.name, 160); if (!name) return res.status(400).json({ error: 'The lead needs a name.' });
     const email = clean(b.email, 200); if (email && !EMAILRE.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
-    const type = TYPES.includes(b.leadType) ? b.leadType : 'Individual', sub = CRM_SUBCATS.includes(b.subcategory) ? b.subcategory : null;
+    const sub = CATS.includes(b.category) ? b.category : null, type = catKind(sub);
     const old = (await pool.query('SELECT lead_category FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0] || {};
     await pool.query('UPDATE crm_leads SET lead_type=$1,lead_category=$2,name=$3,contact_person=$4,designation=$5,mobile=$6,email=$7,location=$8,school=$9,notes=$10,updated_at=now() WHERE id=$11', [type, sub, name, clean(b.contactPerson, 120) || null, clean(b.designation, 120) || null, clean(b.mobile, 30) || null, email || null, clean(b.location, 160) || null, clean(b.school, 160) || null, clean(b.notes, 2000) || null, Number(k.id)]);
     if ((old.lead_category || '') !== (sub || '')) await logAct(req.params.key, 'category', old.lead_category, sub, '', await myName(req));
@@ -322,9 +331,9 @@ export function createMasterRouter(pool) {
   }));
   router.put('/leads/:key/category', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
-    const sub = (req.body || {}).subcategory || ''; if (sub && !CRM_SUBCATS.includes(sub)) return res.status(400).json({ error: 'Unknown category.' });
+    const sub = (req.body || {}).category || ''; if (sub && !CATS.includes(sub)) return res.status(400).json({ error: 'Unknown category.' });
     let old = '';
-    if (k.t === 'm') { old = ((await pool.query('SELECT lead_category FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0] || {}).lead_category || ''; await pool.query('UPDATE crm_leads SET lead_category=$1, updated_at=now() WHERE id=$2', [sub || null, Number(k.id)]); }
+    if (k.t === 'm') { old = ((await pool.query('SELECT lead_category FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0] || {}).lead_category || ''; await pool.query('UPDATE crm_leads SET lead_category=$1, lead_type=$2, updated_at=now() WHERE id=$3', [sub || null, catKind(sub), Number(k.id)]); }
     else { old = ((await pool.query('SELECT subcategory FROM lead_meta WHERE lead_key=$1', [req.params.key])).rows[0] || {}).subcategory || ''; await pool.query('INSERT INTO lead_meta (lead_key,subcategory,updated_at) VALUES ($1,$2,now()) ON CONFLICT (lead_key) DO UPDATE SET subcategory=EXCLUDED.subcategory, updated_at=now()', [req.params.key, sub || null]); }
     if (old !== sub) await logAct(req.params.key, 'category', old, sub, '', await myName(req));
     res.json({ ok: true });
