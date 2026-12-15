@@ -439,6 +439,7 @@
 <script src="/admin-home.js"></script>
 <script src="/admin-accounts.js"></script>
 <script src="/admin-ops.js"></script>
+<script src="/admin-crm.js"></script>
 <script>
 const API = '/api';
 let token = localStorage.getItem('navasetu_admin_token');
@@ -566,6 +567,7 @@ function showTab(name) {
   document.getElementById(`tab-${name}`).classList.add('active');
   if (name === 'home' && window.homeLoad) homeLoad();
   if (name === 'leads') loadLeads();
+  if (name === 'messages' && window.NSCrm) NSCrm.loadMessages();
   if (name === 'schools') loadSchools();
   if (name === 'career') loadCareer();
   if (name === 'codes') loadCodes();

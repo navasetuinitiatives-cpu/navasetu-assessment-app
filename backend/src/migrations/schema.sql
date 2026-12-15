@@ -410,3 +410,23 @@ CREATE TABLE IF NOT EXISTS cd_price_items (id SERIAL PRIMARY KEY, name TEXT NOT 
 
 -- Safety copy of detailed-report results taken before Build 22 (working style). Already applied in Neon.
 CREATE TABLE IF NOT EXISTS cd_detailed_result_backup (id SERIAL PRIMARY KEY, detailed_id BIGINT NOT NULL, result JSONB, reason TEXT, backed_up_at TIMESTAMPTZ DEFAULT now());
+
+-- ===== Build 23: NS CRM features (lead categories, extra contacts, timeline, staff chat) =====
+-- Leads imported from NS CRM. Key prefix "m:". Original NS CRM status and owner are kept as text.
+CREATE TABLE IF NOT EXISTS crm_leads (
+  id SERIAL PRIMARY KEY, legacy_id INTEGER, lead_type TEXT NOT NULL DEFAULT 'Individual', lead_category TEXT, name TEXT NOT NULL, contact_person TEXT, designation TEXT,
+  mobile TEXT, email TEXT, location TEXT, school TEXT, notes TEXT, status TEXT NOT NULL DEFAULT 'identified', crm_status TEXT, priority TEXT, legacy_owner TEXT,
+  assigned_to UUID, source TEXT, created_by UUID, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_crm_leads_legacy ON crm_leads (legacy_id) WHERE legacy_id IS NOT NULL;
+-- Works for every kind of lead (lead_key is u:/c:/s:/m:)
+CREATE TABLE IF NOT EXISTS lead_contacts (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, name TEXT NOT NULL, designation TEXT, phone TEXT, email TEXT, created_at TIMESTAMP DEFAULT now());
+CREATE INDEX IF NOT EXISTS idx_lead_contacts_key ON lead_contacts (lead_key);
+CREATE TABLE IF NOT EXISTS lead_timeline (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, kind TEXT NOT NULL, from_value TEXT, to_value TEXT, text TEXT, by_name TEXT, created_at TIMESTAMP DEFAULT now());
+CREATE INDEX IF NOT EXISTS idx_lead_timeline_key ON lead_timeline (lead_key);
+ALTER TABLE lead_meta ADD COLUMN IF NOT EXISTS priority TEXT;
+-- Staff chat. Admins write to anyone, counsellors to admins only. A conversation is visible only to its participants.
+CREATE TABLE IF NOT EXISTS chat_conversations (id SERIAL PRIMARY KEY, lead_key TEXT, kind TEXT NOT NULL DEFAULT 'direct', created_by UUID, broadcast_group TEXT, created_at TIMESTAMP DEFAULT now(), last_message_at TIMESTAMP DEFAULT now());
+CREATE TABLE IF NOT EXISTS chat_participants (conversation_id INTEGER NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE, user_id UUID NOT NULL, last_read_at TIMESTAMP, cleared_at TIMESTAMP, joined_at TIMESTAMP DEFAULT now(), PRIMARY KEY (conversation_id, user_id));
+CREATE TABLE IF NOT EXISTS chat_messages (id SERIAL PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE, sender_id UUID NOT NULL, body TEXT NOT NULL, created_at TIMESTAMP DEFAULT now());
+CREATE INDEX IF NOT EXISTS idx_chat_msg_conv ON chat_messages (conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_chat_part_user ON chat_participants (user_id);

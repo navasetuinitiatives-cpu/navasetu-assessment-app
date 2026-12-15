@@ -1,0 +1,20 @@
+# Build 23: NS CRM features in the assessment backend
+
+Additive only. Build 22 is the revert point: redeploy it (Railway > Deployments, or re-upload the Build 22 zip) and the app is exactly as before.
+The new tables stay in the database and do no harm. (Note: the existing `lead_activity` table is NS's old email log and was left alone; the new history is `lead_timeline`.)
+
+## What is new
+- Leads from NS CRM appear in Leads under three new categories: Schools and institutions, Admissions and counselling clients, Working professionals. A sub-category filter appears when one is chosen. Key prefix `m:`.
+- New stages: Identified, Outreach sent, Follow-up pending, Proposal sent, Counselling 2 delivered, Counselling 3 delivered.
+- "+ Add lead" on the Leads page. Edit details, priority (Urgent/High/Medium/Low), extra contacts and a single timeline on every lead page (all lead types).
+- Messages tab with unread badge and chat on each lead page. Rules: admins can message anyone, singly or in a group; admin-to-admin chats are seen only by the admins in them; counsellors can message admins only; a counsellor never sees other counsellors or their names (a message to all counsellors becomes a private conversation with each). A counsellor can chat about a lead only if it is assigned to them. Each person can "clear for me".
+- Email: Gmail API (OAuth) like NS CRM, with attachments picked from the resource library; Resend remains a fallback. Every send is logged with the attachment names.
+
+## To turn email on (you add these in Railway > backend > Variables; I have not copied any secret)
+GMAIL_OAUTH_CLIENT_ID, GMAIL_OAUTH_CLIENT_SECRET, GMAIL_OAUTH_REFRESH_TOKEN (same values NS CRM uses), optional GMAIL_SENDER.
+
+## Imported from NS CRM (copied, nothing removed there)
+56 leads (original owner kept as text "Earlier owner in NS CRM", leads left unassigned), 7 extra contacts, 139 history entries (email bodies shortened to subject and recipient), 8 appointments as calendar events. Not copied: assessment report files, the 19 library files, the old staff chat.
+
+## Tests
+career, master, career-ui, question-bank, crm (new), chat (new): all pass.

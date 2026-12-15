@@ -5,7 +5,7 @@
   const isAdm = () => currentAdmin && currentAdmin.role === 'platform_admin';
   const M = (p, o) => api('/master' + p, o);
   const J = (m, b) => ({ method: m, body: JSON.stringify(b) });
-  const STAGE_COL = { fresh_lead: ['#DBEAFE', '#1E3A8A'], contacted: ['#FEF3C7', '#92400E'], assessment_filled: ['#FFE4C7', '#9A3412'], counselling_booked: ['#E9D5FF', '#6B21A8'], counselled: ['#CFFAFE', '#155E75'], plan_taken: ['#D1FAE5', '#065F46'], junked: ['#FCE7E9', '#9F1239'] };
+  const STAGE_COL = { fresh_lead: ['#DBEAFE', '#1E3A8A'], contacted: ['#FEF3C7', '#92400E'], assessment_filled: ['#FFE4C7', '#9A3412'], counselling_booked: ['#E9D5FF', '#6B21A8'], counselled: ['#CFFAFE', '#155E75'], plan_taken: ['#D1FAE5', '#065F46'], junked: ['#FCE7E9', '#9F1239'], identified: ['#E5E7EB', '#374151'], outreach_sent: ['#E0E7FF', '#3730A3'], follow_up_pending: ['#FFEDD5', '#9A3412'], proposal_sent: ['#FAE8FF', '#86198F'], counselling_2: ['#CFFAFE', '#155E75'], counselling_3: ['#CCFBF1', '#115E59'] };
   let meta = null, staff = [];
   const stageLabel = k => ((meta && meta.stages.find(s => s.key === k)) || {}).label || k;
   const catLabel = k => ((meta && meta.categories.find(s => s.key === k)) || {}).label || k;
@@ -82,7 +82,7 @@
   function openLead(l) { if (l) openLeadPage(l.key); }
 
   /* ---------------- Leads tab: the master sheet ---------------- */
-  const F = { category: '', counsellor: '', stage: '', client: '', q: '' };
+  const F = { category: '', counsellor: '', stage: '', client: '', q: '', sub: '' };
   const clientChip = c => c === 'paid' ? '<span class="chip" style="background:#D1FAE5;color:#065F46">Paid</span>' : c === 'free' ? '<span class="chip" style="background:#FEF3C7;color:#92400E">Free</span>' : c === 'school' ? '<span class="chip" style="background:#E0E7FF;color:#3730A3">School</span>' : '';
     function showReset(name, contact, r, after) {
     const link = location.origin + '/career.html';
@@ -115,11 +115,13 @@
         <div class="fbar">${isAdm() ? `<select id="mfC"><option value="">All counsellors</option><option value="none" ${F.counsellor === 'none' ? 'selected' : ''}>Unassigned</option>${staff.map(s => `<option value="${s.id}" ${F.counsellor === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <select id="mfCl"><option value="">Free and Paid</option><option value="free" ${F.client === 'free' ? 'selected' : ''}>Free only</option><option value="paid" ${F.client === 'paid' ? 'selected' : ''}>Paid only</option><option value="school" ${F.client === 'school' ? 'selected' : ''}>School programme</option></select>
         <select id="mfS"><option value="">All stages</option>${meta.stages.map(s => `<option value="${s.key}" ${F.stage === s.key ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
-        <input id="mfQ" placeholder="Search name, phone, email" value="${esc(F.q)}"><span class="muted">${d.total} lead${d.total === 1 ? '' : 's'}</span></div>${leadsTable(d.leads, d.canTransfer, 'master')}`;
-      root.querySelectorAll('.catb').forEach(b => b.onclick = () => { F.category = b.dataset.c; masterLoad(); });
+        ${/^crm_/.test(F.category) && d.subcategories ? `<select id="mfSub"><option value="">All categories</option>${d.subcategories.map(s => `<option ${F.sub === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<input id="mfQ" placeholder="Search name, phone, email" value="${esc(F.q)}"><span class="muted">${d.total} lead${d.total === 1 ? '' : 's'}</span><button class="btn" id="mfAdd" style="margin:0 0 0 auto">+ Add lead</button></div>${leadsTable(d.leads, d.canTransfer, 'master')}`;
+      root.querySelectorAll('.catb').forEach(b => b.onclick = () => { F.category = b.dataset.c; F.sub = ''; masterLoad(); });
       const c = root.querySelector('#mfC'); if (c) c.onchange = () => { F.counsellor = c.value; masterLoad(); };
       root.querySelector('#mfCl').onchange = e => { F.client = e.target.value; masterLoad(); };
       root.querySelector('#mfS').onchange = e => { F.stage = e.target.value; masterLoad(); };
+      const sb = root.querySelector('#mfSub'); if (sb) sb.onchange = () => { F.sub = sb.value; masterLoad(); };
+      root.querySelector('#mfAdd').onclick = () => { if (window.NSCrm) NSCrm.addLead(() => masterLoad()); };
       let tm; root.querySelector('#mfQ').oninput = e => { F.q = e.target.value; clearTimeout(tm); tm = setTimeout(() => { masterLoad().then(() => { const q = document.getElementById('mfQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 350); };
       wireTable(root, d.leads, masterLoad);
     } catch (e) { root.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
@@ -285,6 +287,7 @@
       const b = row.querySelector('.sesSave'); b.onclick = async () => { const e = host.querySelector('#sesE'); e.textContent = '';
         try { await api('/career/admin/detailed/' + d.sessions.detailedId + '/stage', J('POST', { key: row.dataset.k, status: row.querySelector('.sesS').value, at: row.querySelector('.sesD').value, slot: row.querySelector('.sesT').value, reschedule: !!(row.querySelector('.sesR') && row.querySelector('.sesR').checked) })); reload(); }
         catch (x) { e.textContent = x.message; } }; });
+    if (window.NSCrm) NSCrm.leadExtras(host, d, reload);
   }
 
   /* ---------- Student ID, access, payments and upgrade (lead page) ---------- */
@@ -375,13 +378,15 @@
   }
   function mailModal(d, reload) {
     const first = String(d.name || '').split(/\s+/)[0], me = (currentAdmin && (currentAdmin.fullName || currentAdmin.full_name)) || 'NavaSetu team';
-    const m = modal(`<h2 style="margin-top:0">Email ${esc(d.name)}</h2>${d.mail ? '' : '<div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:.6rem;font-size:.85rem;margin-bottom:.5rem">Email sending is not set up yet. Ask your admin to add <b>RESEND_API_KEY</b> and <b>MAIL_FROM</b> to this app in Railway. You can still log the email below.</div>'}
+    const m = modal(`<h2 style="margin-top:0">Email ${esc(d.name)}</h2>${d.mail ? '' : '<div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:.6rem;font-size:.85rem;margin-bottom:.5rem">Email sending is not set up yet. Ask your admin to add the Gmail connection (or <b>RESEND_API_KEY</b> and <b>MAIL_FROM</b>) to this app in Railway. You can still log the email below.</div>'}
       <label>To</label><input id="emTo" value="${esc(d.email)}"><label>Subject</label><input id="emS" maxlength="200"><label>Message</label><textarea id="emB" rows="9">Dear ${esc(first)},\n\n\n\nWarm regards,\n${esc(me)}\nNavaSetu Initiatives</textarea>
-      <div class="muted" id="emE" style="color:#b91c1c;margin-top:.4rem"></div><div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap"><button class="btn" id="emGo" style="margin:0">Send from NavaSetu</button><button class="btn secondary" id="emLog" style="margin:0">Only log it</button><button class="btn secondary" id="emX" style="margin:0 0 0 auto">Cancel</button></div>`);
+      <label>Attach from the resource library <span class="muted">(optional)</span></label><div id="emAt" class="muted">Loading…</div><div class="muted" id="emE" style="color:#b91c1c;margin-top:.4rem"></div><div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap"><button class="btn" id="emGo" style="margin:0">Send from NavaSetu</button><button class="btn secondary" id="emLog" style="margin:0">Only log it</button><button class="btn secondary" id="emX" style="margin:0 0 0 auto">Cancel</button></div>`);
     const $ = s => m.querySelector(s); $('#emX').onclick = () => m.remove();
-    $('#emGo').onclick = async () => { $('#emE').textContent = ''; $('#emGo').disabled = true; try { await M('/leads/' + d.key + '/email', J('POST', { to: $('#emTo').value, subject: $('#emS').value, body: $('#emB').value })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; $('#emGo').disabled = false; } };
+    M('/mail/attachments').then(r => { const f = r.files || []; $('#emAt').innerHTML = f.length ? f.map(x => `<label style="display:flex;gap:.5rem;align-items:center;font-weight:400;margin:.15rem 0"><input type="checkbox" class="emA" value="${x.id}" style="width:auto;margin:0"> ${esc(x.title || x.name)} <span class="muted">(${x.size ? Math.max(1, Math.round(x.size / 1024)) + ' KB' : ''})</span></label>`).join('') : 'No files yet. Add them under EduWatch &amp; Resources, team resources.'; }).catch(() => { $('#emAt').textContent = ''; });
+    $('#emGo').onclick = async () => { $('#emE').textContent = ''; $('#emGo').disabled = true; try { await M('/leads/' + d.key + '/email', J('POST', { to: $('#emTo').value, subject: $('#emS').value, body: $('#emB').value, attachmentIds: [...m.querySelectorAll('.emA:checked')].map(x => Number(x.value)) })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; $('#emGo').disabled = false; } };
     $('#emLog').onclick = async () => { try { await M('/leads/' + d.key + '/comms', J('POST', { type: 'email', direction: 'out', summary: 'Email: ' + ($('#emS').value || '(no subject)'), body: 'To: ' + $('#emTo').value + '\n\n' + $('#emB').value })); m.remove(); reload(); } catch (e) { $('#emE').textContent = e.message; } };
   }
+  window.NSHome = { esc, modal, css, M, J, isAdm, staff: () => staff, meta: () => meta, stageSel, paint, STAGE_COL };
 })();
 
 /* Acknowledgement toast: every save, upload, post or delete in the admin panel confirms (or reports the error) at the bottom of the screen. */

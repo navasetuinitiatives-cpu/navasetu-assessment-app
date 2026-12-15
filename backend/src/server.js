@@ -17,6 +17,7 @@ import settingsRoutes from './routes/settings.js';
 import ssbRoutes from './routes/ssb.js';
 import { createCareerRouter } from './routes/career.js';
 import { createMasterRouter } from './routes/master.js';
+import { createChatRouter } from './routes/chat.js';
 import { createOpsRouter } from './routes/ops.js';
 import { backfillStudentCodes } from './utils/studentId.js';
 import { backfillSchoolPlans } from './routes/careerAccounts.js';
@@ -111,6 +112,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/ssb', ssbRoutes);
 app.use('/api/career', createCareerRouter(pool));
 app.use('/api/master', createMasterRouter(pool));
+app.use('/api/chat', createChatRouter(pool));
 app.use('/api/ops', createOpsRouter(pool));
 
 // 404 handler
