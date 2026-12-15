@@ -48,3 +48,6 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 - Existing leads are not changed in the database. Old NS CRM wording is shown under the nearest new category (Defence Schools = Def Sch, Private Schools = Pvt Sch, Government Schools = Pub Sch, Career Counselling - School = A&C - School, Foreign UG = A&C - UG, Online MBA/Ex-MBAs = WX). Two leads with no match show a dash until you set a category.
 - Whole row takes the stage colour and changes when the stage changes.
 - Files changed: src/routes/master.js, public/admin-home.js, public/admin-crm.js (plus tests and notes).
+
+## Build 23g
+- Row colour now fills every cell (the table's own cell colours were hiding it). Only public/admin-home.js changed since 23f.

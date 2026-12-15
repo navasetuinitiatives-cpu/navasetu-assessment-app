@@ -69,7 +69,7 @@
     <td>${stageSel(l.stage, 'class="mstage statusSelect"')}</td>
     <td style="white-space:nowrap"><button class="btn secondary mopen" style="margin:0">Open</button>${isAdm() ? ' <button class="btn secondary danger mdel" style="margin:0">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  const tint = sel => { const tr = sel.closest('tr'); if (tr) tr.style.background = (STAGE_COL[sel.value] || STAGE_COL.fresh_lead)[0]; };
+  const tint = sel => { const tr = sel.closest('tr'), c = (STAGE_COL[sel.value] || STAGE_COL.fresh_lead)[0]; if (tr) { tr.style.background = c; tr.querySelectorAll('td').forEach(td => { td.style.background = c; }); } };
   function wireTable(scope, rows, reload) {
     scope.querySelectorAll('.mstage').forEach(sel => {
       paint(sel); tint(sel);
