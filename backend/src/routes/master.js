@@ -42,7 +42,10 @@ export function createMasterRouter(pool) {
   router.use(requireAuth, staff);
 
   // Everyone a lead can be assigned to: active counsellors, plus admins (an admin can counsel too)
-  const staffList = async () => (await pool.query("SELECT id, full_name, role, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND COALESCE(status,'active')='active' ORDER BY role DESC, full_name")).rows;
+  // Fixed order everywhere: Vibhuti, Sahil, Poonam, Suvidha, Pratyusha. Anyone added later follows, oldest first.
+  const STAFF_ORDER = ['vibhuti', 'sahil', 'poonam', 'suvidha', 'pratyusha'];
+  const staffRank = n => { const i = STAFF_ORDER.indexOf(String(n || '').trim().split(/\s+/)[0].toLowerCase()); return i < 0 ? 99 : i; };
+  const staffList = async () => (await pool.query("SELECT id, full_name, role, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND COALESCE(status,'active')='active' ORDER BY created_at, full_name")).rows.map((u, i) => ({ u, i })).sort((x, y) => staffRank(x.u.full_name) - staffRank(y.u.full_name) || x.i - y.i).map(x => x.u);
 
   // All leads, normalised. A counsellor only ever gets their own.
   async function allLeads(req, f) {
@@ -61,7 +64,7 @@ export function createMasterRouter(pool) {
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
     // Leads brought over from NS CRM (and any added since). The lead's own status is one of the stage keys.
     const cr = await pool.query(`SELECT c.*, COALESCE(m.priority, c.priority) AS pr FROM crm_leads c LEFT JOIN lead_meta m ON m.lead_key = 'm:' || c.id::text WHERE 1=1 ${scope('c.assigned_to')}`, args);
-    for (const r of cr.rows) out.push({ key: 'm:' + r.id, category: CRM_TYPES[r.lead_type] || 'crm_individual', cat: CATS.includes(r.lead_category) ? r.lead_category : OLDCAT[r.lead_category] || '', priority: r.pr || '', name: r.name, sub: r.location || '', parent: r.contact_person || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, legacyOwner: r.legacy_owner || '' });
+    for (const r of cr.rows) out.push({ key: 'm:' + r.id, category: CRM_TYPES[r.lead_type] || 'crm_individual', cat: CATS.includes(r.lead_category) ? r.lead_category : OLDCAT[r.lead_category] || '', priority: r.pr || '', updatedOwn: r.updated_at, name: r.name, sub: r.location || '', parent: r.contact_person || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, legacyOwner: r.legacy_owner || '' });
     // Free (registered, no plan yet) or Paid (a plan was activated with an access code); school-link students come under their school programme
     const paid = new Set((await pool.query("SELECT lead_id FROM cd_detailed WHERE (plan_key IS NOT NULL AND plan_key NOT IN ('FB-SCHOOL','CC-SCHOOL')) OR code_id IS NOT NULL")).rows.map(r => String(r.lead_id)));
     const waiting = new Set((await pool.query("SELECT DISTINCT lead_id FROM cd_detailed WHERE status='submitted'")).rows.map(r => String(r.lead_id)));
@@ -74,6 +77,10 @@ export function createMasterRouter(pool) {
       const v = subs.get(l.key);   // a hand-set category counts only if it is one of the new ones
       l.cat = CATS.includes(v) ? v : l.key.startsWith('s:') ? 'TW' : l.category === 'school_programme' ? 'SPS' : 'LC';
     }
+    // when the lead was last touched: its own record, a stage change, a note or a logged communication
+    const last = new Map();
+    for (const t of ['lead_timeline', 'lead_comms']) for (const r of (await pool.query(`SELECT lead_key, MAX(created_at) AS at FROM ${t} GROUP BY lead_key`)).rows) { const v = new Date(r.at).getTime(); if (!last.has(r.lead_key) || v > last.get(r.lead_key)) last.set(r.lead_key, v); }
+    for (const l of out) l.updatedAt = new Date(Math.max(new Date(l.createdAt || 0).getTime() || 0, l.updatedOwn ? new Date(l.updatedOwn).getTime() : 0, last.get(l.key) || 0) || 0).toISOString();
     return out;
   }
 
@@ -88,7 +95,9 @@ export function createMasterRouter(pool) {
     if (isC(req)) cards = cards.filter(c => c.id === req.user.userId);
     const un = isC(req) ? null : { id: 'none', name: 'Unassigned', title: 'Waiting for a counsellor', photo: '', role: '', ...(by.get('none') || blank()) };
     const all = blank(); leads.forEach(l => bump(all, l));
-    res.json({ stages: STAGES.map(([key, label]) => ({ key, label })), categories: CATS.map(c => ({ key: c, label: c })), counsellors: cards, unassigned: un, totals: all });
+    const nmap = new Map(staffRows.map(u => [u.id, u.full_name]));
+    const recent = leads.slice().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)).slice(0, 6).map(l => ({ key: l.key, name: l.name, cat: l.cat || '', stage: l.stage, updatedAt: l.updatedAt }));
+    res.json({ stages: STAGES.map(([key, label]) => ({ key, label })), categories: CATS.map(c => ({ key: c, label: c })), counsellors: cards, unassigned: un, totals: all, recent });
   }));
 
   router.get('/staff', wrap(async (req, res) => {
