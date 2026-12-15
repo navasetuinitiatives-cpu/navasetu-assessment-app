@@ -36,3 +36,15 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 - Call and WhatsApp on the lead page are buttons.
 - New Assessment tab on every lead: choose class/career stage, Generate Client ID (e.g. NS12CNM-0001), set status. New table lead_assessment_ids (already applied in Neon). Linking to the assessment dashboard comes later.
 - master.js MUST be uploaded (the live one was older, which caused "Route not found").
+
+## Build 23e
+- Category dropdown removed from the Leads list (it stays on the lead page header). Only admin-home.js changed.
+
+## Build 23f - one list of 12 categories
+- Category and lead type are now the same thing: A&C - School, A&C - UG, A&C - PG, Online - UG, Online - PG, WX, LC, TW, Def Sch, Pub Sch, Pvt Sch, SPS.
+- Add / Edit lead: a single Category dropdown (no separate lead type). Lead page: dropdown beside the name. Leads list: coloured capsule per category, no dropdown.
+- Top row buttons and the "All categories" filter use the same 12. Home tiles too.
+- App leads are picked up automatically: LC (students and individuals), SPS (school programme), TW (teacher wellness).
+- Existing leads are not changed in the database. Old NS CRM wording is shown under the nearest new category (Defence Schools = Def Sch, Private Schools = Pvt Sch, Government Schools = Pub Sch, Career Counselling - School = A&C - School, Foreign UG = A&C - UG, Online MBA/Ex-MBAs = WX). Two leads with no match show a dash until you set a category.
+- Whole row takes the stage colour and changes when the stage changes.
+- Files changed: src/routes/master.js, public/admin-home.js, public/admin-crm.js (plus tests and notes).

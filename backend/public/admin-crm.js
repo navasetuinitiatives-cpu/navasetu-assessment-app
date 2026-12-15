@@ -5,22 +5,20 @@
   const { esc, modal, M, J } = H, isAdm = () => H.isAdm();
   const C = (p, o) => api('/chat' + p, o);
   const when = v => { try { return new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
-  const SUBS = ['Defence Schools', 'Private Schools', 'Government Schools', 'Career Counselling - School', 'Foreign UG', 'Online - UG', 'Online - PG', 'Online MBA/ Ex-MBAs', 'Career Counselling - Professional', 'Transition Support'];
+  const SUBS = ['A&C - School', 'A&C - UG', 'A&C - PG', 'Online - UG', 'Online - PG', 'WX', 'LC', 'TW', 'Def Sch', 'Pub Sch', 'Pvt Sch', 'SPS'];
   const sty = `<style>.nsb{background:var(--primary);color:#fff;border-radius:12px;padding:.5rem .75rem;max-width:80%;white-space:pre-wrap;word-break:break-word}.nsb.o{background:#F1F3F9;color:#1f2937}
   .nsr{border-top:1px solid var(--border);padding:.5rem 0;cursor:pointer;display:flex;gap:.5rem;align-items:center}.nsr:hover{background:#F8F9FD}.nsdot{background:var(--gold);color:#1f2937;border-radius:999px;font-size:.72rem;font-weight:700;min-width:1.2rem;text-align:center;padding:0 .35rem}
   .tl{border-left:2px solid var(--border);margin-left:.4rem;padding-left:.8rem}.tl>div{position:relative;padding:.35rem 0}.tl>div:before{content:'';position:absolute;left:-1.05rem;top:.7rem;width:.55rem;height:.55rem;border-radius:50%;background:var(--gold)}</style>`;
 
   /* ---------- add / edit a lead (same fields and order as NS CRM) ---------- */
-  const TYPES = [['Individual', 'Individual'], ['Institution', 'Institution'], ['Working Professionals', 'Working Professionals']];
   const PRI = ['Urgent', 'High', 'Medium', 'Low'];
   const opts = (arr, cur) => arr.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('');
-  const typeOpts = cur => TYPES.map(t => `<option value="${t[0]}" ${t[0] === cur ? 'selected' : ''}>${t[1]}</option>`).join('');
-  const read = m => { const g = s => (m.querySelector(s) || {}).value || ''; return { leadType: g('#fT'), name: g('#fN'), school: g('#fSc'), subcategory: g('#fS'), priority: g('#fP'), mobile: g('#fM'), email: g('#fE'), location: g('#fL'), notes: g('#fNo'), contactPerson: g('#fCp'), designation: g('#fDe') }; };
+  const read = m => { const g = s => (m.querySelector(s) || {}).value || ''; return { name: g('#fN'), school: g('#fSc'), category: g('#fS'), priority: g('#fP'), mobile: g('#fM'), email: g('#fE'), location: g('#fL'), notes: g('#fNo'), contactPerson: g('#fCp'), designation: g('#fDe') }; };
   function addLead(done) {
     const staffSel = isAdm() ? `<label>Assign to</label><select id="fA"><option value="">Unassigned (pool)</option>${H.staff().map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>` : '';
-    const m = modal(`<h2 style="margin-top:0">New Lead</h2><label>Lead type</label><select id="fT">${typeOpts('Individual')}</select>
+    const m = modal(`<h2 style="margin-top:0">New Lead</h2>
       <label>Name</label><input id="fN" maxlength="160" placeholder="Full name"><label>School</label><input id="fSc" maxlength="160" placeholder="Current/most recent school">
-      <label>Category</label><select id="fS">${opts(SUBS, 'Foreign UG')}</select><label>Priority</label><select id="fP">${opts(PRI, 'Medium')}</select>
+      <label>Category</label><select id="fS"><option value="">Choose category…</option>${opts(SUBS, '')}</select><label>Priority</label><select id="fP">${opts(PRI, 'Medium')}</select>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem"><div><label>Mobile</label><input id="fM" maxlength="30"></div><div><label>Email</label><input id="fE" maxlength="200"></div></div>
       <label>Location</label><input id="fL" maxlength="160"><label>Initial notes</label><textarea id="fNo" rows="3" maxlength="2000"></textarea>${staffSel}
       <div class="muted" id="fErr" style="color:#b91c1c;margin-top:.4rem"></div><div style="display:flex;gap:.5rem;margin-top:.8rem;justify-content:flex-end"><button class="btn secondary" id="fX" style="margin:0">Cancel</button><button class="btn" id="fGo" style="margin:0">Create Lead</button></div>`);
@@ -29,12 +27,12 @@
       try { const r = await M('/leads', J('POST', b)); m.remove(); if (done) done(r.key); } catch (e) { m.querySelector('#fErr').textContent = e.message; } };
   }
   function editLead(d, reload) {
-    const c = d.crm || {}, m = modal(`<h2 style="margin-top:0">Edit Details</h2><label>Lead type</label><select id="fT">${typeOpts(c.leadType)}</select>
+    const c = d.crm || {}, m = modal(`<h2 style="margin-top:0">Edit Details</h2>
       <label>Name</label><input id="fN" maxlength="160" value="${esc(d.name)}"><label>School</label><input id="fSc" maxlength="160" value="${esc(c.school || '')}">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem"><div><label>Contact person</label><input id="fCp" maxlength="120" value="${esc(c.contactPerson || '')}"></div><div><label>Designation</label><input id="fDe" maxlength="120" value="${esc(c.designation || '')}"></div>
       <div><label>Mobile</label><input id="fM" maxlength="30" value="${esc(d.contact || '')}"></div><div><label>Email</label><input id="fE" maxlength="200" value="${esc(d.email || '')}"></div></div>
       <label>Location</label><input id="fL" maxlength="160" value="${esc(c.location || '')}"><label>Notes</label><textarea id="fNo" rows="3" maxlength="2000">${esc((d.fields.find(f => f[0] === 'Lead notes') || [])[1] || '')}</textarea>
-      <input type="hidden" id="fS" value="${esc(c.subcategory || '')}">
+      <input type="hidden" id="fS" value="${esc(d.cat || '')}">
       <div class="muted" id="fErr" style="color:#b91c1c;margin-top:.4rem"></div><div style="display:flex;gap:.5rem;margin-top:.8rem;justify-content:flex-end"><button class="btn secondary" id="fX" style="margin:0">Cancel</button><button class="btn" id="fGo" style="margin:0">Save</button></div>`);
     m.querySelector('#fX').onclick = () => m.remove();
     m.querySelector('#fGo').onclick = async () => { try { await M('/leads/' + d.key + '/profile', J('PUT', read(m))); m.remove(); reload(); } catch (e) { m.querySelector('#fErr').textContent = e.message; } };
@@ -54,16 +52,14 @@
     }
     P.info.sort((a, b) => (/^Contact and details/.test(h3(b)) ? 1 : 0) - (/^Contact and details/.test(h3(a)) ? 1 : 0));
     const tl = d.timeline || [], emails = (d.comms || []).filter(c => c.type === 'email'), evs = d.events || [];
-    const cat = ((H.meta() || {}).categories || []).find(x => x.key === d.category);
-    const typeLabel = d.crm ? d.crm.leadType : (cat ? cat.label : '');
 
     // header: sub-line, priority and the two shortcut buttons
     const top = document.createElement('div');
-    top.innerHTML = `<div class="muted" style="margin-top:.45rem">${esc(typeLabel)}${d.assignedName ? ' · Assigned to ' + esc(d.assignedName) : ''}${d.createdAt ? ' · Added ' + esc(when(d.createdAt)) : ''}</div>
+    top.innerHTML = `<div class="muted" style="margin-top:.45rem">${[d.assignedName ? 'Assigned to ' + esc(d.assignedName) : '', d.createdAt ? 'Added ' + esc(when(d.createdAt)) : ''].filter(Boolean).join(' · ')}</div>
       <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;margin-top:.6rem"><div><label style="margin-top:0">Priority</label><select id="xPr" style="width:auto"><option value="">Not set</option>${PRI.map(p => `<option ${d.priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       <button class="btn secondary" id="xMsgB" style="margin:0">Message about this lead</button><button class="btn secondary" id="xApB" style="margin:0">Schedule appointment</button><span class="muted" id="xPrM"></span></div>`;
     hdr.appendChild(top);
-    { const chip = hdr.querySelector('.chip'), sel = document.createElement('select'); sel.id = 'xCat'; sel.title = 'Category'; sel.style.cssText = 'width:auto;margin:0'; sel.innerHTML = `<option value="">No category</option>${SUBS.map(x => `<option ${x === (d.subcategory || (d.crm || {}).subcategory) ? 'selected' : ''}>${esc(x)}</option>`).join('')}`; if (chip) chip.after(sel); else hdr.querySelector('h2').after(sel); }
+    { const sel = document.createElement('select'); sel.id = 'xCat'; sel.title = 'Category'; sel.style.cssText = 'width:auto;margin:0'; sel.innerHTML = `<option value="">No category</option>${SUBS.map(x => `<option ${x === d.cat ? 'selected' : ''}>${esc(x)}</option>`).join('')}`; hdr.querySelector('h2').after(sel); }
 
     // Info: edit button on the details card, category move, other contacts
     const det = P.info.find(c => /^Contact and details/.test(h3(c)));
@@ -132,7 +128,7 @@
     host.querySelectorAll('.xAsSt').forEach(sel => sel.onchange = async () => { try { await M('/leads/' + d.key + '/assessment-ids/' + sel.dataset.id, J('PUT', { status: sel.value })); } catch (e) { alert(e.message); reload(); } });
     $('#xPr').onchange = async () => { try { await M('/leads/' + d.key + '/priority', J('PUT', { priority: $('#xPr').value })); $('#xPrM').textContent = 'Saved.'; } catch (e) { $('#xPrM').textContent = e.message; } };
     if ($('#xEd')) $('#xEd').onclick = () => editLead(d, reload);
-    $('#xCat').onchange = async () => { try { await M('/leads/' + d.key + '/category', J('PUT', { subcategory: $('#xCat').value })); $('#xPrM').textContent = 'Category saved.'; } catch (e) { alert(e.message); reload(); } };
+    $('#xCat').onchange = async () => { try { await M('/leads/' + d.key + '/category', J('PUT', { category: $('#xCat').value })); $('#xPrM').textContent = 'Category saved.'; } catch (e) { alert(e.message); reload(); } };
     $('#xcAdd').onclick = async () => { try { await M('/leads/' + d.key + '/contacts', J('POST', { name: $('#xcN').value, designation: $('#xcD').value, phone: $('#xcP').value, email: $('#xcE').value })); reload(); } catch (e) { $('#xcM').textContent = e.message; } };
     host.querySelectorAll('.xDel').forEach(b => b.onclick = async () => { try { await M('/leads/' + d.key + '/contacts/' + b.dataset.id, { method: 'DELETE' }); reload(); } catch (e) { alert(e.message); } });
     $('#xCmGo').onclick = async () => { const t = $('#xCm').value.trim(); if (!t) return; try { await M('/leads/' + d.key + '/comms', J('POST', { type: 'note', direction: 'out', summary: t.slice(0, 80), body: t })); reload(); } catch (e) { $('#xCmM').textContent = e.message; } };

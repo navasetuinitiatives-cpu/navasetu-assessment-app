@@ -12,6 +12,8 @@
   const catLabel = k => ((meta && meta.categories.find(s => s.key === k)) || {}).label || k;
   const initials = n => String(n || '?').replace(/^(dr|mr|mrs|ms)\.?\s+/i, '').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const stageSel = (cur, attrs) => `<select class="statusSelect" ${attrs}>${(meta.stages).map(s => `<option value="${s.key}" ${s.key === cur ? 'selected' : ''}>${s.label}</option>`).join('')}</select>`;
+  const CAT_COL = { 'A&C - School': ['#DCE4FB', '#2D3F96'], 'A&C - UG': ['#E3DAF7', '#4B3A8C'], 'A&C - PG': ['#F3D9F0', '#7A2A74'], 'Online - UG': ['#D6F0F5', '#0E5C6B'], 'Online - PG': ['#CFEFE6', '#0E5E4A'], WX: ['#FFE8CC', '#8A4A0A'], LC: ['#FFF1B8', '#7A5800'], TW: ['#FFD9E1', '#9B2A4A'], 'Def Sch': ['#D5ECD0', '#2D6A1E'], 'Pub Sch': ['#E4EDC4', '#566B16'], 'Pvt Sch': ['#FBE0CF', '#8C3F14'], SPS: ['#D9E8FB', '#1F4E8C'] };
+  const catChip = c => c ? `<span class="chip" style="background:${(CAT_COL[c] || ['#EEF1FB'])[0]};color:${(CAT_COL[c] || [, '#1E2A78'])[1]}">${esc(c)}</span>` : '<span class="muted">—</span>';
   const paint = sel => { const c = STAGE_COL[sel.value] || STAGE_COL.fresh_lead; sel.style.background = c[0]; sel.style.color = c[1]; };
 
   /* ---------------- Home: one blob per counsellor ---------------- */
@@ -59,33 +61,32 @@
   }
 
   /* ---------------- shared lead table ---------------- */
-  const subSel = cur => { const L = (window.NSCrm && NSCrm.SUBS) || []; return L.length ? `<div><select class="msub" style="width:auto;max-width:11rem;font-size:.78rem;padding:.15rem .3rem;margin-top:.25rem"><option value="">No category</option>${L.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : (cur ? `<div class="muted" style="font-size:.78rem">${esc(cur)}</div>` : ''); };
   function leadsTable(rows, canTransfer, where) {
     if (!rows.length) return '<p class="muted">No leads here.</p>';
     return `<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Category</th><th>Details</th><th>Contact</th>${canTransfer ? '<th>Counsellor</th>' : ''}<th>Stage</th><th></th></tr></thead><tbody>
-    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(l.category))}</span>${subSel(l.subcategory)} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
+    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td>${catChip(l.cat)} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
     ${canTransfer ? `<td><select class="mxfer" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === l.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td>` : ''}
     <td>${stageSel(l.stage, 'class="mstage statusSelect"')}</td>
     <td style="white-space:nowrap"><button class="btn secondary mopen" style="margin:0">Open</button>${isAdm() ? ' <button class="btn secondary danger mdel" style="margin:0">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
+  const tint = sel => { const tr = sel.closest('tr'); if (tr) tr.style.background = (STAGE_COL[sel.value] || STAGE_COL.fresh_lead)[0]; };
   function wireTable(scope, rows, reload) {
     scope.querySelectorAll('.mstage').forEach(sel => {
-      paint(sel);
-      sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); } catch (e) { alert(e.message); reload(); } };
+      paint(sel); tint(sel);
+      sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); tint(sel); } catch (e) { alert(e.message); reload(); } };
     });
-    scope.querySelectorAll('.msub').forEach(sel => { sel.onclick = e => e.stopPropagation(); sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/category', J('PUT', { subcategory: sel.value })); const r = rows.find(x => x.key === k); if (r) r.subcategory = sel.value; } catch (e) { alert(e.message); reload(); } }; });
     scope.querySelectorAll('.mxfer').forEach(sel => sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/assign', J('PUT', { counsellorId: sel.value || null })); reload(); } catch (e) { alert(e.message); reload(); } });
     scope.querySelectorAll('tbody tr td:first-child').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => openLead(rows.find(r => r.key === td.closest('tr').dataset.k)); });
     scope.querySelectorAll('.mopen').forEach(b => b.onclick = () => openLead(rows.find(r => r.key === b.closest('tr').dataset.k)));
     scope.querySelectorAll('.mdel').forEach(b => b.onclick = async () => {
       const l = rows.find(r => r.key === b.closest('tr').dataset.k);
-      try { if (await permDelete('/master/leads/' + l.key, `Permanently delete "${l.name}" (${catLabel(l.category)}) and everything attached to it?`)) reload(); } catch (e) { alert(e.message); }
+      try { if (await permDelete('/master/leads/' + l.key, `Permanently delete "${l.name}" (${l.cat || 'lead'}) and everything attached to it?`)) reload(); } catch (e) { alert(e.message); }
     });
   }
   function openLead(l) { if (l) openLeadPage(l.key); }
 
   /* ---------------- Leads tab: the master sheet ---------------- */
-  const F = { category: '', counsellor: '', stage: '', client: '', q: '', sub: '' };
+  const F = { category: '', counsellor: '', stage: '', client: '', q: '' };
   const clientChip = c => c === 'paid' ? '<span class="chip" style="background:#D1FAE5;color:#065F46">Paid</span>' : c === 'free' ? '<span class="chip" style="background:#FEF3C7;color:#92400E">Free</span>' : c === 'school' ? '<span class="chip" style="background:#E0E7FF;color:#3730A3">School</span>' : '';
     function showReset(name, contact, r, after) {
     const link = location.origin + '/career.html';
@@ -118,12 +119,12 @@
         <div class="fbar">${isAdm() ? `<select id="mfC"><option value="">All counsellors</option><option value="none" ${F.counsellor === 'none' ? 'selected' : ''}>Unassigned</option>${staff.map(s => `<option value="${s.id}" ${F.counsellor === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <select id="mfCl"><option value="">Free and Paid</option><option value="free" ${F.client === 'free' ? 'selected' : ''}>Free only</option><option value="paid" ${F.client === 'paid' ? 'selected' : ''}>Paid only</option><option value="school" ${F.client === 'school' ? 'selected' : ''}>School programme</option></select>
         <select id="mfS"><option value="">All stages</option>${meta.stages.map(s => `<option value="${s.key}" ${F.stage === s.key ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
-        ${d.subcategories ? `<select id="mfSub"><option value="">All categories</option>${d.subcategories.map(s => `<option ${F.sub === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<input id="mfQ" placeholder="Search name, phone, email" value="${esc(F.q)}"><span class="muted">${d.total} lead${d.total === 1 ? '' : 's'}</span><button class="btn" id="mfAdd" style="margin:0 0 0 auto">+ Add lead</button></div>${leadsTable(d.leads, d.canTransfer, 'master')}`;
-      root.querySelectorAll('.catb').forEach(b => b.onclick = () => { F.category = b.dataset.c; F.sub = ''; masterLoad(); });
+        <select id="mfSub"><option value="">All categories</option>${meta.categories.map(c => `<option ${F.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select><input id="mfQ" placeholder="Search name, phone, email" value="${esc(F.q)}"><span class="muted">${d.total} lead${d.total === 1 ? '' : 's'}</span><button class="btn" id="mfAdd" style="margin:0 0 0 auto">+ Add lead</button></div>${leadsTable(d.leads, d.canTransfer, 'master')}`;
+      root.querySelectorAll('.catb').forEach(b => b.onclick = () => { F.category = b.dataset.c; masterLoad(); });
       const c = root.querySelector('#mfC'); if (c) c.onchange = () => { F.counsellor = c.value; masterLoad(); };
       root.querySelector('#mfCl').onchange = e => { F.client = e.target.value; masterLoad(); };
       root.querySelector('#mfS').onchange = e => { F.stage = e.target.value; masterLoad(); };
-      const sb = root.querySelector('#mfSub'); if (sb) sb.onchange = () => { F.sub = sb.value; masterLoad(); };
+      const sb = root.querySelector('#mfSub'); if (sb) sb.onchange = () => { F.category = sb.value; masterLoad(); };
       root.querySelector('#mfAdd').onclick = () => { if (window.NSCrm) NSCrm.addLead(() => masterLoad()); };
       let tm; root.querySelector('#mfQ').oninput = e => { F.q = e.target.value; clearTimeout(tm); tm = setTimeout(() => { masterLoad().then(() => { const q = document.getElementById('mfQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 350); };
       wireTable(root, d.leads, masterLoad);
@@ -232,7 +233,7 @@
     const planLocked = d.plan && !d.plan.manual;
     const rep = d.reports || {};
     host.innerHTML = css + `<div class="card"><button class="btn secondary" id="lpBack" style="margin:0 0 .75rem">← Back to leads</button>
-      <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(d.category))}</span>${clientChip(d.client)}${stSel}<span class="muted">Counsellor:</span> ${coSel}
+      <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2>${clientChip(d.client)}${stSel}<span class="muted">Counsellor:</span> ${coSel}
       <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<button class="btn secondary" id="lpCall" style="margin:0">Call</button>` : ''}${wa ? `<button class="btn secondary" id="lpWaChat" style="margin:0">WhatsApp</button>` : ''}<button class="btn secondary" id="lpWa" style="margin:0">WhatsApp template</button><button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
     ${(rep.detailed && rep.detailed.status === 'submitted') ? `<div class="card" style="border-left:4px solid #D9822B;background:#FFF7ED"><b>Assessment filled.</b> ${esc(d.name)} has submitted the detailed assessment. The report stays locked for the student until you review and approve it.
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><a class="btn secondary" style="margin:0;text-decoration:none" href="${esc(rep.detailed.preview)}" target="_blank">1. Review the report</a><button class="btn" id="lpAppr" style="margin:0">2. Approve and release</button><button class="btn secondary danger" id="lpRet" style="margin:0">Return to student</button></div><div class="muted" id="lpRM" style="margin-top:.4rem"></div></div>` : ''}
