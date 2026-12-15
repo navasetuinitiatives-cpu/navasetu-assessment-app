@@ -103,6 +103,7 @@ const LIK=['Not like me','Not much like me','Somewhat','Quite like me','Very muc
 function sections(it){const s=[];
  s.push({t:'About your plans',d:'How ready are you with your career plan?',k:'p',items:it.plan.map(x=>({key:'p_'+x[0],q:x[1],type:'lik'}))});
  s.push({t:'Your personality',d:'There are no right or wrong answers. Rate how much each statement is like you.',k:'b',items:it.big.map(x=>({key:'b_'+x[0],q:x[2],type:'lik'}))});
+ s.push({t:'How you like to work',d:'Two statements, pick the one that sounds more like you. There is no right answer.',k:'y',items:(it.style||[]).map(x=>({key:'y_'+x[0],q:'A: '+x[2]+'  /  B: '+x[3],type:'mcq',o:[[0,'Mostly A'],[1,'A little more A'],[2,'A little more B'],[3,'Mostly B']]}))});
  s.push({t:'Activities you enjoy',d:'How much would you enjoy each activity?',k:'i',items:it.int.map(x=>({key:'i_'+x[0],q:x[2],type:'lik',enj:1}))});
  const m=[];it.mot.forEach(g=>g.qs.forEach((q,k)=>m.push({key:'m_'+g.id+k,q,type:'lik'})));
  s.push({t:'What matters to you in work',d:'How much does each statement describe you?',k:'m',items:m});

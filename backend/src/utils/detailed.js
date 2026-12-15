@@ -1,5 +1,6 @@
 // Scoring for the detailed career report. Pure functions: answers in, result JSON out.
 import * as I from './detailedItems.js';
+import * as WS from './workstyle.js';
 import { CLUSTERS, PATHS, SCENARIO_TXT, STREAM_SUBJECTS } from './detailedPaths.js';
 import E from './careerEngine.js'; // the free questionnaire's engine: its answers are Part A of the detailed report
 
@@ -30,6 +31,8 @@ export function fromFree(free) {
   // free quick checks (two per skill): the share answered correctly, and how many there were, so they count as that many more objective items
   for (const sk of ['num', 'log', 'ver', 'spa']) { const its = E.OBJ.filter(x => E.objSkill(x[0]) === sk && Number.isInteger(f['o_' + x[0]])); if (its.length) { o['fo_' + sk] = its.filter(x => f['o_' + x[0]] === x[3]).length / its.length; o['fon_' + sk] = its.length; } }
   FREE_LEARN.forEach(k => { o['l_' + k] = f['l_' + k.toUpperCase()]; });
+  // working-style answers from the free test carry over under the same ids
+  for (const [id] of E.STYLE) if (Number.isInteger(f['y_' + id])) o['y_' + id] = f['y_' + id];
   return o;
 }
 // Is the stored free questionnaire complete and valid for this student? Returns { ok, band, stream, answers }.
@@ -46,7 +49,7 @@ export const dropFor = stream => { const used = new Set(PATHS.filter(p => OPEN[p
 export function itemsFor(band, stream) {
   const n = band === '810' ? 3 : 5, drop = band === '810' ? [] : dropFor(stream);
   return {
-    plan: I.PLAN, big: I.BIG,
+    plan: I.PLAN, big: I.BIG, style: I.STYLE_EXTRA,
     int: I.INT.filter(x => B_INT[x[1]].slice(0, n).includes(x[0])),
     mot: I.MOT.map(([id, name, qs]) => ({ id, name, qs: Object.values(FREE_MOT).includes(id) ? qs.slice(1) : qs })),
     learn: I.LEARN.filter(x => !FREE_LEARN.includes(x[0])).map(([id, q, o]) => ({ id, q, o })),
@@ -79,6 +82,15 @@ export function missing(band, stream, A) {
 
 const avgPct = (arr) => clamp(((arr.reduce((a, b) => a + b, 0) / arr.length) - 1) / 4 * 100);
 
+// Forced-choice style answers (0-3, 3 = right pole) -> {E,N,T,J} 0-100, or null if none were answered
+function styleFromAnswers(A) {
+  const out = {}; let any = false;
+  for (const k of ['E', 'N', 'T', 'J']) {
+    const v = I.STYLE.filter(x => x[1] === k && Number.isInteger(A['y_' + x[0]])).map(x => A['y_' + x[0]]);
+    if (v.length) { out[k] = v.reduce((a, b) => a + b, 0) / v.length / 3 * 100; any = true; }
+  }
+  return any ? out : null;
+}
 export function score(band, stream, A, meta = {}) {
   const it = itemsFor(band, stream);
   // Planning stage
@@ -94,6 +106,7 @@ export function score(band, stream, A, meta = {}) {
   big.N = 100 - big.N; // steadiness
   const pers = { O: big.O, C: big.C, E: big.E, A: big.A, S: big.N };
   const type = '';
+  const ws = WS.compute(pers, styleFromAnswers(A));
   // Interests
   const theme = {};
   const themeB = {};
@@ -135,7 +148,8 @@ export function score(band, stream, A, meta = {}) {
   const motAvg = Object.values(mot).reduce((a, b) => a + b, 0) / 7;
 
   const themeFit = th => { const e = Object.entries(th), w = e.reduce((n, [, x]) => n + x, 0); return e.reduce((n, [t, x]) => n + x * theme[t], 0) / w; };
-  const ablFit = list => list.reduce((n, k) => n + abl[k].score, 0) / list.length;
+  // The first skill listed for a career is its main one: it counts more than the others (3 skills 40/30/30, 2 skills 55/45).
+  const ablFit = list => { const w = list.length === 3 ? [.4, .3, .3] : list.length === 2 ? [.55, .45] : list.map(() => 1 / list.length); return list.reduce((n, k, i) => n + w[i] * abl[k].score, 0); };
   const TH_TRAIT = { R: { S: .5, C: .5 }, I: { O: .6, C: .4 }, A: { O: 1 }, S: { A: .5, E: .5 }, E: { E: .6, C: .2, S: .2 }, C: { C: 1 } };
   const persFit = th => { let n = 0, w = 0; for (const [k, x] of Object.entries(th)) for (const [tr, y] of Object.entries(TH_TRAIT[k])) { n += x * y * pers[tr]; w += x * y; } return n / w; };
   const personalityBoost = () => 0;
@@ -143,7 +157,8 @@ export function score(band, stream, A, meta = {}) {
   // Clusters. Scores are spread around the student's own average so that real differences show, and (Class XI-XII) a cluster with no career open to the chosen subjects is never listed.
   const mean = l => l.reduce((x, y) => x + y, 0) / l.length;
   const rawClusters = CLUSTERS.map(c => {
-    const psy = 0.75 * themeFit(c.themes) + 0.25 * (c.mot.reduce((n, k) => n + mot[k], 0) / c.mot.length);
+    const cps = PATHS.filter(p => p.cluster === c.id), styleFitC = cps.reduce((n, p) => n + WS.fit(ws, p.id), 0) / cps.length;
+    const psy = 0.62 * themeFit(c.themes) + 0.18 * styleFitC + 0.20 * (c.mot.reduce((n, k) => n + mot[k], 0) / c.mot.length);
     const sk = ablFit(c.abl);
     return { id: c.id, name: c.name, desc: c.desc, score: clamp(0.65 * psy + 0.35 * sk + personalityBoost(c)) };
   });
@@ -157,7 +172,8 @@ export function score(band, stream, A, meta = {}) {
   // Career paths: raw interest and skill scores first, then spread around the student's own average over the paths open to them
   const rawPath = p => {
     const clusterMot = CLUSTERS.find(c => c.id === p.cluster).mot;
-    const psyRaw = 0.62 * themeFit(p.themes) + 0.1 * persFit(p.themes) + 0.13 * (clusterMot.reduce((n, k) => n + mot[k], 0) / clusterMot.length) + 0.15 * (0.5 * cl[p.cluster].score + 0.5 * motAvg);
+    // Interest 52%, working style 18% (Big Five trait-to-interest fit is folded into it), work values 15%, cluster context 15%.
+    const psyRaw = 0.52 * themeFit(p.themes) + 0.18 * (0.75 * WS.fit(ws, p.id) + 0.25 * persFit(p.themes)) + 0.15 * (clusterMot.reduce((n, k) => n + mot[k], 0) / clusterMot.length) + 0.15 * (0.5 * cl[p.cluster].score + 0.5 * motAvg);
     let skRaw = ablFit(p.abl);
     const ss = p.subj.map(subOf).filter(v => v != null);
     if (ss.length) skRaw = 0.8 * skRaw + 0.2 * (ss.reduce((a, b) => a + b, 0) / ss.length);
@@ -187,7 +203,7 @@ export function score(band, stream, A, meta = {}) {
       let scen = a >= 2 && b >= 2 ? 'Top Choice' : a >= 2 && b === 1 ? 'Good Choice' : a >= 2 ? 'Develop' : a === 1 && b >= 1 ? 'Optional' : a === 1 ? 'Explore' : b >= 2 ? 'Explore' : b === 1 ? 'Optional' : 'Avoid';
       if (a === 0 && b <= 1) scen = 'Avoid';
       const tl = tailor(p, stm);
-      return { id: p.id, name: p.name, cluster: p.cluster, clusterName: cl[p.cluster].name, psy, psyLevel: pl, skills: sk, skillsLevel: sl, scenario: open ? scen : 'Not open', comment: open ? SCENARIO_TXT[scen] : SCENARIO_TXT['Not open'], need: p.need, occ: tl.occ, rank: 0.55 * psy + 0.45 * sk,
+      return { id: p.id, name: p.name, styleFit: WS.fit(ws, p.id), cluster: p.cluster, clusterName: cl[p.cluster].name, psy, psyLevel: pl, skills: sk, skillsLevel: sl, scenario: open ? scen : 'Not open', comment: open ? SCENARIO_TXT[scen] : SCENARIO_TXT['Not open'], need: p.need, occ: tl.occ, rank: 0.55 * psy + 0.45 * sk,
         duties: p.duties, road: tl.road, sal: p.sal, skillsPay: p.skillsPay, req: p.abl.map(k => ({ id: k, name: abl[k].name, score: abl[k].score, level: abl[k].level })), _psyRaw: psyRaw };
     });
   };
@@ -252,11 +268,14 @@ export function score(band, stream, A, meta = {}) {
   // Favourite path = best open path with Top Choice/Good Choice; counsellor can override
   const fav = paths.find(p => p.scenario !== 'Not open') || paths[0];
   paths.forEach(p => { delete p._psyRaw; });
-  return { band, flat, stream, stage: { name: stage, pct: planPct }, personality: { model: 'big5', traits: pers }, interests: theme, motivators: mot, learning: learn, abilities: abl, subjects: sub, clusters, top4, paths, streamAdvice, favourite: fav.id, flags };
+  return { band, flat, stream, stage: { name: stage, pct: planPct }, personality: { model: 'big5', traits: pers }, workstyle: ws, interests: theme, motivators: mot, learning: learn, abilities: abl, subjects: sub, clusters, top4, paths, streamAdvice, favourite: fav.id, flags };
 }
 // What a student (or the report) may see: for Class XI-XII, careers closed by the chosen subjects are removed completely (no scores shown).
 // Class VIII-X keeps every career, because the stream is not chosen yet.
+// Reports stored before the working-style section existed get it worked out from their saved Big Five scores when they are read (nothing stored is changed or re-ranked).
+const withStyle = r => (r && !r.workstyle && r.personality && r.personality.traits ? { ...r, workstyle: WS.compute(r.personality.traits, null) } : r);
 export function visible(result) {
+  result = withStyle(result);
   if (!result || result.band !== '1112' || !Array.isArray(result.paths)) return result;
   const paths = result.paths.filter(p => p.scenario !== 'Not open');
   return { ...result, paths, closedCount: result.paths.length - paths.length };

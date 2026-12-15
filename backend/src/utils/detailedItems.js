@@ -163,3 +163,18 @@ export const SUBJ = {
   COM: [['acc','Accountancy'],['bst','Business Studies'],['eco','Economics'],['eng','English'],['comp','Informatics Practices or Computer Science']],
   ARTS: [['his','History'],['pol','Political Science'],['geo','Geography'],['psy','Psychology / Sociology'],['eng','English']]
 };
+
+// Working-style questions: "which sounds more like you?" Each has a left statement (index 0-1 of the answer) and a right statement (2-3).
+// Answer 0 = left is very true, 1 = left is a little truer, 2 = right is a little truer, 3 = right is very true.
+// Scale E: Reflective (left) / Outgoing (right). N: Practical / Imaginative. T: Logic-first / People-first. J: Planned / Flexible.
+// The first two items of each scale are also asked in the free test; the third is detailed-only.
+import E from './careerEngine.js';
+// The first two items of each scale are the free-test items (single source of truth: the free engine); the detailed test adds one more per scale.
+export const STYLE = E.STYLE.concat([
+  ['ye3', 'E', 'I prefer working alone or with one partner.', 'I prefer working in a bigger team.'],
+  ['yn3', 'N', 'I notice details and facts first.', 'I notice patterns and possibilities first.'],
+  ['yt3', 'T', 'Giving honest, direct feedback comes easily to me.', 'I soften feedback so that nobody feels hurt.'],
+  ['yj3', 'J', 'I like decisions to be settled.', 'I like to keep my options open.']
+]);
+export const STYLE_FREE = E.STYLE.map(x => x[0]);
+export const STYLE_EXTRA = STYLE.filter(x => x[0].endsWith('3'));

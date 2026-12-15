@@ -18,3 +18,11 @@
 ## How it was checked
 test/question-bank.test.js (100 checks): every objective answer is keyed independently by its text and compared with the stored key; four distinct options each; per-skill item counts for every stream; 60 random students per stream through both engines (no closed career, no closed-route wording, no medical career for PCM); the demo PCM profile no longer ranks Health or Hospitality.
 Old approved reports are not recomputed. In-progress detailed drafts must answer the new quick-check questions.
+
+## Build 22: working style
+- 12 "which sounds more like you?" questions on four scales (Reflective-Outgoing, Practical-Imaginative, Logic-first-People-first, Planned-Flexible): 8 in the free test, 4 more in the detailed test.
+- A NavaSetu working-style type (not MBTI) is worked out from the Big Five plus these questions.
+- Weights: interest 52%, working style 18%, work values 15%, cluster context 15% on the interest side of a career path (style is about one-eighth of the final ranking). Clusters: interest 62%, style 18%, values 20%. The first skill listed for a career counts more (40/30/30 or 55/45). Free report: style adds at most about 6 points to an area score.
+- Free report: the child never sees it; the counsellor panel has a "Working style" row. Detailed report: section 4, "How you work".
+- Older stored reports gain the section when opened, worked out from their saved Big Five scores. Their rankings are not changed.
+- Tests: question-bank.test.js now has 129 checks (adds style data, the 16 type names matching in both engines, carry-over from free to detailed, and old reports).

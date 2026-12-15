@@ -180,6 +180,46 @@ function subjFor(a, stream) {
   return a.subj;
 }
 const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
+
+/* ---------- Working style (never shown to the child in the free report; used for scoring and the counsellor panel) ---------- */
+// "Which sounds more like you?" Answer 0 = the left statement is very true ... 3 = the right statement is very true.
+const STYLE = [
+  ['ye1', 'E', 'After a busy day I want some quiet time on my own.', 'After a busy day I want to meet or talk to people.'],
+  ['ye2', 'E', 'I think things through before I say them.', 'I work out my thoughts by talking them over.'],
+  ['yn1', 'N', 'I like tasks with clear steps and real examples.', 'I like open questions where I can invent my own way.'],
+  ['yn2', 'N', 'I trust what has been tried and proven.', 'I get excited by new and untried ideas.'],
+  ['yt1', 'T', 'When deciding, I first ask what is logical and fair.', 'When deciding, I first ask how people will feel.'],
+  ['yt2', 'T', 'I would rather be right than be liked.', 'I would rather keep people happy than win an argument.'],
+  ['yj1', 'J', 'I like to plan my week and stick to it.', 'I like to see how the week goes and adapt.'],
+  ['yj2', 'J', 'I feel better when work is finished well before the deadline.', 'I work best with the pressure of a deadline close by.']
+];
+const WS_AXES = [['E', 'Reflective', 'Outgoing'], ['N', 'Practical', 'Imaginative'], ['T', 'Logic-first', 'People-first'], ['J', 'Planned', 'Flexible']];
+const WS_NAMES = {
+  '0000': 'The Steady Craftsman', '0001': 'The Quiet Tinkerer', '0010': 'The Caring Guardian', '0011': 'The Gentle Helper',
+  '0100': 'The Quiet Architect', '0101': 'The Curious Thinker', '0110': 'The Thoughtful Guide', '0111': 'The Dreamy Seeker',
+  '1000': 'The Organiser', '1001': 'The Doer', '1010': 'The Dependable Host', '1011': 'The Lively Friend',
+  '1100': 'The Bold Planner', '1101': 'The Idea Spark', '1110': 'The Inspiring Leader', '1111': 'The Free Spirit' };
+// What each career area likes on the four scales: -1 = left pole ... +1 = right pole, 0 = no preference. Order E, N, T, J.
+const AREA_STYLE = { eng: [-.3, -.1, -.8, -.5], comp: [-.5, .3, -.7, -.4], arch: [-.2, .7, -.3, -.3], health: [.1, -.3, .6, -.6], life: [-.6, .3, -.6, -.4], agri: [0, -.2, -.3, -.3],
+  design: [-.1, .8, .1, .4], media: [.5, .5, .2, .5], biz: [.7, .4, -.2, 0], fin: [-.4, -.4, -.7, -.7], law: [.4, .2, -.4, -.5], civil: [.2, 0, -.2, -.7], teach: [.5, .1, .7, -.3],
+  counsel: [0, .4, .8, 0], defence: [.2, -.3, -.2, -.7], sports: [.5, -.3, .1, -.2], hosp: [.7, -.2, .8, -.1] };
+function wsFromAnswers(A) {
+  const v = {}; let any = false;
+  for (const [k] of WS_AXES) {
+    const xs = STYLE.filter(s => s[1] === k && Number.isInteger(A['y_' + s[0]])).map(s => A['y_' + s[0]]);
+    if (xs.length) { v[k] = Math.round(xs.reduce((a, b) => a + b, 0) / xs.length / 3 * 100); any = true; } else v[k] = 50;
+  }
+  if (!any) return null;
+  const bits = WS_AXES.map(([k]) => (v[k] >= 50 ? 1 : 0)).join('');
+  return { v, name: WS_NAMES[bits], axes: WS_AXES.map(([k, lo, hi]) => ({ k, lean: v[k] >= 50 ? hi : lo, v: v[k], strength: Math.abs(v[k] - 50) < 10 ? 'slight' : Math.abs(v[k] - 50) < 25 ? 'moderate' : 'clear' })) };
+}
+function wsFit(ws, id) {
+  const pref = AREA_STYLE[id]; if (!ws || !pref) return 50;
+  let n = 0, w = 0;
+  WS_AXES.forEach(([k], i) => { const p = pref[i]; if (!p) return; const lean = (ws.v[k] - 50) / 50, wt = Math.abs(p); n += wt * (1 - Math.min(2, Math.abs(lean - p)) / 2); w += wt; });
+  return w ? Math.round(n / w * 100) : 50;
+}
+
 const FIELDS = {
   '810': ['eng', 'health', 'comp', 'biz', 'law', 'design', 'defence', 'teach'],
   PCM: ['eng', 'comp', 'arch', 'defence', 'biz', 'fin', 'design', 'civil'],
@@ -236,6 +276,7 @@ function compute(A, b, stream) {
   const subj = {};
   sjList.forEach(([id, name]) => { if (Number.isInteger(A['u_' + id])) subj[id] = { name, v: A['u_' + id] }; });
   const asked = new Set(FIELDS[b === '810' ? '810' : stream]);
+  const ws = wsFromAnswers(A);
   const rows = AREAS.map(a => {
     const tw = Object.entries(a.themes), tsum = tw.reduce((n, [, w]) => n + w, 0);
     const themeFit = tw.reduce((n, [t, w]) => n + w * theme[t], 0) / tsum;
@@ -243,6 +284,8 @@ function compute(A, b, stream) {
     // areas the student was not asked about count a little less than ones they confirmed, so unconfirmed areas do not tie with confirmed ones
     const field = asked.has(a.id) ? pct(A['f_' + a.id] || 0, 3) : themeFit * 0.85;
     let score = .55 * themeFit + .25 * field + .20 * strFit;
+    const styleFit = wsFit(ws, a.id);
+    if (ws) score += 0.12 * (styleFit - 50); // working style: about one-eighth of the ranking, never shown to the child
     // ---- Evidence: interest alone never makes a strong fit. Skills we could check, and comfort in the matching subjects, must agree.
     const interest = themeFit >= 60 ? 'High' : themeFit >= 40 ? 'Medium' : 'Low';
     const cs = a.str.filter(k => CHECKED.includes(k) && chk[k].n > 0);
@@ -266,7 +309,7 @@ function compute(A, b, stream) {
     if (asked.has(a.id) && (A['f_' + a.id] || 0) >= 2) reasons.push("you said you are curious about this field");
     const ss = a.str.filter(k => str[k] >= 67).map(k => STRENGTH.find(s => s[0] === k)[1].toLowerCase());
     if (ss.length) reasons.push('your ' + ss.join(' and ') + ' skills');
-    const ev = { interest, interestPct: Math.round(themeFit), skills: skillTxt, skillClass, subjects: subjTxt, subjClass, need: b === '810' ? NEED_NOTE[a.need] : 'Open with your subjects', verdict };
+    const ev = { styleFit, interest, interestPct: Math.round(themeFit), skills: skillTxt, skillClass, subjects: subjTxt, subjClass, need: b === '810' ? NEED_NOTE[a.need] : 'Open with your subjects', verdict };
     return { a, score, reasons, ev, open: b === '810' ? true : openFor(stream, a.need) };
   }).sort((x, y) => y.score - x.score);
   const themeRank = Object.entries(theme).sort((x, y) => y[1] - x[1]);
@@ -277,7 +320,7 @@ function compute(A, b, stream) {
       return [g, Math.round(list.reduce((n, v) => n + v, 0) / list.length)];
     }).sort((x, y) => y[1] - x[1]);
   }
-  return { theme, themeRank, mot, lc, lead, str, selfStr, chk, subj, rows, streams, flat: themeRank[0][1] < 35 };
+  return { theme, themeRank, mot, lc, lead, str, selfStr, chk, subj, rows, streams, ws, flat: themeRank[0][1] < 35 };
 }
 
 // Notes for the counsellor who reviews a free report (never shown to the child).
@@ -298,6 +341,10 @@ function counsellorNotes(R, cls, stream, flags, durationSec) {
   else out.push(['Timeline watch-out', cls === 'XII' ? 'Class XII: confirm which entrance exams are already registered and the application dates.' : 'Class XI: plan Class XII around the entrance exams or portfolios the top areas need.']);
   const lead = R.themeRank[0][0];
   const OPEN = { R: 'What did you build, fix or grow recently?', I: 'What is the hardest problem you enjoyed solving?', A: 'Which project of yours are you proudest of?', S: 'Whom did you help recently, and how did it feel?', E: 'When did you last lead something? What happened?', C: 'How do you plan a busy week?' };
+  if (R.ws) {
+    const top = R.rows.filter(r => r.open).slice(0, 5), hi = top.filter(r => r.ev.styleFit >= 65).map(r => r.a.name), lo = top.filter(r => r.ev.styleFit < 40).map(r => r.a.name);
+    out.push(['Working style (not shown to the child)', R.ws.name + ': ' + R.ws.axes.map(a => a.lean + ' (' + a.strength + ')').join(', ') + '. ' + (hi.length ? 'Style supports: ' + hi.join(', ') + '. ' : '') + (lo.length ? 'Asks for stretch in: ' + lo.join(', ') + '. ' : '') + 'Based on 8 short style questions; confirm in conversation.']);
+  }
   out.push(['Conversation openers', OPEN[lead] + ' Which subject would you drop if you had to?']);
   out.push(['Follow-up', cls === 'X' ? 'Parent call recommended before the Class XI subject choice.' : cls === 'XII' ? 'Counsellor call within a week; shortlist courses and exams with the parents.' : cls === 'XI' ? 'Counsellor call to plan the Class XII year.' : 'Parent conversation about foundations and subject choices over the next two years.']);
   return out;
@@ -313,6 +360,7 @@ function expectedIds(b, stream) {
 }
 function validAnswers(answers, b, stream) {
   if (!answers || typeof answers !== 'object') return false;
+  if (STYLE.some(([id]) => answers['y_' + id] !== undefined && !(Number.isInteger(answers['y_' + id]) && answers['y_' + id] >= 0 && answers['y_' + id] <= 3))) return false;
   if (OBJ.some(([id]) => answers['o_' + id] !== undefined && !(Number.isInteger(answers['o_' + id]) && answers['o_' + id] >= 0 && answers['o_' + id] <= 3))) return false;
   if ((SUBJ[b === '810' ? '810' : stream] || []).some(([id]) => answers['u_' + id] !== undefined && !(Number.isInteger(answers['u_' + id]) && answers['u_' + id] >= 0 && answers['u_' + id] <= 3))) return false;
   return expectedIds(b, stream).every(id => {
@@ -342,6 +390,6 @@ function summarize(answers, cls, stream, durationSec) {
   };
 }
 
-return { OBJ, SUBJ, COMF, objSkill, subjFor, counsellorNotes, NEED_NOTE, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES,
+return { STYLE, WS_AXES, WS_NAMES, AREA_STYLE, wsFromAnswers, OBJ, SUBJ, COMF, objSkill, subjFor, counsellorNotes, NEED_NOTE, THEMES, INTEREST, MOTIV, MOTIV_TXT, LEARN, LEARN_TXT, STRENGTH, OPT, AREAS, AREA, FIELDS, STREAMS, STREAM_NAME, STREAM810, CLASSES,
   pct, openFor, compute, bandOf, expectedIds, validAnswers, qualityFlags, summarize };
 });

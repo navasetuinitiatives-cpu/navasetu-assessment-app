@@ -407,3 +407,6 @@ CREATE TABLE IF NOT EXISTS cd_purge_log (id SERIAL PRIMARY KEY, lead_id BIGINT, 
 ALTER TABLE cd_school_leads ADD COLUMN IF NOT EXISTS contacts JSONB NOT NULL DEFAULT '[]';
 
 CREATE TABLE IF NOT EXISTS cd_price_items (id SERIAL PRIMARY KEY, name TEXT NOT NULL, applies TEXT, price INTEGER NOT NULL, note TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+
+-- Safety copy of detailed-report results taken before Build 22 (working style). Already applied in Neon.
+CREATE TABLE IF NOT EXISTS cd_detailed_result_backup (id SERIAL PRIMARY KEY, detailed_id BIGINT NOT NULL, result JSONB, reason TEXT, backed_up_at TIMESTAMPTZ DEFAULT now());
