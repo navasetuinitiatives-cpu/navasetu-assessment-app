@@ -14,9 +14,9 @@ const wrap76 = s => s.replace(/(.{76})/g, '$1\r\n');
 const clean = s => String(s || '').replace(/[\r\n]+/g, ' ').trim();
 
 // attachments: [{ filename, mime, base64 }]
-export function buildMime({ from, to, subject, text, replyTo, attachments }) {
+export function buildMime({ from, to, cc, bcc, subject, text, replyTo, attachments }) {
   const bnd = 'ns_' + Math.random().toString(36).slice(2) + Date.now().toString(36), body = (text || '').replace(/\r?\n/g, '\r\n');
-  const head = ['From: ' + clean(from), 'To: ' + clean(to), 'Reply-To: ' + clean(replyTo || from), 'Subject: ' + hdr(clean(subject)), 'MIME-Version: 1.0'];
+  const head = ['From: ' + clean(from), 'To: ' + clean(Array.isArray(to) ? to.join(', ') : to), ...(cc && cc.length ? ['Cc: ' + clean(cc.join(', '))] : []), ...(bcc && bcc.length ? ['Bcc: ' + clean(bcc.join(', '))] : []), 'Reply-To: ' + clean(replyTo || from), 'Subject: ' + hdr(clean(subject)), 'MIME-Version: 1.0'];
   const textPart = 'Content-Type: text/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n' + wrap76(Buffer.from(body, 'utf8').toString('base64'));
   if (!attachments || !attachments.length) return head.join('\r\n') + '\r\n' + textPart + '\r\n';
   const parts = [`--${bnd}\r\n${textPart}`];
@@ -27,20 +27,20 @@ export function buildMime({ from, to, subject, text, replyTo, attachments }) {
   return head.join('\r\n') + `\r\nContent-Type: multipart/mixed; boundary="${bnd}"\r\n\r\n` + parts.join('\r\n') + `\r\n--${bnd}--\r\n`;
 }
 
-async function viaGmail({ to, subject, text, replyTo, attachments }) {
+async function viaGmail({ to, cc, bcc, subject, text, replyTo, attachments }) {
   const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: process.env.GMAIL_OAUTH_CLIENT_ID, client_secret: process.env.GMAIL_OAUTH_CLIENT_SECRET, refresh_token: process.env.GMAIL_OAUTH_REFRESH_TOKEN, grant_type: 'refresh_token' }) });
   const tj = await tr.json().catch(() => ({}));
   if (!tr.ok || !tj.access_token) throw new Error('Gmail sign-in failed (' + (tj.error_description || tj.error || tr.status) + '). The Gmail connection may need to be set up again.');
   const from = process.env.GMAIL_SENDER || 'NavaSetu Initiatives <navasetuinitiatives@gmail.com>';
-  const raw = b64url(buildMime({ from, to, subject, text: text + SIG, replyTo, attachments }));
+  const raw = b64url(buildMime({ from, to, cc, bcc, subject, text: text + SIG, replyTo, attachments }));
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: { Authorization: 'Bearer ' + tj.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ raw }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Gmail refused it: ' + ((j.error && j.error.message) || r.status));
   return j;
 }
-async function viaResend({ to, subject, text, replyTo, attachments }) {
-  const body = { from: process.env.MAIL_FROM, to: [to], subject, text: text + SIG, reply_to: replyTo || process.env.MAIL_REPLY_TO || 'navasetuinitiatives@gmail.com' };
+async function viaResend({ to, cc, bcc, subject, text, replyTo, attachments }) {
+  const body = { from: process.env.MAIL_FROM, to: [].concat(to), ...(cc && cc.length ? { cc } : {}), ...(bcc && bcc.length ? { bcc } : {}), subject, text: text + SIG, reply_to: replyTo || process.env.MAIL_REPLY_TO || 'navasetuinitiatives@gmail.com' };
   if (attachments && attachments.length) body.attachments = attachments.map(a => ({ filename: a.filename, content: a.base64 }));
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
