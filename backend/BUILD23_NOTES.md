@@ -51,3 +51,8 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 
 ## Build 23g
 - Row colour now fills every cell (the table's own cell colours were hiding it). Only public/admin-home.js changed since 23f.
+
+## Build 23h
+- Leads list: stage is a coloured capsule (change it on the lead page; the list refreshes when you go back). Row tint removed. New "Last updated" column (latest of: stage change, note, communication, edit).
+- Home: Total / Open / Won (plan taken) / Lost (closed) tiles, Needs attention (unassigned pool), By counsellor with conversion %, Recently updated. Existing counsellor cards stay below.
+- Files changed since 23g: src/routes/master.js, public/admin-home.js.

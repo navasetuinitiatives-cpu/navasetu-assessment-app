@@ -42,9 +42,18 @@
     try {
       const d = await M('/summary'); meta = d;
       const list = d.counsellors.concat(d.unassigned ? [d.unassigned] : []);
-      root.innerHTML = css + `<div class="card"><h2 style="margin:0">${isAdm() ? 'Counsellors' : 'My leads'}</h2><p class="muted" style="margin:.2rem 0 0">${isAdm() ? 'Tap a counsellor to see every lead assigned to them.' : 'Tap your card to see your leads.'}</p>
+      const T = d.totals, won = T.stages.plan_taken || 0, lost = T.stages.junked || 0, open = T.total - won - lost, pool = d.unassigned ? d.unassigned.total : 0;
+      const conv = c => (c.total ? Math.round((c.stages.plan_taken || 0) * 100 / c.total) : 0);
+      const dash = `<div class="tiles"><div class="tile"><b>${T.total}</b><span>Total leads</span></div><div class="tile"><b>${open}</b><span>Open</span></div><div class="tile"><b>${won}</b><span>Won (plan taken)</span></div><div class="tile"><b>${lost}</b><span>Lost (closed)</span></div></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin:1rem 0">
+        ${isAdm() ? `<div class="card" style="margin:0"><h3 style="margin-top:0">Needs attention</h3><div style="font-size:1.8rem;font-weight:700">${pool}</div><div class="muted">lead${pool === 1 ? '' : 's'} sitting in the unassigned pool</div>${pool ? '<button class="btn secondary" id="dbPool" style="margin:.6rem 0 0">View leads →</button>' : ''}</div>` : ''}
+        <div class="card" style="margin:0"><h3 style="margin-top:0">By counsellor</h3>${d.counsellors.filter(c => c.total).map(c => `<div style="display:flex;justify-content:space-between;gap:.5rem;border-top:1px solid var(--border);padding:.4rem 0"><span>${esc(c.name)}</span><span class="muted">${c.total} lead${c.total === 1 ? '' : 's'} · ${conv(c)}% conv.</span></div>`).join('') || '<p class="muted" style="margin:0">No leads assigned yet.</p>'}</div>
+        <div class="card" style="margin:0"><h3 style="margin-top:0">Recently updated</h3>${(d.recent || []).map(r => `<div class="dbRec" data-k="${esc(r.key)}" style="display:flex;justify-content:space-between;gap:.5rem;align-items:center;border-top:1px solid var(--border);padding:.4rem 0;cursor:pointer"><span>${esc(r.name)} ${stageChip(r.stage)}</span><span class="muted" style="font-size:.8rem;white-space:nowrap">${fmtWhen(r.updatedAt)}</span></div>`).join('') || '<p class="muted" style="margin:0">Nothing yet.</p>'}</div></div>`;
+      root.innerHTML = css + dash + `<div class="card"><h2 style="margin:0">${isAdm() ? 'Counsellors' : 'My leads'}</h2><p class="muted" style="margin:.2rem 0 0">${isAdm() ? 'Tap a counsellor to see every lead assigned to them.' : 'Tap your card to see your leads.'}</p>
       ${isAdm() ? `<div class="tiles"><div class="tile"><b>${d.totals.total}</b><span>All leads</span></div>${d.categories.map(c => `<div class="tile"><b>${d.totals.categories[c.key]}</b><span>${c.label}</span></div>`).join('')}</div>` : ''}
       <div class="blobs">${list.map(blob).join('') || '<p class="muted">No counsellors yet. Add them under Staff.</p>'}</div></div><div id="homeLeads"></div>`;
+      const dp = root.querySelector('#dbPool'); if (dp && d.unassigned) dp.onclick = () => homeOpen('none', d.unassigned);
+      root.querySelectorAll('.dbRec').forEach(r => r.onclick = () => openLeadPage(r.dataset.k));
       root.querySelectorAll('.blob').forEach(b => b.onclick = () => homeOpen(b.dataset.id, list.find(x => String(x.id) === b.dataset.id)));
     } catch (e) { root.innerHTML = `<div class="card muted">${esc(e.message)}</div>`; }
   };
@@ -61,19 +70,20 @@
   }
 
   /* ---------------- shared lead table ---------------- */
+  const stageChip = k => { const c = STAGE_COL[k] || STAGE_COL.fresh_lead, st = (meta.stages.find(x => x.key === k) || {}).label || k; return `<span class="chip" style="background:${c[0]};color:${c[1]};white-space:nowrap">${esc(st)}</span>`; };
+  const fmtWhen = v => { try { return new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   function leadsTable(rows, canTransfer, where) {
     if (!rows.length) return '<p class="muted">No leads here.</p>';
-    return `<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Category</th><th>Details</th><th>Contact</th>${canTransfer ? '<th>Counsellor</th>' : ''}<th>Stage</th><th></th></tr></thead><tbody>
+    return `<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Category</th><th>Details</th><th>Contact</th>${canTransfer ? '<th>Counsellor</th>' : ''}<th>Stage</th><th>Last updated</th><th></th></tr></thead><tbody>
     ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td>${catChip(l.cat)} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
     ${canTransfer ? `<td><select class="mxfer" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === l.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td>` : ''}
-    <td>${stageSel(l.stage, 'class="mstage statusSelect"')}</td>
+    <td>${stageChip(l.stage)}</td><td class="muted" style="white-space:nowrap">${fmtWhen(l.updatedAt)}</td>
     <td style="white-space:nowrap"><button class="btn secondary mopen" style="margin:0">Open</button>${isAdm() ? ' <button class="btn secondary danger mdel" style="margin:0">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  const tint = sel => { const tr = sel.closest('tr'), c = (STAGE_COL[sel.value] || STAGE_COL.fresh_lead)[0]; if (tr) { tr.style.background = c; tr.querySelectorAll('td').forEach(td => { td.style.background = c; }); } };
   function wireTable(scope, rows, reload) {
     scope.querySelectorAll('.mstage').forEach(sel => {
-      paint(sel); tint(sel);
-      sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); tint(sel); } catch (e) { alert(e.message); reload(); } };
+      paint(sel);
+      sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); } catch (e) { alert(e.message); reload(); } };
     });
     scope.querySelectorAll('.mxfer').forEach(sel => sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/assign', J('PUT', { counsellorId: sel.value || null })); reload(); } catch (e) { alert(e.message); reload(); } });
     scope.querySelectorAll('tbody tr td:first-child').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => openLead(rows.find(r => r.key === td.closest('tr').dataset.k)); });
