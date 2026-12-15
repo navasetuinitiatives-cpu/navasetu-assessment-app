@@ -431,3 +431,7 @@ CREATE TABLE IF NOT EXISTS chat_participants (conversation_id INTEGER NOT NULL R
 CREATE TABLE IF NOT EXISTS chat_messages (id SERIAL PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE, sender_id UUID NOT NULL, body TEXT NOT NULL, created_at TIMESTAMP DEFAULT now());
 CREATE INDEX IF NOT EXISTS idx_chat_msg_conv ON chat_messages (conversation_id, id);
 CREATE INDEX IF NOT EXISTS idx_chat_part_user ON chat_participants (user_id);
+
+-- Client IDs issued from a lead for the assessment dashboard (linking to the dashboard comes later)
+CREATE TABLE IF NOT EXISTS lead_assessment_ids (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, client_id TEXT NOT NULL UNIQUE, stage_code TEXT NOT NULL, stage_label TEXT, status TEXT NOT NULL DEFAULT 'ID issued', issued_by_name TEXT, created_at TIMESTAMP DEFAULT now());
+CREATE INDEX IF NOT EXISTS idx_lead_assess_key ON lead_assessment_ids (lead_key);

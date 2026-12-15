@@ -63,12 +63,12 @@
       <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;margin-top:.6rem"><div><label style="margin-top:0">Priority</label><select id="xPr" style="width:auto"><option value="">Not set</option>${PRI.map(p => `<option ${d.priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       <button class="btn secondary" id="xMsgB" style="margin:0">Message about this lead</button><button class="btn secondary" id="xApB" style="margin:0">Schedule appointment</button><span class="muted" id="xPrM"></span></div>`;
     hdr.appendChild(top);
+    { const chip = hdr.querySelector('.chip'), sel = document.createElement('select'); sel.id = 'xCat'; sel.title = 'Category'; sel.style.cssText = 'width:auto;margin:0'; sel.innerHTML = `<option value="">No category</option>${SUBS.map(x => `<option ${x === (d.subcategory || (d.crm || {}).subcategory) ? 'selected' : ''}>${esc(x)}</option>`).join('')}`; if (chip) chip.after(sel); else hdr.querySelector('h2').after(sel); }
 
     // Info: edit button on the details card, category move, other contacts
     const det = P.info.find(c => /^Contact and details/.test(h3(c)));
     if (det && d.editable) { const b = document.createElement('button'); b.className = 'btn secondary'; b.id = 'xEd'; b.textContent = 'Edit details'; b.style.cssText = 'margin:0;float:right'; det.insertBefore(b, det.firstChild); }
     const extra = [];
-    { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = `<h3 style="margin-top:0">Category</h3><div class="muted" style="margin-bottom:.4rem">Choose or change the category of this lead.</div><div style="display:flex;gap:.5rem"><select id="xCat" style="flex:1"><option value="">No category</option>${SUBS.map(s => `<option ${s === (d.subcategory || (d.crm || {}).subcategory) ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><button class="btn secondary" id="xCatGo" style="margin:0">Save category</button></div>`; extra.push(c); }
     const oc = document.createElement('div'); oc.className = 'card';
     oc.innerHTML = `<h3 style="margin-top:0">Other contacts <span class="muted" style="font-weight:400">(${(d.contacts || []).length})</span></h3>
       ${(d.contacts || []).map(x => `<div style="border-top:1px solid var(--border);padding:.45rem 0;display:flex;gap:.5rem;align-items:center"><div style="flex:1"><b>${esc(x.name)}</b>${x.designation ? ' <span class="muted">' + esc(x.designation) + '</span>' : ''}<div class="muted" style="font-size:.82rem">${esc([x.phone, x.email].filter(Boolean).join(' · '))}</div></div><button class="btn secondary xDel" data-id="${x.id}" style="margin:0">Remove</button></div>`).join('') || '<p class="muted" style="margin-top:0">No other contacts yet, such as a principal, coordinator or parent.</p>'}
@@ -102,8 +102,16 @@
     // chat
     const ch = document.createElement('div'); ch.className = 'card'; ch.innerHTML = '<h3 style="margin-top:0">Team chat on this lead</h3><div id="xChat"></div>';
 
+    // Assessment: issue a Client ID for the NavaSetu assessment dashboard (the dashboard link comes later)
+    const as = document.createElement('div'); as.className = 'card';
+    const ids = d.assessIds || [];
+    as.innerHTML = `<h3 style="margin-top:0">Career assessment</h3><p class="muted" style="margin-top:0">Issue a Client ID for this person and use only that ID in the NavaSetu assessment dashboard. Name and contact details stay here.</p>
+      <label style="margin-top:0">Class / career stage</label><div style="display:flex;gap:.5rem;flex-wrap:wrap"><select id="xAs" style="flex:1;min-width:14rem"><option value="">Choose class / career stage…</option>${(d.assessOptions || []).map(o => `<option value="${esc(o.code)}">${esc(o.label)}</option>`).join('')}</select><button class="btn" id="xAsGo" style="margin:0">Generate Client ID</button></div><div class="muted" id="xAsM" style="margin-top:.4rem;color:#b91c1c"></div>`;
+    const al = document.createElement('div'); al.className = 'card';
+    al.innerHTML = `<h3 style="margin-top:0">Client IDs <span class="muted" style="font-weight:400">(${ids.length})</span></h3>${ids.length ? ids.map(x => `<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding:.5rem 0"><div style="flex:1;min-width:12rem"><div style="font-size:1.1rem;font-weight:700">${esc(x.client_id)}</div><div class="muted" style="font-size:.82rem">${esc(x.stage_label || '')} · issued ${when(x.created_at)}${x.issued_by_name ? ' by ' + esc(x.issued_by_name) : ''}</div></div><button class="btn secondary xAsCp" data-c="${esc(x.client_id)}" style="margin:0">Copy ID</button><select class="xAsSt" data-id="${x.id}" style="width:auto">${(d.assessStatuses || []).map(t => `<option ${t === x.status ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`).join('') : '<p class="muted" style="margin:0">No Client ID issued yet.</p>'}`;
+
     // assemble
-    const tabs = [['info', 'Info', P.info], ['time', `Timeline &amp; comments (${tl.length})`, [cm, tc, ...P.time, hd]], ['mail', `Emails sent (${emails.length})`, [ec, el]], ['appt', `Appointments (${evs.length})`, P.appt], ['chat', 'Team chat', [ch]]];
+    const tabs = [['info', 'Info', P.info], ['time', `Timeline &amp; comments (${tl.length})`, [cm, tc, ...P.time, hd]], ['mail', `Emails sent (${emails.length})`, [ec, el]], ['appt', `Appointments (${evs.length})`, P.appt], ['assess', `Assessment${ids.length ? ' (' + ids.length + ')' : ''}`, [as, al]], ['chat', 'Team chat', [ch]]];
     const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:.25rem;flex-wrap:wrap;border-bottom:1px solid var(--border);margin:1rem 0 .8rem';
     bar.innerHTML = sty + tabs.map(t => `<button class="xTab" data-t="${t[0]}" style="background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:.55rem .9rem;cursor:pointer;color:#6B7280;font-weight:600;font:inherit;font-weight:600">${t[1]}</button>`).join('');
     const panes = {}; tabs.forEach(t => { const p = document.createElement('div'); p.style.display = 'none'; t[2].forEach(c => p.appendChild(c)); panes[t[0]] = p; });
@@ -119,9 +127,12 @@
     show(lastTab[d.key] || 'info'); if (lastTab[d.key] === 'chat') startChat();
 
     // wiring
+    $('#xAsGo').onclick = async () => { const v = $('#xAs').value; if (!v) { $('#xAsM').textContent = 'Choose a class or career stage first.'; return; } try { await M('/leads/' + d.key + '/assessment-ids', J('POST', { stage: v })); lastTab[d.key] = 'assess'; reload(); } catch (e) { $('#xAsM').textContent = e.message; } };
+    host.querySelectorAll('.xAsCp').forEach(b => b.onclick = () => { try { navigator.clipboard.writeText(b.dataset.c); b.textContent = 'Copied'; } catch (e) { b.textContent = b.dataset.c; } });
+    host.querySelectorAll('.xAsSt').forEach(sel => sel.onchange = async () => { try { await M('/leads/' + d.key + '/assessment-ids/' + sel.dataset.id, J('PUT', { status: sel.value })); } catch (e) { alert(e.message); reload(); } });
     $('#xPr').onchange = async () => { try { await M('/leads/' + d.key + '/priority', J('PUT', { priority: $('#xPr').value })); $('#xPrM').textContent = 'Saved.'; } catch (e) { $('#xPrM').textContent = e.message; } };
     if ($('#xEd')) $('#xEd').onclick = () => editLead(d, reload);
-    if ($('#xCatGo')) $('#xCatGo').onclick = async () => { try { await M('/leads/' + d.key + '/category', J('PUT', { subcategory: $('#xCat').value })); reload(); } catch (e) { alert(e.message); } };
+    $('#xCat').onchange = async () => { try { await M('/leads/' + d.key + '/category', J('PUT', { subcategory: $('#xCat').value })); $('#xPrM').textContent = 'Category saved.'; } catch (e) { alert(e.message); reload(); } };
     $('#xcAdd').onclick = async () => { try { await M('/leads/' + d.key + '/contacts', J('POST', { name: $('#xcN').value, designation: $('#xcD').value, phone: $('#xcP').value, email: $('#xcE').value })); reload(); } catch (e) { $('#xcM').textContent = e.message; } };
     host.querySelectorAll('.xDel').forEach(b => b.onclick = async () => { try { await M('/leads/' + d.key + '/contacts/' + b.dataset.id, { method: 'DELETE' }); reload(); } catch (e) { alert(e.message); } });
     $('#xCmGo').onclick = async () => { const t = $('#xCm').value.trim(); if (!t) return; try { await M('/leads/' + d.key + '/comms', J('POST', { type: 'note', direction: 'out', summary: t.slice(0, 80), body: t })); reload(); } catch (e) { $('#xCmM').textContent = e.message; } };
@@ -206,6 +217,6 @@
     }
     refreshBadge(); if (!badgeT) badgeT = setInterval(refreshBadge, 20000);
   }
-  window.NSCrm = { addLead, leadExtras, loadMessages, refreshBadge };
+  window.NSCrm = { SUBS, addLead, leadExtras, loadMessages, refreshBadge };
   setTimeout(boot, 800);
 })();

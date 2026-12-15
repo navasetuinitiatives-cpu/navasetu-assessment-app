@@ -59,10 +59,11 @@
   }
 
   /* ---------------- shared lead table ---------------- */
+  const subSel = cur => { const L = (window.NSCrm && NSCrm.SUBS) || []; return L.length ? `<div><select class="msub" style="width:auto;max-width:11rem;font-size:.78rem;padding:.15rem .3rem;margin-top:.25rem"><option value="">No category</option>${L.map(x => `<option ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>` : (cur ? `<div class="muted" style="font-size:.78rem">${esc(cur)}</div>` : ''); };
   function leadsTable(rows, canTransfer, where) {
     if (!rows.length) return '<p class="muted">No leads here.</p>';
     return `<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Category</th><th>Details</th><th>Contact</th>${canTransfer ? '<th>Counsellor</th>' : ''}<th>Stage</th><th></th></tr></thead><tbody>
-    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(l.category))}</span>${l.subcategory ? `<div class="muted" style="font-size:.78rem">${esc(l.subcategory)}</div>` : ''} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
+    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(l.category))}</span>${subSel(l.subcategory)} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
     ${canTransfer ? `<td><select class="mxfer" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === l.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td>` : ''}
     <td>${stageSel(l.stage, 'class="mstage statusSelect"')}</td>
     <td style="white-space:nowrap"><button class="btn secondary mopen" style="margin:0">Open</button>${isAdm() ? ' <button class="btn secondary danger mdel" style="margin:0">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -72,6 +73,7 @@
       paint(sel);
       sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); } catch (e) { alert(e.message); reload(); } };
     });
+    scope.querySelectorAll('.msub').forEach(sel => { sel.onclick = e => e.stopPropagation(); sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/category', J('PUT', { subcategory: sel.value })); const r = rows.find(x => x.key === k); if (r) r.subcategory = sel.value; } catch (e) { alert(e.message); reload(); } }; });
     scope.querySelectorAll('.mxfer').forEach(sel => sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/assign', J('PUT', { counsellorId: sel.value || null })); reload(); } catch (e) { alert(e.message); reload(); } });
     scope.querySelectorAll('tbody tr td:first-child').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => openLead(rows.find(r => r.key === td.closest('tr').dataset.k)); });
     scope.querySelectorAll('.mopen').forEach(b => b.onclick = () => openLead(rows.find(r => r.key === b.closest('tr').dataset.k)));
@@ -231,7 +233,7 @@
     const rep = d.reports || {};
     host.innerHTML = css + `<div class="card"><button class="btn secondary" id="lpBack" style="margin:0 0 .75rem">← Back to leads</button>
       <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2><span class="chip" style="background:#EEF1FB;color:#1E2A78">${esc(catLabel(d.category))}</span>${clientChip(d.client)}${stSel}<span class="muted">Counsellor:</span> ${coSel}
-      <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="tel:${esc(d.contact)}">Call</a>` : ''}${wa ? `<a class="btn secondary" style="margin:0;text-decoration:none" href="${wa}" target="_blank">WhatsApp</a>` : ''}<button class="btn secondary" id="lpWa" style="margin:0">WhatsApp template</button><button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
+      <span style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${d.contact ? `<button class="btn secondary" id="lpCall" style="margin:0">Call</button>` : ''}${wa ? `<button class="btn secondary" id="lpWaChat" style="margin:0">WhatsApp</button>` : ''}<button class="btn secondary" id="lpWa" style="margin:0">WhatsApp template</button><button class="btn" id="lpMail" style="margin:0">Email from NavaSetu</button>${isAdm() ? '<button class="btn secondary danger" id="lpDel" style="margin:0">Delete</button>' : ''}</span></div></div>
     ${(rep.detailed && rep.detailed.status === 'submitted') ? `<div class="card" style="border-left:4px solid #D9822B;background:#FFF7ED"><b>Assessment filled.</b> ${esc(d.name)} has submitted the detailed assessment. The report stays locked for the student until you review and approve it.
       <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><a class="btn secondary" style="margin:0;text-decoration:none" href="${esc(rep.detailed.preview)}" target="_blank">1. Review the report</a><button class="btn" id="lpAppr" style="margin:0">2. Approve and release</button><button class="btn secondary danger" id="lpRet" style="margin:0">Return to student</button></div><div class="muted" id="lpRM" style="margin-top:.4rem"></div></div>` : ''}
     ${studentCard(d)}
@@ -271,6 +273,8 @@
     $('#lpMail').onclick = () => mailModal(d, reload);
     const fld = n => ((d.fields || []).find(f => f[0] === n) || [0, ''])[1];
     const waCtx = extra => ({ student_id: d.studentCode || '', parent: fld('Parent / contact'), child: d.name, class: d.classBase || '', mobile: d.contact, leadKey: d.key, ...(extra || {}) });
+    if ($('#lpCall')) $('#lpCall').onclick = () => { location.href = 'tel:' + d.contact; };
+    if ($('#lpWaChat')) $('#lpWaChat').onclick = () => { window.open(wa, '_blank', 'noopener'); };
     $('#lpWa').onclick = () => window.NSOps.compose({ category: 'parent', ctx: waCtx() });
     wireStudent(d, host, reload);
     host.querySelectorAll('.cdCopy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.c); b.textContent = 'Copied'; } catch (e) { alert(b.dataset.c); } });

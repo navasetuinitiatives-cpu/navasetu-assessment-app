@@ -29,3 +29,10 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 - Stage colours are pastel and follow progress (new = sky blue, contacted = yellow, ... won = green, closed = red).
 - Learning Curve > School leads sub-tab removed. Its 2 existing rows remain in the database (table cd_school_leads), untouched.
 - Database: lead_meta.subcategory column (already applied in Neon).
+
+## Build 23d
+- One "+ Add lead" button (the old one at the top of the Leads tab is gone).
+- Category is edited only where it is shown: a dropdown in each row of the Leads list and next to the name on the lead page. The separate Category card is removed.
+- Call and WhatsApp on the lead page are buttons.
+- New Assessment tab on every lead: choose class/career stage, Generate Client ID (e.g. NS12CNM-0001), set status. New table lead_assessment_ids (already applied in Neon). Linking to the assessment dashboard comes later.
+- master.js MUST be uploaded (the live one was older, which caused "Route not found").
