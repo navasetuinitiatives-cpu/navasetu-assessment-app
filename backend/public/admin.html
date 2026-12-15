@@ -832,6 +832,7 @@ async function resetLeadPassword(userId) {
 }
 
 function openAddLeadForm() {
+  if (window.NSCrm && NSCrm.addLead) { NSCrm.addLead(() => { if (window.masterLoad) masterLoad(); if (typeof loadLeads === 'function') loadLeads(); }); return; }
   document.getElementById('addLeadForm').style.display = 'block';
   document.getElementById('addLeadError').textContent = '';
   loadCounsellors().then(counsellors => {

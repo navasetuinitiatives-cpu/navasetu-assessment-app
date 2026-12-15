@@ -424,6 +424,7 @@ CREATE INDEX IF NOT EXISTS idx_lead_contacts_key ON lead_contacts (lead_key);
 CREATE TABLE IF NOT EXISTS lead_timeline (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, kind TEXT NOT NULL, from_value TEXT, to_value TEXT, text TEXT, by_name TEXT, created_at TIMESTAMP DEFAULT now());
 CREATE INDEX IF NOT EXISTS idx_lead_timeline_key ON lead_timeline (lead_key);
 ALTER TABLE lead_meta ADD COLUMN IF NOT EXISTS priority TEXT;
+ALTER TABLE lead_meta ADD COLUMN IF NOT EXISTS subcategory TEXT;
 -- Staff chat. Admins write to anyone, counsellors to admins only. A conversation is visible only to its participants.
 CREATE TABLE IF NOT EXISTS chat_conversations (id SERIAL PRIMARY KEY, lead_key TEXT, kind TEXT NOT NULL DEFAULT 'direct', created_by UUID, broadcast_group TEXT, created_at TIMESTAMP DEFAULT now(), last_message_at TIMESTAMP DEFAULT now());
 CREATE TABLE IF NOT EXISTS chat_participants (conversation_id INTEGER NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE, user_id UUID NOT NULL, last_read_at TIMESTAMP, cleared_at TIMESTAMP, joined_at TIMESTAMP DEFAULT now(), PRIMARY KEY (conversation_id, user_id));

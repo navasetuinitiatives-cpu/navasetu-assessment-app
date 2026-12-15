@@ -23,3 +23,9 @@ career, master, career-ui, question-bank, crm (new), chat (new): all pass.
 Lead page: header with stage, counsellor, priority, "Message about this lead", "Schedule appointment"; tabs Info, Timeline & comments, Emails sent, Appointments, Team chat. Category move for added leads. Email composed on the page: recipients (To/Cc/Bcc from the lead and its other contacts), subject, message, attachments from the library or your computer.
 New Lead form: same fields and order as NS CRM.
 Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js, src/utils/leadMail.js, src/server.js, public/admin-crm.js, public/admin-home.js, public/admin.html, src/migrations/schema.sql, plus test/.
+
+## 23c
+- "+ Add Lead" on the Leads tab now opens the new lead form (with Category). Category can be set or changed on any lead (Info tab > Category) and filtered in the list.
+- Stage colours are pastel and follow progress (new = sky blue, contacted = yellow, ... won = green, closed = red).
+- Learning Curve > School leads sub-tab removed. Its 2 existing rows remain in the database (table cd_school_leads), untouched.
+- Database: lead_meta.subcategory column (already applied in Neon).

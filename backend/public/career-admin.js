@@ -41,7 +41,7 @@
   }
   // Learning Curve: schools and the school-leads CRM
   window.loadCareer = function () {
-    const tabs = isAdmin() ? [['schools', 'Schools'], ['dash', 'School dashboard'], ['sleads', 'School leads']] : [['schools', 'Schools'], ['sleads', 'School leads']];
+    const tabs = isAdmin() ? [['schools', 'Schools'], ['dash', 'School dashboard']] : [['schools', 'Schools']];
     return frame('cdRoot', tabs, st.tab, 'tab', { reload: window.loadCareer, schools: vSchools, dash: vDash, sleads: () => window.NSOps.schoolLeads($('#cdBody')) });
   };
   // Main panel: access codes, reports to review, EduWatch and resources
