@@ -20,6 +20,8 @@ export const CATEGORIES = [['individual', 'Individual clients'], ['career_discov
 // Lead types and sub-categories brought over from NS CRM
 export const CRM_TYPES = { Institution: 'crm_institution', Individual: 'crm_individual', 'Working Professionals': 'crm_professional' };
 export const CRM_SUBCATS = ['Defence Schools', 'Private Schools', 'Government Schools', 'Career Counselling - School', 'Foreign UG', 'Online - UG', 'Online - PG', 'Online MBA/ Ex-MBAs', 'Career Counselling - Professional', 'Transition Support'];
+const ASSESS_STAGES = [['25', 'Class II–V'], ['67', 'Class VI–VII'], ['810', 'Class VIII–X'], ['12PCM', 'Class XI–XII Science with Maths'], ['12PCB', 'Class XI–XII Science with Biology'], ['12C', 'Class XI–XII Commerce with Maths'], ['12CNM', 'Class XI–XII Commerce without Maths'], ['12ARTS', 'Class XI–XII Humanities'], ['UG', 'College student'], ['WP', 'Working professional']];
+export const ASSESS_STATUS = ['ID issued', 'Assessment in progress', 'Assessment completed', 'Closed'];
 export const CRM_PRIORITY = ['Urgent', 'High', 'Medium', 'Low'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const parseKey = k => { const m = /^([ucsm]):(.+)$/.exec(String(k || '')); if (!m) return null; if ((m[1] === 'c' || m[1] === 'm') && !/^\d+$/.test(m[2])) return null; if (m[1] !== 'c' && m[1] !== 'm' && !UUID.test(m[2])) return null; return { t: m[1], id: m[2] }; };
@@ -60,6 +62,9 @@ export function createMasterRouter(pool) {
     const waiting = new Set((await pool.query("SELECT DISTINCT lead_id FROM cd_detailed WHERE status='submitted'")).rows.map(r => String(r.lead_id)));
     for (const l of out) l.review = l.key.startsWith('c:') && waiting.has(l.key.slice(2));
     for (const l of out) l.client = l.key.startsWith('c:') ? (l.category === 'school_programme' ? 'school' : paid.has(l.key.slice(2)) ? 'paid' : 'free') : l.key.startsWith('u:') ? 'free' : '';
+    // a sub-category set by hand on leads that do not have one of their own (students, schools, individuals)
+    const subs = new Map((await pool.query("SELECT lead_key, subcategory FROM lead_meta WHERE subcategory IS NOT NULL AND subcategory<>''")).rows.map(r => [r.lead_key, r.subcategory]));
+    for (const l of out) if (!l.subcategory && subs.has(l.key)) l.subcategory = subs.get(l.key);
     return out;
   }
 
@@ -226,16 +231,19 @@ export function createMasterRouter(pool) {
     out.comms = (await pool.query('SELECT id, type, direction, summary, body, created_by_name, created_at FROM lead_comms WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
     out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
     out.client = k.t === 'c' ? (out.category === 'school_programme' ? 'school' : out.paidDetailed ? 'paid' : 'free') : k.t === 'u' ? 'free' : '';
+    if (k.t !== 'm') out.subcategory = (await pool.query('SELECT subcategory FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.subcategory || '';
     out.contacts = (await pool.query('SELECT id, name, designation, phone, email FROM lead_contacts WHERE lead_key=$1 ORDER BY id', [key])).rows;
     out.priority = (await pool.query('SELECT priority FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.priority || (k.t === 'm' ? (await pool.query('SELECT priority FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0]?.priority : '') || '';
     // one timeline: status changes, transfers, communications and calendar events, newest first
     const acts = (await pool.query('SELECT kind, from_value, to_value, text, by_name, created_at FROM lead_timeline WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
     out.timeline = [
       ...acts.map(a => ({ at: a.created_at, kind: a.kind, by: a.by_name || '', title: a.kind === 'status' ? 'Stage: ' + stageName(a.from_value) + ' to ' + stageName(a.to_value) : a.kind === 'transfer' ? 'Handed over: ' + (a.from_value || '—') + ' to ' + (a.to_value || '—') : a.kind === 'created' ? 'Lead created' : a.kind === 'email' ? 'Email sent' : a.kind === 'category' ? 'Category: ' + (a.from_value || '—') + ' to ' + (a.to_value || '—') : 'Note', text: a.text || '' })),
-      ...out.comms.map(c => ({ at: c.created_at, kind: c.type, by: c.created_by_name || '', title: c.summary || c.type, text: '' })),
+      ...out.comms.map(c => ({ at: c.created_at, kind: c.type, by: c.created_by_name || '', title: c.summary || c.type, text: c.type === 'email' ? '' : String(c.body || '').slice(0, 400) })),
       ...out.events.map(e => ({ at: e.starts_at, kind: 'event', by: e.created_by_name || '', title: 'Calendar: ' + e.title, text: e.notes || '' }))
     ].filter(x => x.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 200);
     out.chatOn = true; out.priorities = CRM_PRIORITY;
+    out.assessOptions = ASSESS_STAGES.map(a => ({ code: a[0], label: a[1] })); out.assessStatuses = ASSESS_STATUS;
+    out.assessIds = (await pool.query('SELECT id, client_id, stage_label, status, issued_by_name, created_at FROM lead_assessment_ids WHERE lead_key=$1 ORDER BY id', [key])).rows;
     out.mail = mailConfigured(); out.canTransfer = !isC(req);
     res.json(out);
   }));
@@ -260,23 +268,31 @@ export function createMasterRouter(pool) {
   }));
   router.post('/leads/:key/email', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
-    const b = req.body || {}, to = cut(b.to, 200).trim(), subject = cut(b.subject, 200).trim(), body = cut(b.body, 8000).trim();
-    if (!EMAILRE.test(to)) return res.status(400).json({ error: 'That email address does not look right.' });
+    const b = req.body || {}, list = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map(x => cut(x, 200).trim()).filter(Boolean))].slice(0, 10);
+    const to = list(b.to), cc = list(b.cc), bcc = list(b.bcc), subject = cut(b.subject, 200).trim(), body = cut(b.body, 8000).trim();
+    if (!to.length || [...to, ...cc, ...bcc].some(x => !EMAILRE.test(x))) return res.status(400).json({ error: 'One of the email addresses does not look right.' });
     if (!subject || !body) return res.status(400).json({ error: 'Add a subject and a message.' });
     const ids = [...new Set((Array.isArray(b.attachmentIds) ? b.attachmentIds : []).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
     const attachments = []; let total = 0;
+    const fname = (n, mime) => { let f = String(n || 'Attachment').replace(/[^\w. -]/g, '_').slice(0, 100); if (!/\.[A-Za-z0-9]{2,4}$/.test(f)) f += mime === 'image/png' ? '.png' : mime === 'image/jpeg' ? '.jpg' : '.pdf'; return f; };
     for (const id of ids) {
       const f = (await pool.query('SELECT file_name,title,data,mime FROM cd_resources WHERE id=$1', [id])).rows[0];
       if (!f) return res.status(400).json({ error: 'One of the attachments is no longer in the resource library.' });
-      const mime = f.mime || 'application/pdf', ext = mime === 'image/png' ? '.png' : mime === 'image/jpeg' ? '.jpg' : '.pdf';
-      let fn = String(f.file_name || f.title || 'Attachment').replace(/[^\w. -]/g, '_'); if (!/\.[A-Za-z0-9]{2,4}$/.test(fn)) fn += ext;
-      total += Math.floor(String(f.data || '').length * 0.75); attachments.push({ filename: fn, mime, base64: f.data });
+      const mime = f.mime || 'application/pdf';
+      total += Math.floor(String(f.data || '').length * 0.75); attachments.push({ filename: fname(f.file_name || f.title, mime), mime, base64: f.data });
+    }
+    // files picked from the person's own computer (PDF, images, Word, Excel)
+    const OKMIME = ['application/pdf', 'image/png', 'image/jpeg', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/plain'];
+    for (const u of (Array.isArray(b.uploads) ? b.uploads : []).slice(0, 4)) {
+      const data = String((u && u.data) || '').replace(/^data:[^,]*,/, ''), mime = String((u && u.mime) || '');
+      if (!OKMIME.includes(mime) || !/^[A-Za-z0-9+/=\s]+$/.test(data.slice(0, 400))) return res.status(400).json({ error: 'That file type cannot be attached. Use PDF, image, Word or Excel.' });
+      total += Math.floor(data.length * 0.75); attachments.push({ filename: fname(u.name, mime), mime, base64: data.replace(/\s/g, '') });
     }
     if (total > MAX_ATTACH_BYTES) return res.status(400).json({ error: 'The attachments add up to more than 18 MB. Attach fewer files.' });
-    try { await sendLeadMail({ to, subject, text: body, attachments }); }
+    try { await sendLeadMail({ to, cc, bcc, subject, text: body, attachments }); }
     catch (e) { return res.status(e.code === 'not_configured' ? 503 : 502).json({ error: e.message }); }
     const names = attachments.map(a => a.filename);
-    await pool.query('INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,\'email\',\'out\',$2,$3,$4,$5)', [req.params.key, 'Email: ' + subject + (names.length ? ' (' + names.length + ' attached)' : ''), 'To: ' + to + '\nSubject: ' + subject + (names.length ? '\nAttachments: ' + names.join(', ') : '') + '\n\n' + body, req.user.userId, await myName(req)]);
+    await pool.query("INSERT INTO lead_comms (lead_key,type,direction,summary,body,created_by,created_by_name) VALUES ($1,'email','out',$2,$3,$4,$5)", [req.params.key, 'Email: ' + subject + (names.length ? ' (' + names.length + ' attached)' : ''), 'To: ' + to.join(', ') + (cc.length ? '\nCc: ' + cc.join(', ') : '') + (bcc.length ? '\nBcc: ' + bcc.join(', ') : '') + '\nSubject: ' + subject + (names.length ? '\nAttachments: ' + names.join(', ') : '') + '\n\n' + body, req.user.userId, await myName(req)]);
     res.json({ ok: true, attached: names.length });
   }));
 
@@ -304,6 +320,15 @@ export function createMasterRouter(pool) {
     if ((old.lead_category || '') !== (sub || '')) await logAct(req.params.key, 'category', old.lead_category, sub, '', await myName(req));
     res.json({ ok: true });
   }));
+  router.put('/leads/:key/category', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const sub = (req.body || {}).subcategory || ''; if (sub && !CRM_SUBCATS.includes(sub)) return res.status(400).json({ error: 'Unknown category.' });
+    let old = '';
+    if (k.t === 'm') { old = ((await pool.query('SELECT lead_category FROM crm_leads WHERE id=$1', [Number(k.id)])).rows[0] || {}).lead_category || ''; await pool.query('UPDATE crm_leads SET lead_category=$1, updated_at=now() WHERE id=$2', [sub || null, Number(k.id)]); }
+    else { old = ((await pool.query('SELECT subcategory FROM lead_meta WHERE lead_key=$1', [req.params.key])).rows[0] || {}).subcategory || ''; await pool.query('INSERT INTO lead_meta (lead_key,subcategory,updated_at) VALUES ($1,$2,now()) ON CONFLICT (lead_key) DO UPDATE SET subcategory=EXCLUDED.subcategory, updated_at=now()', [req.params.key, sub || null]); }
+    if (old !== sub) await logAct(req.params.key, 'category', old, sub, '', await myName(req));
+    res.json({ ok: true });
+  }));
   router.put('/leads/:key/priority', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
     const pr = CRM_PRIORITY.includes((req.body || {}).priority) ? req.body.priority : null;
@@ -321,6 +346,27 @@ export function createMasterRouter(pool) {
   router.delete('/leads/:key/contacts/:id', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
     await pool.query('DELETE FROM lead_contacts WHERE id=$1 AND lead_key=$2', [Number(req.params.id) || 0, req.params.key]);
+    res.json({ ok: true });
+  }));
+
+  // Client IDs for the NavaSetu assessment dashboard. Issued here, linked to the dashboard later.
+  router.post('/leads/:key/assessment-ids', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const st = ASSESS_STAGES.find(a => a[0] === (req.body || {}).stage); if (!st) return res.status(400).json({ error: 'Choose a class or career stage.' });
+    const by = await myName(req); let id = null;
+    for (let i = 0; i < 5 && !id; i++) {
+      const n = Number((await pool.query('SELECT COUNT(*)::int AS n FROM lead_assessment_ids WHERE stage_code=$1', [st[0]])).rows[0].n) + 1 + i;
+      const cid = 'NS' + st[0] + '-' + String(n).padStart(4, '0');
+      try { await pool.query('INSERT INTO lead_assessment_ids (lead_key,client_id,stage_code,stage_label,status,issued_by_name) VALUES ($1,$2,$3,$4,$5,$6)', [req.params.key, cid, st[0], st[1], ASSESS_STATUS[0], by]); id = cid; } catch (e) { if (!/duplicate|unique/i.test(String(e.message))) throw e; }
+    }
+    if (!id) return res.status(500).json({ error: 'Could not issue an ID. Please try again.' });
+    await logAct(req.params.key, 'note', '', '', 'Client ID issued: ' + id + ' (' + st[1] + ')', by);
+    res.json({ ok: true, clientId: id });
+  }));
+  router.put('/leads/:key/assessment-ids/:id', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const status = (req.body || {}).status; if (!ASSESS_STATUS.includes(status)) return res.status(400).json({ error: 'Unknown status.' });
+    await pool.query('UPDATE lead_assessment_ids SET status=$1 WHERE id=$2 AND lead_key=$3', [status, Number(req.params.id) || 0, req.params.key]);
     res.json({ ok: true });
   }));
 
@@ -396,7 +442,7 @@ export function createMasterRouter(pool) {
     else if (k.t === 'c') await purgeCdLead(Number(k.id));
     else if (k.t === 'm') await pool.query('DELETE FROM crm_leads WHERE id=$1', [Number(k.id)]);
     else await purgeTeacherSchool(k.id);
-    for (const q of ['lead_comms', 'lead_events', 'lead_meta', 'lead_contacts', 'lead_timeline']) await attempt([`DELETE FROM ${q} WHERE lead_key=$1`, [req.params.key]]);
+    for (const q of ['lead_comms', 'lead_events', 'lead_meta', 'lead_contacts', 'lead_timeline', 'lead_assessment_ids']) await attempt([`DELETE FROM ${q} WHERE lead_key=$1`, [req.params.key]]);
     res.json({ ok: true });
   }));
 
