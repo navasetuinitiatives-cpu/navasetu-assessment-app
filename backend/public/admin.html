@@ -345,6 +345,7 @@
           <option value="counsellor">Counsellor (own leads only)</option>
         </select>
         <label>Title shown to students <span class="muted">(e.g. Dr Vibhuti Jasrotia, MBA, PhD)</span></label><input id="adminFormTitleTxt" maxlength="80">
+        <label>Mobile and WhatsApp shown to students <span class="muted">(10 digits)</span></label><input id="adminFormPhoneTxt" inputmode="numeric" maxlength="14">
         <label>Photo <span class="muted">(shown to students on their dashboard; optional)</span></label>
         <div style="display:flex;align-items:center;gap:.75rem;"><img id="adminFormPhotoPrev" alt="" style="display:none;width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);"><input type="file" id="adminFormPhoto" accept="image/*"></div>
         <label>Password <span class="muted" id="adminFormPwHint">(min 8 characters)</span></label>
@@ -1419,7 +1420,7 @@ function editAdmin(admin) {
   document.getElementById('adminFormEmail').value = admin.email;
   document.getElementById('adminFormRole').value = admin.role;
   document.getElementById('adminFormPassword').value = '';
-  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = ''; window._staffPhotoData = null; window._staffPhotoFile = null; { const aj = document.getElementById('adminFormPhotoAdj'); if (aj) aj.style.display = 'none'; }
+  document.getElementById('adminFormTitleTxt').value = ''; { const ph = document.getElementById('adminFormPhoneTxt'); if (ph) ph.value = ''; } document.getElementById('adminFormPhoto').value = ''; window._staffPhotoData = null; window._staffPhotoFile = null; { const aj = document.getElementById('adminFormPhotoAdj'); if (aj) aj.style.display = 'none'; }
   const pv = document.getElementById('adminFormPhotoPrev'); pv.style.display = 'none'; pv.src = '';
   loadStaffProfile(admin.id);
   document.getElementById('adminFormTitle').textContent = `Edit Staff Member — ${admin.full_name}`;
@@ -1434,7 +1435,7 @@ function resetAdminForm() {
   document.getElementById('adminFormEmail').value = '';
   document.getElementById('adminFormRole').value = 'platform_admin';
   document.getElementById('adminFormPassword').value = '';
-  document.getElementById('adminFormTitleTxt').value = ''; document.getElementById('adminFormPhoto').value = ''; window._staffPhotoData = null; window._staffPhotoFile = null; { const aj = document.getElementById('adminFormPhotoAdj'); if (aj) aj.style.display = 'none'; }
+  document.getElementById('adminFormTitleTxt').value = ''; { const ph = document.getElementById('adminFormPhoneTxt'); if (ph) ph.value = ''; } document.getElementById('adminFormPhoto').value = ''; window._staffPhotoData = null; window._staffPhotoFile = null; { const aj = document.getElementById('adminFormPhotoAdj'); if (aj) aj.style.display = 'none'; }
   document.getElementById('adminFormPhotoPrev').style.display = 'none';
   document.getElementById('adminFormTitle').textContent = 'Add Staff Member';
   document.getElementById('adminFormSubmit').textContent = 'Create Staff Member';

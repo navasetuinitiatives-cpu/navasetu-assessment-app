@@ -184,16 +184,16 @@
   window.loadStaffProfile = async function (id) {
     try {
       const d = await api('/career/admin/counsellor-profiles'), p = d.staff.find(s => s.id === id); if (!p) return;
-      document.getElementById('adminFormTitleTxt').value = p.title || '';
+      document.getElementById('adminFormTitleTxt').value = p.title || ''; { const ph = document.getElementById('adminFormPhoneTxt'); if (ph) ph.value = p.phone || ''; }
       const pv = document.getElementById('adminFormPhotoPrev'); if (p.photo) { pv.src = p.photo; pv.style.display = ''; }
     } catch (e) { /* optional */ }
   };
   window.saveStaffProfile = async function (id, email) {
-    const title = document.getElementById('adminFormTitleTxt').value.trim(), f = window._staffPhotoData;
-    if (!title && !f) return;
+    const title = document.getElementById('adminFormTitleTxt').value.trim(), phEl = document.getElementById('adminFormPhoneTxt'), phone = phEl ? phEl.value.trim() : '', f = window._staffPhotoData;
+    if (!title && !f && !phone) return;
     if (!id) { const l = await api('/admin/admins'); const a = l.admins.find(x => String(x.email).toLowerCase() === String(email).toLowerCase()); id = a && a.id; }
     if (!id) return;
-    const body = { title }; if (f) body.photo = f;
+    const body = { title }; if (phEl) body.phone = phone; if (f) body.photo = f;
     await api('/career/admin/counsellor-profiles/' + id, J('PUT', body)); window._staffPhotoData = null; window._staffPhotoFile = null;
   };
   // The crop opens the moment a photo is chosen, so it can be positioned before saving

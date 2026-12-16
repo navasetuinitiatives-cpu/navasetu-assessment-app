@@ -475,7 +475,7 @@ function planCard() {
       <div class="err" id="uerr"></div></div>` : ''}</div>`;
 }
 
-const DEFAULT_COUNSELLOR = { name: 'Dr Vibhuti Jasrotia', title: 'Career Counsellor, NavaSetu', photo: '' };
+const DEFAULT_COUNSELLOR = { name: 'NavaSetu Career Counselling Team', title: 'Career Counsellor, NavaSetu', photo: '', phone: '' };
 const PLAN = ['Finish Learning Curve', 'Read your top 3 career paths', 'Talk to your counsellor', 'Shortlist 3 colleges or courses'];
 function planState() { try { return JSON.parse(localStorage.getItem('ns_plan_' + (S.loginEmail || S.name)) || '[]'); } catch (e) { return []; } }
 function viewDash() {
@@ -495,8 +495,8 @@ function viewDash() {
     ${top3.length ? `<div><div class="eyebrow">Your top career matches</div><div class="matches">${top3.map((r, i) => `<div class="mt${i ? '' : ' first'}"><div class="no" style="color:${colors[i]}">0${i + 1}${i ? '' : ' &middot; BEST FIT'}</div><b>${esc(r.a.name)}</b><div class="tr"><i style="width:${Math.max(8, Math.min(100, Math.round(r.score)))}%;background:${colors[i]}"></i></div><small class="muted">${Math.round(r.score)}% match</small></div>`).join('')}</div></div>` : ''}
     <div class="two">
       <div class="pnl"><div class="eyebrow">Your counsellor</div>
-        <div class="cn"><div class="ph">${C.photo ? `<img src="${esc(C.photo)}" alt="" onerror="this.remove()">` : esc(ini(C.name))}</div><div><b>${esc(C.name)}</b><span>${esc(C.title || '')}</span></div></div>
-        <div class="cta"><a style="background:#1d9e75;color:#fff" href="https://wa.me/${CONFIG.WHATSAPP}?text=${call}" target="_blank" rel="noopener">WhatsApp</a><a style="border:1px solid #5560a0;color:#e9e6dc" href="tel:+918448835109">Call</a><a style="background:#e8c36a;color:#0a0f1f" href="${CONFIG.BOOK_URL}" target="_blank" rel="noopener">Book 15 min</a></div></div>
+        <div class="cn"><div class="ph">${C.photo ? `<img src="${esc(C.photo)}" alt="" onerror="this.remove()">` : '<img src="/navasetu-crest.png" alt="NavaSetu" style="object-fit:contain;padding:8px;background:#fff">'}</div><div><b>${esc(C.name)}</b><span>${esc(C.title || '')}</span></div></div>
+        <div class="cta"><a style="background:#1d9e75;color:#fff" href="https://wa.me/${C.phone ? '91' + esc(C.phone) : CONFIG.WHATSAPP}?text=${call}" target="_blank" rel="noopener">WhatsApp${C.phone ? ' ' + esc(C.phone) : ''}</a><a style="border:1px solid #5560a0;color:#e9e6dc" href="tel:+91${C.phone ? esc(C.phone) : '8448835109'}">Call</a><a style="background:#e8c36a;color:#0a0f1f" href="${CONFIG.BOOK_URL}" target="_blank" rel="noopener">Book 15 min</a></div>${C.phone ? '<div class="small" style="margin-top:8px;color:#8d96c0">Alternate numbers: 8448835109 (WhatsApp) &middot; 8556840001</div>' : ''}</div>
       <div class="pnl"><div class="eyebrow">Your next 30 days</div>
         ${PLAN.map((x, i) => `<div class="ck${done[i] || i === 0 ? ' done' : ''}" data-plan="${i}"><i>${done[i] || i === 0 ? '&#10003;' : ''}</i><span>${x}</span></div>`).join('')}</div>
     </div>

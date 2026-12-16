@@ -64,3 +64,7 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 - Student Career analysis tab: "Entrance exams to plan for" now follows the top careers. For each career: After school and After graduation, official links, and a Career library link. Only exams checked on official sites (16 Dec 2026) or in the NavaSetu UG Entrance Guide (June 2026) are shown. Exams not yet verified (Army TES, AFCAT, SSC, state police, CUET-PG, UGC NET) are not listed.
 - Counsellor panel in the free report: new "Talking points" block for the top career areas with exams and colleges. Colleges follow NIRF India Rankings 2025 order (no popularity score exists). Hidden from the child.
 - CLAT is no longer tagged to police. Data lives in public/career-routes.js (edit there; update the LAST date after each check). Refresh after each NIRF release and exam notification.
+
+## Build 25 - counsellor identity and mobile
+- Student dashboard/report show ONLY the assigned counsellor. Unassigned, or no photo uploaded: the NavaSetu crest and "NavaSetu Career Counselling Team" - never another staff member's photo.
+- Counsellor mobile (10-digit) set in Admin > Counsellor photos, or the staff profile form. Shown on the dashboard and report with WhatsApp/Call buttons. Alternate numbers: 8448835109 (WhatsApp), 8556840001.
