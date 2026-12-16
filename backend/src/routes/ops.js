@@ -14,13 +14,13 @@ const SIGN = '\n\nWarm regards,\n{counsellor}\nNavaSetu Initiatives\nWhatsApp 84
 // Starter templates, loaded once when the table is empty. Admins can edit, add or delete them afterwards.
 export const SEED = [
   ['Intro and process: Classes VIII-X (Foundation Builder)', 'parent', '810', 1,
-    'Dear {parent},\n\nGreetings from NavaSetu Initiatives.\n\nThank you for your interest in career guidance for {child} (Class {class}). Our *Foundation Builder* programme helps children in Classes VIII to X understand their strengths, interests and learning style, and choose subjects and a stream with confidence.\n\n*How it works*\n1. Free Career Discovery: {child} answers a short online questionnaire and gets a free report: {assessment_link}\n2. Detailed assessment: a deeper psychometric assessment and a detailed report, reviewed by a counsellor before release\n3. Counselling: a parent-student session to explain the report\n4. Follow-up and roadmap (in the higher plans)\n\n*Plans (including 18% GST)*\nDiscover: Rs 1,999\nExplore: Rs 3,999\nNavigate: Rs 5,999\n\nReply here to choose a plan or to book a free consultation.' + SIGN],
+    'Dear {parent},\n\nGreetings from NavaSetu Initiatives.\n\nThank you for your interest in career guidance for {child} (Class {class}). Our *Foundation Builder* programme helps children in Classes VIII to X understand their strengths, interests and learning style, and choose subjects and a stream with confidence.\n\n*How it works*\n1. Free Learning Curve: {child} answers a short online questionnaire and gets a free report: {assessment_link}\n2. Detailed assessment: a deeper psychometric assessment and a detailed report, reviewed by a counsellor before release\n3. Counselling: a parent-student session to explain the report\n4. Follow-up and roadmap (in the higher plans)\n\n*Plans (including 18% GST)*\nDiscover: Rs 1,999\nExplore: Rs 3,999\nNavigate: Rs 5,999\n\nReply here to choose a plan or to book a free consultation.' + SIGN],
   ['Intro and process: Classes XI-XII (Career Compass)', 'parent', '1112', 2,
-    'Dear {parent},\n\nGreetings from NavaSetu Initiatives.\n\nThank you for your interest in career guidance for {child} (Class {class}). Our *Career Compass* programme helps Class XI and XII students choose the right career path, course and college, with expert counselling at every step.\n\n*How it works*\n1. Free Career Discovery: {child} answers a short online questionnaire and gets a free report: {assessment_link}\n2. Detailed assessment: a complete psychometric assessment and a detailed report, reviewed by a counsellor before release\n3. Counselling: a 60-minute parent-student session on careers, courses and entrance pathways\n4. Follow-up, shortlisting and roadmap (in the higher plans)\n\n*Plans (including 18% GST)*\nDiscover: Rs 1,999\nExplore: Rs 4,999\nNavigate: Rs 7,999\n\nReply here to choose a plan or to book a free consultation.' + SIGN],
+    'Dear {parent},\n\nGreetings from NavaSetu Initiatives.\n\nThank you for your interest in career guidance for {child} (Class {class}). Our *Career Compass* programme helps Class XI and XII students choose the right career path, course and college, with expert counselling at every step.\n\n*How it works*\n1. Free Learning Curve: {child} answers a short online questionnaire and gets a free report: {assessment_link}\n2. Detailed assessment: a complete psychometric assessment and a detailed report, reviewed by a counsellor before release\n3. Counselling: a 60-minute parent-student session on careers, courses and entrance pathways\n4. Follow-up, shortlisting and roadmap (in the higher plans)\n\n*Plans (including 18% GST)*\nDiscover: Rs 1,999\nExplore: Rs 4,999\nNavigate: Rs 7,999\n\nReply here to choose a plan or to book a free consultation.' + SIGN],
   ['Send access code', 'parent', 'all', 3,
     'Dear {parent},\n\nThank you for choosing NavaSetu. Here is the access code for {child}:\n\n*{code}*\n\nHow to start:\n1. Open {assessment_link}\n2. Register (or log in) and enter the code when asked\n3. {child} completes the assessment in one sitting, in a quiet place, with honest answers\n\nOnce submitted, your counsellor reviews the report before it is released. We will inform you as soon as it is ready.' + SIGN],
   ['Free consultation slot confirmed', 'parent', 'all', 4,
-    'Dear {parent},\n\nYour free consultation for {child} (Class {class}) is confirmed.\n\nDate: {date}\nTime: {slot}\nJoin: {meet_link}\n\nPlease keep {child} present and have the free Career Discovery report handy. If you need to change the time, just reply here.' + SIGN],
+    'Dear {parent},\n\nYour free consultation for {child} (Class {class}) is confirmed.\n\nDate: {date}\nTime: {slot}\nJoin: {meet_link}\n\nPlease keep {child} present and have the free Learning Curve report handy. If you need to change the time, just reply here.' + SIGN],
   ['Session reminder', 'parent', 'all', 5,
     'Dear {parent},\n\nA gentle reminder: your counselling session for {child} is on {date}, {slot}.\n\nJoin: {meet_link}\n\nPlease be ready 5 minutes early.' + SIGN],
   ['Paid session slot confirmed', 'parent', 'all', 6,
@@ -32,13 +32,13 @@ export const SEED = [
   ['Gentle follow-up (no reply)', 'parent', 'all', 9,
     'Dear {parent},\n\nJust following up on career guidance for {child} (Class {class}). If you have any questions, or would like a free consultation to understand which plan suits {child}, we are happy to help.\n\nWe are here whenever you are ready.' + SIGN],
   ['School: send the student link (single link)', 'school', 'all', 20,
-    'Dear {contact},\n\nGreetings from NavaSetu Initiatives. Thank you for partnering with {school} for the Career Discovery activity.\n\nPlease share this one link with your students of Classes {classes}. Each student chooses their class while registering:\n\n{link}\n\nThe activity takes about 30-40 minutes. Students register with their class, section and roll number, and answer on a phone or computer. A consolidated school report follows once the activity is complete.' + SIGN],
+    'Dear {contact},\n\nGreetings from NavaSetu Initiatives. Thank you for partnering with {school} for the Learning Curve activity.\n\nPlease share this one link with your students of Classes {classes}. Each student chooses their class while registering:\n\n{link}\n\nThe activity takes about 30-40 minutes. Students register with their class, section and roll number, and answer on a phone or computer. A consolidated school report follows once the activity is complete.' + SIGN],
   ['School: send class-wise links', 'school', 'all', 21,
-    'Dear {contact},\n\nGreetings from NavaSetu Initiatives. Thank you for partnering with {school} for the Career Discovery activity.\n\nPlease share the link for each class with the students of that class:\n\n{links}\n\nThe activity takes about 30-40 minutes on a phone or computer. A consolidated school report follows once the activity is complete.' + SIGN],
+    'Dear {contact},\n\nGreetings from NavaSetu Initiatives. Thank you for partnering with {school} for the Learning Curve activity.\n\nPlease share the link for each class with the students of that class:\n\n{links}\n\nThe activity takes about 30-40 minutes on a phone or computer. A consolidated school report follows once the activity is complete.' + SIGN],
   ['School: participation reminder', 'school', 'all', 22,
-    'Dear {contact},\n\nA quick update on the Career Discovery activity at {school}: {done} of {total} students have completed it so far.\n\nCould you please remind the remaining students to finish by {date}? The link is:\n\n{link}' + SIGN],
+    'Dear {contact},\n\nA quick update on the Learning Curve activity at {school}: {done} of {total} students have completed it so far.\n\nCould you please remind the remaining students to finish by {date}? The link is:\n\n{link}' + SIGN],
   ['School: report ready', 'school', 'all', 23,
-    'Dear {contact},\n\nThe Career Discovery report for {school} is ready. It carries the class-wise findings and our recommendations for the school. We would be glad to walk you through it. May we fix a short call?' + SIGN]
+    'Dear {contact},\n\nThe Learning Curve report for {school} is ready. It carries the class-wise findings and our recommendations for the school. We would be glad to walk you through it. May we fix a short call?' + SIGN]
 ];
 
 export function createOpsRouter(pool) {
@@ -165,7 +165,7 @@ export function createOpsRouter(pool) {
     }
     res.json({ ok: true, added, skipped });
   }));
-  // Won: set the school up for the Career Discovery activity (link code, headcount) and keep the two linked
+  // Won: set the school up for the Learning Curve activity (link code, headcount) and keep the two linked
   router.post('/school-leads/:id/convert', adminOnly, wrap(async (req, res) => {
     const cur = await load(req.params.id); if (!cur) return fail(res, 404, 'Not found');
     if (cur.school_id) return res.json({ ok: true, schoolId: cur.school_id, already: true });
@@ -177,7 +177,7 @@ export function createOpsRouter(pool) {
     }
     if (!sc) return fail(res, 500, 'Could not create the school. Please try again.');
     await pool.query("UPDATE cd_school_leads SET school_id=$2, status='won', updated_at=CURRENT_TIMESTAMP WHERE id=$1", [cur.id, sc.id]);
-    await addLog(cur.id, 'status', 'Won. School set up for the Career Discovery activity.', await myName(req));
+    await addLog(cur.id, 'status', 'Won. School set up for the Learning Curve activity.', await myName(req));
     res.json({ ok: true, schoolId: sc.id });
   }));
   router.delete('/school-leads/:id', adminOnly, wrap(async (req, res) => {

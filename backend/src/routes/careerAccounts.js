@@ -58,7 +58,7 @@ export function registerAccounts(router, { pool, wrap, fail, staff, adminOnly, i
   const TXN_SELECT = 'SELECT t.id,t.txn_date,t.kind,t.lead_id,t.school_id,t.plan_key,t.amount,t.mode,t.reference,t.jv_no,t.invoice_no,t.note,t.file_name,t.recorded_by_name,t.created_at, l.student_name, l.student_code, COALESCE(sc.name, l.school_name) AS school_label FROM cd_transactions t LEFT JOIN cd_leads l ON l.id=t.lead_id LEFT JOIN cd_schools sc ON sc.id=COALESCE(t.school_id, l.school_id)';
 
   /* ---------- payments ---------- */
-  router.get('/admin/transactions', staff, wrap(async (req, res) => {
+  router.get('/admin/transactions', adminOnly, wrap(async (req, res) => {
     const p = [], w = [], q = req.query;
     if (isCouns(req)) { p.push(req.user.userId); w.push('l.assigned_to=$' + p.length); }
     if (q.leadId) { p.push(Number(q.leadId)); w.push('t.lead_id=$' + p.length); }
@@ -78,7 +78,7 @@ export function registerAccounts(router, { pool, wrap, fail, staff, adminOnly, i
     const body = rows.map(r => [r.date, r.kind, r.studentCode, r.student, r.school, r.plan, r.amount, r.mode, r.reference, r.jvNo, r.invoiceNo, r.note, r.by]);
     res.type('text/csv').attachment('transactions.csv').send('﻿' + [head, ...body].map(r => r.map(csvCell).join(',')).join('\r\n'));
   }));
-  router.post('/admin/transactions', staff, wrap(async (req, res) => {
+  router.post('/admin/transactions', adminOnly, wrap(async (req, res) => {
     const b = req.body || {}, t = parseTxn(b); if (t.err) return fail(res, 400, t.err);
     if (b.schoolId && !b.leadId) {
       if (isCouns(req)) return fail(res, 403, 'Only an administrator records school payments.');
@@ -90,7 +90,7 @@ export function registerAccounts(router, { pool, wrap, fail, staff, adminOnly, i
     const id = await insertTxn(req, { ...t, kind: b.kind === 'other' ? 'other' : 'plan', leadId: lead.id, planKey: d && d.plan_key });
     res.json({ id });
   }));
-  router.get('/admin/transactions/:id/file', staff, wrap(async (req, res) => {
+  router.get('/admin/transactions/:id/file', adminOnly, wrap(async (req, res) => {
     const f = (await pool.query('SELECT t.file_name,t.file_mime,t.file_data,t.lead_id FROM cd_transactions t WHERE t.id=$1', [Number(req.params.id)])).rows[0];
     if (!f || !f.file_data) return fail(res, 404, 'No file attached.');
     if (isCouns(req)) { const l = f.lead_id && (await pool.query('SELECT assigned_to FROM cd_leads WHERE id=$1', [f.lead_id])).rows[0]; if (!l || l.assigned_to !== req.user.userId) return fail(res, 403, 'Not allowed.'); }
@@ -113,12 +113,12 @@ export function registerAccounts(router, { pool, wrap, fail, staff, adminOnly, i
   }));
 
   /* ---------- upgrade a student's plan (up only) ---------- */
-  router.get('/admin/leads/:id/upgrade-quote', staff, wrap(async (req, res) => {
+  router.get('/admin/leads/:id/upgrade-quote', adminOnly, wrap(async (req, res) => {
     const lead = await leadFor(req, res, req.params.id); if (!lead) return;
     const d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1', [lead.id])).rows[0];
     res.json({ quote: d ? await upgradeQuote(pool, lead, d) : null });
   }));
-  router.post('/admin/leads/:id/upgrade', staff, wrap(async (req, res) => {
+  router.post('/admin/leads/:id/upgrade', adminOnly, wrap(async (req, res) => {
     const lead = await leadFor(req, res, req.params.id); if (!lead) return;
     const b = req.body || {}, d = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1', [lead.id])).rows[0];
     if (!d || !planOf(d.plan_key)) return fail(res, 400, 'This student has no plan to upgrade.');
@@ -138,9 +138,64 @@ export function registerAccounts(router, { pool, wrap, fail, staff, adminOnly, i
     res.json({ ok: true, plan: { key: to.key, name: to.name }, amountDue: opt.amount });
   }));
 
+
+  /* ---------- school dashboard: participation, progress and (anonymous) career areas for one school ---------- */
+  const CLS = ['VIII', 'IX', 'X', 'XI', 'XII'], baseCls = v => String(v || '').split(/[-\s]/)[0].toUpperCase();
+  const stageOf = r => {
+    const m = r.stages || {}, sc = m.sc && m.sc.status;
+    if (r.plan_key && !String(r.plan_key).endsWith('-SCHOOL')) return 'upgraded';
+    if (sc === 'done') return 'session_done';
+    if (sc === 'scheduled') return 'session_booked';
+    if (r.dstatus === 'approved') return 'report';
+    if (r.dstatus === 'submitted') return 'review';
+    if (r.part_a || r.dstatus === 'draft' || r.dstatus === 'returned') return r.part_a ? 'answering' : 'registered';
+    return 'registered';
+  };
+  const STAGE_LABEL = { registered: 'Registered', answering: 'Answering', review: 'With counsellor', report: 'Report ready', session_booked: 'Session booked', session_done: 'Session done', upgraded: 'Upgraded' };
+  router.get('/admin/school-dashboard/:id', adminOnly, wrap(async (req, res) => {
+    const sc = (await pool.query('SELECT * FROM cd_schools WHERE id=$1', [Number(req.params.id)])).rows[0];
+    if (!sc) return fail(res, 404, 'School not found.');
+    const rows = (await pool.query(`SELECT l.id, l.student_name, l.class_label, l.student_code, l.created_at, l.top_areas, (l.answers IS NOT NULL) AS part_a, l.purged_at,
+        d.status AS dstatus, d.plan_key, d.stages FROM cd_leads l LEFT JOIN cd_detailed d ON d.lead_id=l.id WHERE l.school_id=$1 ORDER BY l.class_label, l.student_name`, [sc.id])).rows;
+    const head = sc.headcount || {}, live = rows.filter(r => !r.purged_at);
+    const students = live.map(r => ({ id: r.id, code: r.student_code || '', name: r.student_name || '', cls: r.class_label || '', stage: stageOf(r), joinedOn: r.created_at }));
+    const funnel = { registered: live.length, partA: live.filter(r => r.part_a).length, submitted: live.filter(r => ['submitted', 'approved'].includes(r.dstatus)).length,
+      report: live.filter(r => r.dstatus === 'approved').length, session: students.filter(x => ['session_booked', 'session_done', 'upgraded'].includes(x.stage)).length, sessionDone: students.filter(x => x.stage === 'session_done' || x.stage === 'upgraded').length, upgraded: students.filter(x => x.stage === 'upgraded').length };
+    const classes = CLS.map(c => { const mine = students.filter(x => baseCls(x.cls) === c), src = live.filter(r => baseCls(r.class_label) === c);
+      return { cls: c, headcount: Number(head[c]) || 0, registered: mine.length, partA: src.filter(r => r.part_a).length, report: src.filter(r => r.dstatus === 'approved').length, sessionDone: mine.filter(x => x.stage === 'session_done' || x.stage === 'upgraded').length }; });
+    // career areas most often in a student's top three; shown only when at least 5 students have answered (so no one can be picked out)
+    const withAreas = live.filter(r => r.part_a && Array.isArray(r.top_areas) && r.top_areas.length), tally = {};
+    withAreas.forEach(r => r.top_areas.slice(0, 3).forEach(a => { if (a && a.name) tally[a.name] = (tally[a.name] || 0) + 1; }));
+    const areas = withAreas.length >= 5 ? Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, n]) => ({ name, n, pct: Math.round(100 * n / withAreas.length) })) : [];
+    const total = CLS.reduce((a, c) => a + (Number(head[c]) || 0), 0);
+    res.json({ school: { id: sc.id, code: sc.code, name: sc.name, city: sc.city || '', isOpen: sc.is_open }, expected: total, funnel, classes, areas, areaBase: withAreas.length, stageLabels: STAGE_LABEL, students });
+  }));
+
   /* ---------- price list ---------- */
-  router.get('/admin/prices', staff, wrap(async (req, res) => {
-    res.json({ prices: Object.values(PLANS).filter(p => p.level !== 'School').map(p => ({ key: p.key, product: p.product, level: p.level, classes: p.classes.join(', '), price: p.price, default: priceDefaults[p.key], months: p.months })) });
+  router.get('/admin/prices', adminOnly, wrap(async (req, res) => {
+    res.json({ prices: Object.values(PLANS).filter(p => p.level !== 'School').map(p => ({ key: p.key, product: p.product, level: p.level, classes: p.classes.join(', '), price: p.price, default: priceDefaults[p.key], months: p.months })), items: (await pool.query('SELECT id, name, applies, price, note FROM cd_price_items ORDER BY id')).rows.map(r => ({ id: r.id, name: r.name, applies: r.applies || '', price: Number(r.price), note: r.note || '' })) });
+  }));
+  // extra price lines you keep for reference (single sessions, workshops, school packages...)
+  const priceItem = b => {
+    const name = s(b.name, 100).trim(), price = Math.round(Number(b.price));
+    if (name.length < 2) return { err: 'Enter a name for this price.' };
+    if (!Number.isFinite(price) || price < 0 || price > 10000000) return { err: 'Enter a valid price in rupees.' };
+    return { name, price, applies: s(b.applies, 80).trim(), note: s(b.note, 200).trim() };
+  };
+  router.post('/admin/price-items', adminOnly, wrap(async (req, res) => {
+    const t = priceItem(req.body || {}); if (t.err) return fail(res, 400, t.err);
+    const r = await pool.query('INSERT INTO cd_price_items (name,applies,price,note) VALUES ($1,$2,$3,$4) RETURNING id', [t.name, t.applies, t.price, t.note]);
+    res.json({ ok: true, id: r.rows[0].id });
+  }));
+  router.patch('/admin/price-items/:id', adminOnly, wrap(async (req, res) => {
+    const t = priceItem(req.body || {}); if (t.err) return fail(res, 400, t.err);
+    const r = await pool.query('UPDATE cd_price_items SET name=$1, applies=$2, price=$3, note=$4, updated_at=CURRENT_TIMESTAMP WHERE id=$5 RETURNING id', [t.name, t.applies, t.price, t.note, Number(req.params.id)]);
+    r.rows.length ? res.json({ ok: true }) : fail(res, 404, 'Not found.');
+  }));
+  router.delete('/admin/price-items/:id', adminOnly, wrap(async (req, res) => {
+    if (!(await needDeletePw(pool, req, res))) return;
+    await pool.query('DELETE FROM cd_price_items WHERE id=$1', [Number(req.params.id)]);
+    res.json({ ok: true });
   }));
   router.put('/admin/prices', adminOnly, wrap(async (req, res) => {
     const b = req.body && req.body.prices || {};

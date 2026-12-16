@@ -1,6 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
+import crypto from 'crypto';
+import { blockStaff, unblockStaff } from '../utils/staffAccess.js';
 import { pool } from '../config/database.js';
 import { needDeletePw } from '../utils/deletePw.js';
 import { requireAuth, requireAdmin, requireStaff } from '../middleware/auth.js';
@@ -29,7 +31,7 @@ async function canAccessLead(req, userId) {
 router.get('/admins', requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, email, full_name, role, created_at, last_login FROM users
+      `SELECT id, email, full_name, role, created_at, last_login, COALESCE(status,'active') AS status FROM users
        WHERE role IN ('platform_admin', 'counsellor') ORDER BY role, created_at ASC`
     );
     res.json({ admins: result.rows });
@@ -121,6 +123,34 @@ router.put('/admins/:id', requireAdmin, async (req, res) => {
     console.error('Update admin error:', error);
     res.status(500).json({ error: 'Failed to update admin' });
   }
+});
+
+// --- Reset password / block / unblock a staff member --------------------
+// Sahil and Vibhuti can never be blocked (the two founding admin logins), and
+// nobody can block themselves. Blocking ends their access straight away (the
+// auth middleware checks status on every staff request) and moves every lead
+// they held to Sahil, so Sahil can allot them afresh. Unblocking restores the
+// login only: the leads stay with Sahil.
+router.post('/admins/:id/reset-password', requireAdmin, async (req, res) => {
+  try {
+    const t = (await pool.query(`SELECT id, email FROM users WHERE id = $1 AND role IN ('platform_admin','counsellor')`, [req.params.id])).rows[0];
+    if (!t) return res.status(404).json({ error: 'Staff member not found' });
+    if (t.id === req.user.userId) return res.status(400).json({ error: 'Use Change my password for your own account' });
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const temp = Array.from(crypto.randomBytes(10), b => chars[b % chars.length]).join('') + '@7';
+    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await bcrypt.hash(temp, 10), t.id]);
+    res.json({ success: true, email: t.email, tempPassword: temp });
+  } catch (error) { console.error('Reset staff password error:', error); res.status(500).json({ error: 'Failed to reset password' }); }
+});
+
+router.post('/admins/:id/block', requireAdmin, async (req, res) => {
+  try { const r = await blockStaff(pool, req.user.userId, req.params.id); res.status(r.status).json(r.body); }
+  catch (error) { console.error('Block staff error:', error); res.status(500).json({ error: 'Failed to block' }); }
+});
+
+router.post('/admins/:id/unblock', requireAdmin, async (req, res) => {
+  try { const r = await unblockStaff(pool, req.params.id); res.status(r.status).json(r.body); }
+  catch (error) { console.error('Unblock staff error:', error); res.status(500).json({ error: 'Failed to unblock' }); }
 });
 
 router.delete('/admins/:id', requireAdmin, async (req, res) => {

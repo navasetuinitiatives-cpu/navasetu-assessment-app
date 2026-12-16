@@ -183,7 +183,7 @@ router.post('/backup/restore', requireAuth, requireAdmin, async (req, res) => {
     await client.query('DELETE FROM school_teachers');
     await client.query('DELETE FROM schools');
     await client.query(`DELETE FROM users WHERE ${LEAD_ROLE_FILTER}`);
-    // Career Discovery data is only replaced when the backup file contains it (older backups leave it alone).
+    // Learning Curve data is only replaced when the backup file contains it (older backups leave it alone).
     if (data.careerDiscovery) {
       await client.query('DELETE FROM cd_leads');
       await client.query('DELETE FROM cd_submissions');
