@@ -67,6 +67,7 @@
   /* ---------- Detailed (paid) reports: access codes + approval ---------- */
   async function showDetailed(id) {
     let d; try { d = await A('/detailed/' + id); } catch (e) { return alert(e.message); }
+    let ri = {}; if (d.result) { try { ri = await A('/detailed/' + id + '/replace-info'); } catch (e) { ri = {}; } }
     const old = document.getElementById('cdDM'); if (old) old.remove();
     const m = document.createElement('div'); m.id = 'cdDM';
     m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;overflow:auto;padding:20px';
@@ -79,8 +80,26 @@
       ${R ? `${(R.flags || []).length ? `<div class="card" style="border-color:#c26a00"><b>Check before approving:</b><ul>${R.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
       ${['submitted', 'approved'].includes(d.status) ? `<div class="card"><div class="row"><div><label>Favourite career path (shown in the report)</label><select id="cdDF" class="cdw" style="min-width:320px">${favOpts}</select></div><div style="flex:1"><label>Note for the student (optional if approving; required if returning)</label><input id="cdDN" style="width:100%" value="${esc(d.note || '')}"></div></div>
         <div class="err" id="cdDE"></div><button class="btn" id="cdDA">${d.status === 'approved' ? 'Save changes' : 'Approve and open dashboard'}</button> ${d.status === 'submitted' ? '<button class="btn danger" id="cdDR">Return to student</button>' : ''}</div>` : ''}
+      ${R && ['submitted', 'approved'].includes(d.status) ? `<div class="card"><h3 style="margin:0 0 4px">Final report from the Assessment Desk</h3>
+        <p class="muted" style="margin:0 0 8px">${ri.replaced ? '<b>This report has been replaced</b> by ' + esc(ri.by || 'staff') + ' on ' + esc(String(ri.at || '').slice(0, 10)) + ' (' + esc(ri.note || '') + '). The student sees the final version everywhere: report, career analysis and dashboard. The original computed report is kept.' : 'Download the scores, refine them in the Assessment Desk, then upload the final data file here. The student then sees the final report everywhere (report, career analysis, dashboard). The original is kept and can be restored.'}</p>
+        <div class="row" style="align-items:flex-end"><button class="btn secondary" id="cdXD" style="margin:0">Download data file</button><div><label>Final data file (.json)</label><input type="file" id="cdXF" accept=".json,application/json"></div><div style="flex:1;min-width:220px"><label>Why was it changed? (required)</label><input id="cdXN" style="width:100%" placeholder="e.g. after the Assessment Desk review"></div><button class="btn" id="cdXU" style="margin:0">Check and replace</button>${ri.replaced ? '<button class="btn danger" id="cdXR" style="margin:0">Restore the original</button>' : ''}</div>
+        <div class="err" id="cdXE"></div></div>` : ''}
       <style>${window.DView.CSS}</style>${window.DView.report(R, d.student, { favourite: d.favourite, lib: d.lib, counsellor: d.counsellor, logo: d.logo || '/api/settings/logo' })}` : '<p class="muted">The student has not submitted yet.</p>'}</div>`;
     document.body.appendChild(m); document.getElementById('cdDX').onclick = () => m.remove();
+    if (document.getElementById('cdXD')) {
+      const xe = document.getElementById('cdXE'), xerr = e => { xe.style.color = ''; xe.textContent = e.message || String(e); };
+      document.getElementById('cdXD').onclick = async () => { try { const f = await A('/detailed/' + id + '/export'), u = URL.createObjectURL(new Blob([JSON.stringify(f, null, 1)], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'NavaSetu-report-data-' + id + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } catch (e) { xerr(e); } };
+      document.getElementById('cdXU').onclick = async () => {
+        xe.textContent = ''; const fl = document.getElementById('cdXF').files[0], note = document.getElementById('cdXN').value.trim();
+        if (!fl) return xerr(new Error('Choose the final data file first.')); if (!note) return xerr(new Error('Please say why the report was changed.'));
+        try {
+          const file = JSON.parse(await fl.text()), chk = await A('/detailed/' + id + '/replace', J({ file, note, checkOnly: true }));
+          const w = chk.warnings || []; if (!confirm((w.length ? 'The file is valid. Please read these points first:\n\n- ' + w.join('\n- ') + '\n\n' : 'The file is valid.\n\n') + 'Replace this student\'s report with the final one? The original is kept and can be restored.')) return;
+          await A('/detailed/' + id + '/replace', J({ file, note })); alert('Done. The student now sees the final report.'); showDetailed(id);
+        } catch (e) { xerr(e instanceof SyntaxError ? new Error('That file is not a valid data file.') : e); }
+      };
+      if (document.getElementById('cdXR')) document.getElementById('cdXR').onclick = async () => { if (!confirm('Restore the original computed report? The final version will be removed.')) return; try { await A('/detailed/' + id + '/restore-original', J({})); showDetailed(id); } catch (e) { xerr(e); } };
+    }
     if (document.getElementById('cdDP')) document.getElementById('cdDP').onclick = () => { // opens the report alone in its own window, so the browser prints the report and not the page behind the pop-up
       const w = window.open('', '_blank'); if (!w) return alert('Please allow pop-ups to download the report.');
       const logo = d.logo || '/api/settings/logo', abs = u => /^(https?:|data:)/.test(u) ? u : location.origin + u;
