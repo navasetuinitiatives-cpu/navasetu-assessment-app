@@ -15,6 +15,8 @@ import { registerAccounts, loadPrices } from './careerAccounts.js';
 import { assignStudentCode } from '../utils/studentId.js';
 import { schoolPlanKey } from '../utils/plans.js';
 import { freeStatus } from '../utils/detailed.js';
+import { runWatch, isRunning } from '../utils/examWatch.js';
+import { toolboxSearch } from '../utils/toolboxSearch.js';
 
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: children copy these by hand
@@ -184,6 +186,13 @@ export function createCareerRouter(pool) {
     if (dup) { await pool.query('UPDATE cd_leads SET contact_name=$1, email=$2, updated_at=CURRENT_TIMESTAMP WHERE id=$3', [name, email || null, dup.id]); return res.json({ ok: true }); }
     await insertLead({ source: 'school', schoolId: sc.id, contactName: name, mobile, email, studentName: sub.name, classLabel: label, stream: sub.stream, topAreas: sub.top_areas, consentAt: new Date(), answers: sub.answers });
     res.json({ ok: true });
+  }));
+
+  /* ---------- live check of official exam sites ---------- */
+  // students: only which exams to double-check, never any detail
+  router.get('/exam-watch/public', wrap(async (req, res) => {
+    const rows = (await pool.query('SELECT exam_id, ok, review_status, checked_at FROM exam_watch')).rows;
+    res.json({ checkedAt: rows.reduce((m, r) => (r.checked_at && (!m || r.checked_at > m) ? r.checked_at : m), null), review: rows.filter(r => r.review_status === 'review').map(r => r.exam_id), unreachable: rows.filter(r => !r.ok).map(r => r.exam_id) });
   }));
 
   /* ---------- STAFF (admins and counsellors) ---------- */
@@ -404,6 +413,26 @@ export function createCareerRouter(pool) {
   }));
 
   // Admin: counsellor display profile (title + photo) shown to the students they are assigned to
+  // Toolbox search for counsellors and admins: NavaSetu's own material only
+  router.get('/admin/toolbox/search', staff, wrap(async (req, res) => {
+    await import('../../public/exam-guide.js');
+    const q = s(req.query.q, 120).trim();
+    if (q.length < 2) return res.json({ q, results: [] });
+    res.json({ q, results: await toolboxSearch(pool, q, globalThis.NSEXAMS) });
+  }));
+  router.get('/admin/exam-watch', staff, wrap(async (req, res) => {
+    res.json({ running: isRunning(), rows: (await pool.query("SELECT exam_id AS id, name, url, status, ok, title, dates, max_year AS \"maxYear\", checked_at AS \"checkedAt\", changed_at AS \"changedAt\", review_status AS \"reviewStatus\", reviewed_at AS \"reviewedAt\", reviewed_by AS \"reviewedBy\", note FROM exam_watch ORDER BY (review_status='review') DESC, ok ASC, name")).rows });
+  }));
+  router.post('/admin/exam-watch/run', adminOnly, wrap(async (req, res) => {
+    if (isRunning()) return res.json({ ok: true, running: true });
+    runWatch(pool).catch(e => console.error('exam-watch:', e.message));
+    res.json({ ok: true, started: true });
+  }));
+  router.post('/admin/exam-watch/:id/reviewed', staff, wrap(async (req, res) => {
+    const r = await pool.query("UPDATE exam_watch SET review_status='ok', reviewed_at=CURRENT_TIMESTAMP, reviewed_by=$2 WHERE exam_id=$1 RETURNING exam_id", [s(req.params.id, 40), s(req.user && (req.user.name || req.user.email || req.user.id), 80)]);
+    if (!r.rowCount) return fail(res, 404, 'Not found.');
+    res.json({ ok: true });
+  }));
   router.get('/admin/counsellor-profiles', adminOnly, wrap(async (req, res) => {
     const rows = (await pool.query("SELECT id, full_name, email, role, display_title, profile_photo, phone_number FROM users WHERE role IN ('counsellor','platform_admin') ORDER BY role, full_name")).rows;
     res.json({ staff: rows.map(u => ({ id: u.id, name: u.full_name, email: u.email, role: u.role, title: u.display_title || '', photo: u.profile_photo || '', phone: String(u.phone_number || '').replace(/\D/g, '').slice(-10) })) });
