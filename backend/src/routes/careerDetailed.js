@@ -8,9 +8,12 @@ import { PLANS, planOf, plansForClass, journey, deliverables, SESSION_SLOTS, max
 import { accessState } from '../utils/access.js';
 import { touchLead, restoreLead } from '../utils/retention.js';
 import { upgradeQuote } from './careerAccounts.js';
+import { buildExport, applyFile } from '../utils/resultReplace.js';
 
 export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s }) {
   const J = v => JSON.stringify(v);
+  // Columns for a counsellor-finalised report (created on first use, so no separate migration step is needed)
+  const ensureCols = (() => { let p; return () => p || (p = pool.query("ALTER TABLE cd_detailed ADD COLUMN IF NOT EXISTS result_original JSONB, ADD COLUMN IF NOT EXISTS replaced_by UUID, ADD COLUMN IF NOT EXISTS replaced_at TIMESTAMP, ADD COLUMN IF NOT EXISTS replace_note TEXT").catch(e => { p = null; throw e; })); })();
   const tenDigits = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
   const myLead = async uid => (await pool.query('SELECT * FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [uid])).rows[0];
   const shape = d => d && ({ id: d.id, status: d.status, band: d.band, stream: d.stream || '', note: d.counsellor_note || '', favourite: d.favourite || (d.result && d.result.favourite) || '', submittedAt: d.submitted_at, reviewedAt: d.reviewed_at });
@@ -116,6 +119,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     // Every paid report is released only after a counsellor has reviewed it - nothing opens automatically.
     const status = 'submitted';
     await pool.query("UPDATE cd_detailed SET answers=$2, result=$3, status=$4, submitted_at=CURRENT_TIMESTAMP, counsellor_note=NULL, reviewed_by=NULL, reviewed_at=NULL WHERE id=$1", [d.id, J(B), J(result), status]);
+    await ensureCols().then(() => pool.query('UPDATE cd_detailed SET result_original=NULL, replaced_by=NULL, replaced_at=NULL, replace_note=NULL WHERE id=$1', [d.id])).catch(() => {}); // a fresh submission replaces any earlier final report
     await pool.query("UPDATE cd_leads SET status='assessment_filled' WHERE id=$1 AND status IN ('new','fresh_lead','contacted','interested','submitted','plan_taken')", [lead.id]).catch(() => {}); // prompt for the counsellor: the assessment is in and waiting
     res.json({ status });
     warm(pool, result.paths.filter(p => p.scenario !== 'Not open').slice(0, 6).map(p => p.id)).catch(() => {}); // background: fetch library facts for the top paths
@@ -328,6 +332,44 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const r = (await pool.query(`${queueSql} WHERE d.lead_id=$1`, [Number(req.params.leadId)])).rows[0];
     if (!r || (isCouns(req) && r.assigned_to !== req.user.userId)) return fail(res, 404, 'No detailed report for this student.');
     res.json({ id: r.id, status: r.status });
+  }));
+  // Final report from the Assessment Desk: download the scores as a data file, edit, upload. The original computed result is kept.
+  router.get('/admin/detailed/:id/export', staff, wrap(async (req, res) => {
+    const r = await loadOne(req, Number(req.params.id));
+    if (!r || !r.result) return fail(res, 404, 'There is no report to export yet.');
+    await ensureCols();
+    const row = (await pool.query('SELECT replaced_at FROM cd_detailed WHERE id=$1', [r.id])).rows[0] || {};
+    res.setHeader('Content-Disposition', `attachment; filename="NavaSetu-report-data-${r.student_code || r.id}.json"`);
+    res.json(buildExport({ id: r.id, band: r.band, stream: r.stream, result: r.result, replaced: !!row.replaced_at }));
+  }));
+  router.post('/admin/detailed/:id/replace', staff, wrap(async (req, res) => {
+    const r = await loadOne(req, Number(req.params.id)), b = req.body || {};
+    if (!r || !r.result) return fail(res, 404, 'There is no report to replace yet.');
+    if (!['submitted', 'approved'].includes(r.status)) return fail(res, 400, 'Only a submitted or approved report can be replaced.');
+    const why = s(b.note, 500).trim(); if (!why) return fail(res, 400, 'Please say in a line why the report was changed (for example "after the Assessment Desk review").');
+    if (JSON.stringify(b.file || '').length > 600000) return fail(res, 400, 'That file is too large.');
+    let out; try { await ensureCols(); out = applyFile(r.result, b.file, r); } catch (e) { return fail(res, 400, e.message); }
+    if (b.checkOnly) return res.json({ ok: true, checked: true, warnings: out.warnings });
+    await pool.query('UPDATE cd_detailed SET result_original=COALESCE(result_original, result), result=$2, replaced_by=$3, replaced_at=CURRENT_TIMESTAMP, replace_note=$4 WHERE id=$1', [r.id, J(out.result), req.user.userId, why]);
+    try { await pool.query("INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id) VALUES ($1,'detailed_report_replaced','cd_detailed',$2)", [req.user.userId, String(r.id)]); } catch (e) { /* audit is best effort */ }
+    res.json({ ok: true, warnings: out.warnings });
+  }));
+  router.post('/admin/detailed/:id/restore-original', staff, wrap(async (req, res) => {
+    const r = await loadOne(req, Number(req.params.id));
+    if (!r) return fail(res, 404, 'Not found');
+    await ensureCols();
+    const o = (await pool.query('SELECT result_original FROM cd_detailed WHERE id=$1', [r.id])).rows[0];
+    if (!o || !o.result_original) return fail(res, 400, 'This report has not been replaced.');
+    await pool.query('UPDATE cd_detailed SET result=result_original, result_original=NULL, replaced_by=NULL, replaced_at=NULL, replace_note=NULL WHERE id=$1', [r.id]);
+    try { await pool.query("INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id) VALUES ($1,'detailed_report_restored','cd_detailed',$2)", [req.user.userId, String(r.id)]); } catch (e) { /* audit is best effort */ }
+    res.json({ ok: true });
+  }));
+  router.get('/admin/detailed/:id/replace-info', staff, wrap(async (req, res) => {
+    const r = await loadOne(req, Number(req.params.id));
+    if (!r) return fail(res, 404, 'Not found');
+    await ensureCols();
+    const x = (await pool.query('SELECT d.replaced_at, d.replace_note, u.full_name FROM cd_detailed d LEFT JOIN users u ON u.id=d.replaced_by WHERE d.id=$1', [r.id])).rows[0] || {};
+    res.json({ replaced: !!x.replaced_at, at: x.replaced_at || null, by: x.full_name || '', note: x.replace_note || '' });
   }));
   router.post('/admin/detailed/:id/review', staff, wrap(async (req, res) => {
     const r = await loadOne(req, Number(req.params.id)), b = req.body || {};
