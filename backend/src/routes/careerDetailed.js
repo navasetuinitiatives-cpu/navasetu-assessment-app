@@ -11,18 +11,16 @@ import { upgradeQuote } from './careerAccounts.js';
 
 export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode, isCouns, s }) {
   const J = v => JSON.stringify(v);
+  const tenDigits = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
   const myLead = async uid => (await pool.query('SELECT * FROM cd_leads WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [uid])).rows[0];
   const shape = d => d && ({ id: d.id, status: d.status, band: d.band, stream: d.stream || '', note: d.counsellor_note || '', favourite: d.favourite || (d.result && d.result.favourite) || '', submittedAt: d.submitted_at, reviewedAt: d.reviewed_at });
   const normCode = c => { const x = s(c, 20).toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^NS[A-Z0-9]{8}$/.test(x) ? 'NS-' + x.slice(2, 6) + '-' + x.slice(6) : x; };
   const lastDetailed = async leadId => (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1', [leadId])).rows[0];
-  // The counsellor shown to a student: the one assigned to them, else the first staff profile that has a photo (so the photo set in Counsellor photos always shows)
-  const fallbackCounsellor = async () => {
-    const u = (await pool.query("SELECT full_name, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND profile_photo IS NOT NULL ORDER BY (role = 'platform_admin') DESC, (display_title IS NOT NULL) DESC LIMIT 1")).rows[0];
-    return u ? { name: u.full_name, title: u.display_title || 'Career Counsellor, NavaSetu', photo: u.profile_photo } : null;
-  };
+  // The counsellor shown to a student: only the one assigned to them, with their own photo and mobile. No assigned counsellor, or no photo: the dashboard shows the NavaSetu logo, never another person's photo.
   const counsellorOf = async assignedTo => {
-    if (assignedTo) { const cu = (await pool.query('SELECT full_name, display_title, profile_photo FROM users WHERE id=$1', [assignedTo])).rows[0]; if (cu && cu.profile_photo) return { name: cu.full_name, title: cu.display_title || 'Career Counsellor, NavaSetu', photo: cu.profile_photo }; const f = await fallbackCounsellor(); return cu ? { name: cu.full_name, title: cu.display_title || 'Career Counsellor, NavaSetu', photo: (f && f.photo) || '' } : f; }
-    return fallbackCounsellor();
+    if (!assignedTo) return null;
+    const cu = (await pool.query('SELECT full_name, display_title, profile_photo, phone_number FROM users WHERE id=$1', [assignedTo])).rows[0];
+    return cu ? { name: cu.full_name, title: cu.display_title || 'Career Counsellor, NavaSetu', photo: cu.profile_photo || '', phone: tenDigits(cu.phone_number) } : null;
   };
   // Plan, journey stages and deliverables for a detailed record (null plan for records made before plans existed)
   const leadLike = r => ({ school_id: r.school_id, class_label: r.class_label, reg_class: r.reg_class, created_at: r.lead_created || r.created_at, access_closed_at: r.access_closed_at, access_until: r.access_until });
@@ -110,7 +108,7 @@ export function registerDetailed(router, { pool, wrap, fail, staff, hit, newCode
     const lead = await myLead(req.user.userId), d = lead && await lastDetailed(lead.id);
     if (!d || !['draft', 'returned'].includes(d.status)) return fail(res, 400, 'There is nothing to submit.');
     const b = req.body || {}, B = b.answers, fs = freeStatus(lead);
-    if (!fs.ok) return fail(res, 400, 'Please complete the free Career Discovery questionnaire first.');
+    if (!fs.ok) return fail(res, 400, 'Please complete the free Learning Curve questionnaire first.');
     const bad = missing(d.band, d.stream, B);
     if (bad) return fail(res, 400, bad);
     const dur = Number.isFinite(b.durationSec) ? Math.max(0, Math.round(b.durationSec)) : null;

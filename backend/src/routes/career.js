@@ -393,26 +393,27 @@ export function createCareerRouter(pool) {
 
   // A signed-in student gets their own saved result back (login id + password, same as the other two apps)
   router.get('/me', requireAuth, wrap(async (req, res) => {
-    const r = (await pool.query('SELECT l.*, a.full_name AS c_name, a.display_title AS c_title, a.profile_photo AS c_photo FROM cd_leads l LEFT JOIN users a ON a.id = l.assigned_to WHERE l.user_id=$1 ORDER BY l.id DESC LIMIT 1', [req.user.userId])).rows[0];
+    const r = (await pool.query('SELECT l.*, a.full_name AS c_name, a.display_title AS c_title, a.profile_photo AS c_photo, a.phone_number AS c_phone FROM cd_leads l LEFT JOIN users a ON a.id = l.assigned_to WHERE l.user_id=$1 ORDER BY l.id DESC LIMIT 1', [req.user.userId])).rows[0];
     if (!r) return res.json({ lead: null, counsellor: null, detailed: 'none' });
     const dd = (await pool.query('SELECT status FROM cd_detailed WHERE lead_id=$1', [r.id])).rows[0];
     res.json({
       detailed: dd ? dd.status : 'none', freeDone: freeStatus(r).ok, source: r.source,
       lead: { studentName: properName(r.student_name || ''), classLabel: r.class_label || '', stream: r.stream || '', schoolName: r.school_name || '', parentName: r.contact_name || '', mobile: r.mobile || '', answers: r.answers || null },
-      counsellor: await (async () => { if (r.c_name && r.c_photo) return { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo }; const f = (await pool.query("SELECT full_name, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') AND profile_photo IS NOT NULL ORDER BY (role = 'platform_admin') DESC, (display_title IS NOT NULL) DESC LIMIT 1")).rows[0]; if (r.c_name) return { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: (f && f.profile_photo) || '' }; return f ? { name: f.full_name, title: f.display_title || 'Career Counsellor, NavaSetu', photo: f.profile_photo } : null; })()
+      counsellor: r.c_name ? { name: r.c_name, title: r.c_title || 'Career Counsellor, NavaSetu', photo: r.c_photo || '', phone: (() => { const d = String(r.c_phone || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; })() } : null
     });
   }));
 
   // Admin: counsellor display profile (title + photo) shown to the students they are assigned to
   router.get('/admin/counsellor-profiles', adminOnly, wrap(async (req, res) => {
-    const rows = (await pool.query("SELECT id, full_name, email, role, display_title, profile_photo FROM users WHERE role IN ('counsellor','platform_admin') ORDER BY role, full_name")).rows;
-    res.json({ staff: rows.map(u => ({ id: u.id, name: u.full_name, email: u.email, role: u.role, title: u.display_title || '', photo: u.profile_photo || '' })) });
+    const rows = (await pool.query("SELECT id, full_name, email, role, display_title, profile_photo, phone_number FROM users WHERE role IN ('counsellor','platform_admin') ORDER BY role, full_name")).rows;
+    res.json({ staff: rows.map(u => ({ id: u.id, name: u.full_name, email: u.email, role: u.role, title: u.display_title || '', photo: u.profile_photo || '', phone: String(u.phone_number || '').replace(/\D/g, '').slice(-10) })) });
   }));
   router.put('/admin/counsellor-profiles/:id', adminOnly, wrap(async (req, res) => {
     const b = req.body || {}, title = s(b.title, 80).trim(); let photo = b.photo === undefined ? undefined : String(b.photo || '');
     if (photo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 160000)) return fail(res, 400, 'The photo must be a small JPEG, PNG or WebP image.');
     const u = (await pool.query("SELECT id FROM users WHERE id=$1 AND role IN ('counsellor','platform_admin')", [req.params.id])).rows[0];
     if (!u) return fail(res, 404, 'Not found');
+    if (b.phone !== undefined) { const d = String(b.phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, ''); if (d && !/^[6-9]\d{9}$/.test(d)) return fail(res, 400, 'Enter a 10-digit Indian mobile number.'); await pool.query('UPDATE users SET phone_number=$1 WHERE id=$2', [d || null, u.id]); }
     if (photo === undefined) await pool.query('UPDATE users SET display_title=$1 WHERE id=$2', [title || null, u.id]);
     else await pool.query('UPDATE users SET display_title=$1, profile_photo=$2 WHERE id=$3', [title || null, photo || null, u.id]);
     res.json({ ok: true });
