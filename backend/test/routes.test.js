@@ -12,10 +12,22 @@ assert.ok(!R.forPath('defence', 'PCM').after.some(x => x.n === 'Army TES (Techni
 assert.ok(R.forPath('police', '').grad.some(x => /Civil Services/.test(x.n)));
 assert.ok(!R.forPath('law', '').after.length === false);
 assert.ok(!NSEXAMS.all.find(x => x.id === 'clat').c.includes('police'), 'CLAT is not a police exam');
-assert.deepEqual(R.forPath('police', '').after, []);
+assert.ok(R.forPath('police', '').after.every(x => x.id === 'cuet'), 'police: only CUET after school');
 const s = R.studentBlock([{ id: 'defence', name: 'Armed Forces & Defence' }, { id: 'police', name: 'Police' }, { id: 'xx', name: 'None' }], 'PCM', '');
-assert.ok(s.includes('After school') && s.includes('After graduation') && s.includes('global-career-library') && !s.includes('None'));
-assert.equal(R.studentBlock([{ id: 'xx', name: 'n' }], '', ''), '');
+assert.ok(s.includes('After school') && s.includes('After graduation') && s.includes('global-career-library') && s.includes('not yet verified'), 'unverified career says so, lists no guessed exams');
+assert.ok(R.studentBlock([{ id: 'xx', name: 'n' }], '', '').includes('not yet verified'));
 const st = R.staffBlock([{ id: 'defence', name: 'Defence & Public Safety' }, { id: 'eng', name: 'Engineering' }, { id: 'sports', name: 'Sports' }], 'PCM');
 assert.ok(st.includes('IIT Madras') && st.includes('Khadakwasla') && st.includes('staff only') && !st.includes('Sports & Fitness'));
+// Marketing / BBA: every BBA route in the UG guide, not CUET alone (this was the reported bug)
+const mk = R.forPath('mark', '').after.map(x => x.id);
+for (const id of ['cuet', 'ipmi', 'ipmr', 'jip', 'npat', 'set', 'ipu', 'ugat', 'christ']) assert.ok(mk.includes(id), 'marketing lists ' + id);
+assert.ok(R.forPath('mark', 'PCB').after.length === mk.length, 'BBA exams are open to every stream');
+const np = R.forPath('mgmt', '').after.find(x => x.id === 'npat'); assert.ok(/NPAT 2027/.test(np.n) && /15 Feb 2027/.test(np.w));
+// no career may carry an exam its stream cannot sit
+for (const x of NSEXAMS.all) assert.ok(x.u && /^https:\/\//.test(x.u) && x.c.length && x.w && x.t, 'exam record complete: ' + x.id);
+const Wm = await import('../src/utils/examWatch.js');
+const pg = Wm.readPage('<html><title> NPAT  2027 </title><script>var d="1 Jan 2020"</script><body>Registration closes on 15 Feb 2027. Exam: March 6, 2027 to 22 Mar 2027.</body></html>');
+assert.equal(pg.title, 'NPAT 2027'); assert.deepEqual(pg.dates, ['15 feb 2027', '22 mar 2027', 'march 6, 2027']); assert.equal(pg.maxYear, 2027);
+assert.ok(Wm.readPage('<body>Closes 16 Feb 2027</body>').dateSig !== pg.dateSig);
+const wl = await Wm.watchList(); assert.ok(wl.length >= 30 && wl.some(x => x.id === 'npat') && wl.some(x => x.id === 'upsc'), 'every exam with a link is watched');
 console.log('routes ok');
