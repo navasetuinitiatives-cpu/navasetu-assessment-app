@@ -155,8 +155,8 @@ app.listen(PORT, () => {
   if (process.env.NODE_ENV !== 'test') {
     setTimeout(() => backfillStudentCodes(pool).then(() => backfillSchoolPlans(pool)).catch(e => console.error('backfill:', e.message)), 5000);
     // Automatic clean-up, once a day: students on hold for 2 months lose their answers and login (contact details and payments stay); idle accounts go dormant
-    // Live check of the official exam websites, once a day (set EXAM_WATCH_OFF to stop it)
-    if (!process.env.EXAM_WATCH_OFF) {
+    // Live check of the official exam websites: switched off unless EXAM_WATCH_ON is set (many official sites block automatic visits)
+    if (process.env.EXAM_WATCH_ON) {
       const wtick = () => runWatch(pool).then(r => { if (!r.skipped) console.log(`Exam watch: ${r.checked} checked, ${r.unreachable} unreachable, ${r.changed} changed`); }).catch(e => console.error('exam-watch:', e.message));
       setTimeout(wtick, 240000); setInterval(wtick, 24 * 3600e3);
     }

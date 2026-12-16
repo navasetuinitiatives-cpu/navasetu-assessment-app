@@ -76,3 +76,12 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 - Live check: `src/utils/examWatch.js` visits every official exam page daily, records the dates on it, flags changes. Admin: Library > Exam site checks. Students see a flag beside any exam whose official page dates changed. Table `exam_watch` (already created in Neon). Set EXAM_WATCH_OFF to stop the daily run.
 - Library > Counsellor photos and mobiles is now reachable (it had no tab).
 - Toolbox (new admin tab for counsellors and admins): Search (keyword search over the knowledge bank, exams, careers and Career Library facts, resources, EduWatch; no AI), Quick links (Career library, boosters, India admissions, Study abroad, Overseas MBBS, official sites, every exam), All resources (student and team files, read-only), Exam site checks, and for admins Counsellor photos and mobiles.
+
+## Build 27 (staff access, Toolbox, search)
+- Toolbox sits right of Leads. Tabs: Search, Quick links, All resources. Exam site checks removed (the daily check is off unless EXAM_WATCH_ON is set).
+- Counsellor photos and mobiles moved to the Staff tab (admins only).
+- Staff tab: Reset password (temporary password shown once), Block / Unblock. Blocking logs the person out at once and moves all their leads to Sahil. Unblocking restores the login only. Sahil and Vibhuti cannot be blocked; nobody can block themselves.
+- Every staff member has a Change password button in the header.
+- Added leads show "Self-assigned" to admins when the creator and the counsellor are the same person.
+- Search rewritten: subject-aware, groups answers (entrance routes, careers, guide pages, resources), no unrelated pages.
+- New file: src/utils/staffAccess.js. New test: test/staff.test.js.

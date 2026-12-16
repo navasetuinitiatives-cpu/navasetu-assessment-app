@@ -143,18 +143,19 @@
     <img id="headerLogo" src="/api/settings/logo" onerror="this.style.display='none'" alt="">
     <h1>NavaSetu<sup style="font-size:.5em;vertical-align:super;margin-left:2px;font-weight:600">&trade;</sup> HR Panel</h1>
     <span class="muted" id="loggedInAs" style="color:#D1D5DB; margin-left:auto;"></span>
+    <button class="btn secondary" style="margin:0;" onclick="showTab('settings')">Change password</button>
     <button class="btn secondary" style="margin:0;" onclick="adminLogout()">Log out</button>
   </header>
   <nav>
     <button class="active" onclick="showTab('home')">Home</button>
     <button id="navLeads" onclick="showTab('leads')">Leads</button>
+    <button id="navToolbox" onclick="showTab('toolbox')">Toolbox</button>
     <button id="navCodes" onclick="showTab('codes')">Access Codes</button>
     <button id="navReports" onclick="showTab('reports')">Reports</button>
     <button id="navCareer" onclick="showTab('career')">Learning Curve</button>
     <button id="navSchools" onclick="showTab('schools')">Teacher Wellness B2B</button>
     <button id="navCalendar" onclick="showTab('calendar')">Calendar</button>
     <button id="navLibrary" onclick="showTab('library')">EduWatch &amp; Resources</button>
-    <button id="navToolbox" onclick="showTab('toolbox')">Toolbox</button>
     <button id="navTemplates" onclick="showTab('templates')">Templates</button>
     <button id="navAccounts" onclick="showTab('accounts')">Accounts</button>
     <button id="navStaff" onclick="showTab('admins')">Staff</button>
@@ -332,10 +333,12 @@
         <h2>NavaSetu Staff</h2>
         <p class="muted">Admins have complete visibility across every lead and every tab. Counsellors only see the leads assigned to them. There must always be at least one admin.</p>
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last Login</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th></th></tr></thead>
           <tbody id="adminsBody"></tbody>
         </table>
+        <p class="muted" style="margin-top:.6rem">Blocking a staff member ends their access at once and moves all their leads to Sahil for fresh allotment. Unblocking restores the login only; the leads stay with Sahil. Sahil and Vibhuti cannot be blocked.</p>
       </div>
+      <div class="card"><div id="staffProfilesRoot"></div></div>
       <div class="card">
         <h2 id="adminFormTitle">Add Staff Member</h2>
         <input type="hidden" id="adminFormId">
@@ -1404,18 +1407,36 @@ async function loadAdmins() {
   try {
     const data = await api('/admin/admins');
     _counsellorsCache = data.admins.filter(a => a.role === 'counsellor'); // keep the assign-dropdown cache fresh
-    document.getElementById('adminsBody').innerHTML = data.admins.map(a => `
-      <tr>
+    const PROT = ['navasetuinitiatives@gmail.com', 'jasrotiavibhuti@gmail.com'], me = currentAdmin && currentAdmin.id;
+    document.getElementById('adminsBody').innerHTML = data.admins.map(a => {
+      const blocked = a.status === 'inactive', prot = PROT.includes(String(a.email).toLowerCase()) || a.id === me;
+      return `
+      <tr${blocked ? ' style="opacity:.65"' : ''}>
         <td>${a.full_name}</td>
         <td>${a.email}</td>
         <td><span class="roleBadge ${a.role}">${a.role === 'counsellor' ? 'Counsellor' : 'Admin'}</span></td>
+        <td>${blocked ? '<b style="color:#B3261E">Blocked</b>' : 'Active'}</td>
         <td>${a.last_login ? new Date(a.last_login).toLocaleString() : 'never'}</td>
         <td>
           <button class="btn secondary" onclick='editAdmin(${JSON.stringify(a).replace(/'/g, "&#39;")})'>Edit</button>
-          <button class="btn secondary danger" onclick="deleteAdmin('${a.id}', '${a.full_name.replace(/'/g, "\\'")}')">Remove</button>
+          ${a.id === me ? '' : `<button class="btn secondary" onclick="resetStaffPw('${a.id}', '${a.full_name.replace(/'/g, "\\'")}')">Reset password</button>`}
+          ${prot ? '' : blocked ? `<button class="btn secondary" onclick="blockStaff('${a.id}', '${a.full_name.replace(/'/g, "\\'")}', false)">Unblock</button>` : `<button class="btn secondary danger" onclick="blockStaff('${a.id}', '${a.full_name.replace(/'/g, "\\'")}', true)">Block</button>`}
+          ${prot ? '' : `<button class="btn secondary danger" onclick="deleteAdmin('${a.id}', '${a.full_name.replace(/'/g, "\\'")}')">Remove</button>`}
         </td>
-      </tr>`).join('');
+      </tr>`; }).join('');
+    if (window.loadStaffProfiles) loadStaffProfiles('#staffProfilesRoot');
   } catch (e) { console.error(e); }
+}
+
+async function resetStaffPw(id, name) {
+  if (!confirm(`Reset the password for ${name}? A temporary password will be shown once. Give it to them and ask them to change it.`)) return;
+  try { const r = await api(`/admin/admins/${id}/reset-password`, { method: 'POST', body: '{}' });
+    prompt(`Temporary password for ${r.email} (copy it now; it is not shown again):`, r.tempPassword); } catch (e) { alert(e.message); }
+}
+async function blockStaff(id, name, block) {
+  if (!confirm(block ? `Block ${name}? They are logged out at once, and every lead they hold moves to Sahil for fresh allotment.` : `Unblock ${name}? Their login is restored. Their earlier leads stay with Sahil.`)) return;
+  try { const r = await api(`/admin/admins/${id}/${block ? 'block' : 'unblock'}`, { method: 'POST', body: '{}' });
+    alert(block ? `${name} is blocked. ${r.leadsMoved} lead(s) moved to Sahil.` : `${name} can log in again.`); loadAdmins(); } catch (e) { alert(e.message); }
 }
 
 function editAdmin(admin) {

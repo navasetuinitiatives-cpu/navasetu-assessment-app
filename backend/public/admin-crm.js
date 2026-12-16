@@ -55,7 +55,7 @@
 
     // header: sub-line, priority and the two shortcut buttons
     const top = document.createElement('div');
-    top.innerHTML = `<div class="muted" style="margin-top:.45rem">${[d.assignedName ? 'Assigned to ' + esc(d.assignedName) : '', d.createdAt ? 'Added ' + esc(when(d.createdAt)) : ''].filter(Boolean).join(' · ')}</div>
+    top.innerHTML = `<div class="muted" style="margin-top:.45rem">${[d.assignedName ? (d.selfAssigned ? 'Self-assigned to ' : 'Assigned to ') + esc(d.assignedName) : '', d.createdAt ? 'Added ' + esc(when(d.createdAt)) : ''].filter(Boolean).join(' · ')}</div>
       <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;margin-top:.6rem"><div><label style="margin-top:0">Priority</label><select id="xPr" style="width:auto"><option value="">Not set</option>${PRI.map(p => `<option ${d.priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
       <button class="btn secondary" id="xMsgB" style="margin:0">Message about this lead</button><button class="btn secondary" id="xApB" style="margin:0">Schedule appointment</button><span class="muted" id="xPrM"></span></div>`;
     hdr.appendChild(top);

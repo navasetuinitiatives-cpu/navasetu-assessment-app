@@ -185,8 +185,8 @@
     $$('.cdropen').forEach(b => b.onclick = () => openTeamRes(b.dataset.id));
   }
   window.loadToolbox = function () {
-    const tabs = [['search', 'Search'], ['links', 'Quick links'], ['res', 'All resources'], ['exams', 'Exam site checks']].concat(isAdmin() ? [['photos', 'Counsellor photos and mobiles']] : []);
-    return frame('toolboxRoot', tabs, st.tbTab, 'tbTab', { reload: window.loadToolbox, search: vToolSearch, links: vToolLinks, res: vToolRes, exams: vExamWatch, photos: vCounsellors });
+    const tabs = [['search', 'Search'], ['links', 'Quick links'], ['res', 'All resources']];
+    return frame('toolboxRoot', tabs, st.tbTab, 'tbTab', { reload: window.loadToolbox, search: vToolSearch, links: vToolLinks, res: vToolRes, });
   };
 
   /* ---------- live check of the official exam websites ---------- */
@@ -203,9 +203,10 @@
     $$('.ewOk').forEach(b => b.onclick = async () => { try { await A('/exam-watch/' + encodeURIComponent(b.closest('tr').dataset.id) + '/reviewed', { method: 'POST', body: '{}' }); vExamWatch(); } catch (e) { $('#ewMsg').textContent = e.message; } });
   }
 
-  async function vCounsellors() {
-    const d = await A('/counsellor-profiles');
-    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Counsellor photos</h2><p class="muted" style="margin:0 0 10px">A student sees the photo, name, title and mobile of the counsellor assigned to them (set in Student leads). With no photo they see the NavaSetu logo; with no counsellor assigned they see the NavaSetu team. NavaSetu's own numbers 8448835109 and 8556840001 always show as alternates.</p>
+  window.loadStaffProfiles = sel => vCounsellors(sel);
+  async function vCounsellors(sel) {
+    const root = $(sel), d = await A('/counsellor-profiles');
+    root.innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Counsellor photos</h2><p class="muted" style="margin:0 0 10px">A student sees the photo, name, title and mobile of the counsellor assigned to them (set in Student leads). With no photo they see the NavaSetu logo; with no counsellor assigned they see the NavaSetu team. NavaSetu's own numbers 8448835109 and 8556840001 always show as alternates.</p>
       <div class="scroll"><table><thead><tr><th>Photo</th><th>Name</th><th>Title shown to students</th><th>Mobile and WhatsApp</th><th></th></tr></thead><tbody>
       ${d.staff.map(u => `<tr data-id="${u.id}"><td><div style="width:56px;height:56px;border-radius:50%;overflow:hidden;background:#ece7d3;border:2px solid #D4AF37">${u.photo ? `<img class="cdph" src="${esc(u.photo)}" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted" style="display:block;text-align:center;padding-top:18px;font-size:.7rem">none</span>'}</div></td>
         <td><b>${esc(u.name)}</b><div class="muted">${esc(u.email)}</div></td>
@@ -213,8 +214,8 @@
         <td><input class="cdph2" value="${esc(u.phone || '')}" placeholder="10-digit mobile" inputmode="numeric" maxlength="14" style="width:140px"></td>
         <td><input type="file" class="cdfile" accept="image/*" style="width:190px"> <button class="btn cdsv" style="margin:0;padding:.3rem .8rem">Save</button> ${u.photo ? '<button class="btn secondary cdrm" style="margin:0;padding:.3rem .8rem">Remove photo</button>' : ''}<div class="err cdmsg"></div></td></tr>`).join('')}
       </tbody></table></div></div>`;
-    $$('#cdBody tr[data-id]').forEach(tr => {
-      const id = tr.dataset.id, msg = tr.querySelector('.cdmsg'), put = async body => { try { await A('/counsellor-profiles/' + id, { method: 'PUT', body: JSON.stringify(body) }); vCounsellors(); } catch (e) { msg.textContent = e.message; } };
+    root.querySelectorAll('tr[data-id]').forEach(tr => {
+      const id = tr.dataset.id, msg = tr.querySelector('.cdmsg'), put = async body => { try { await A('/counsellor-profiles/' + id, { method: 'PUT', body: JSON.stringify(body) }); vCounsellors(sel); } catch (e) { msg.textContent = e.message; } };
       tr.querySelector('.cdsv').onclick = async () => { const f = tr.querySelector('.cdfile').files[0], title = tr.querySelector('.cdttl').value, phone = tr.querySelector('.cdph2').value; try { if (f) { const ph = await shrink(f); if (!ph) return; put({ title, phone, photo: ph }); } else put({ title, phone }); } catch (e) { msg.textContent = e.message; } };
       const rm = tr.querySelector('.cdrm'); if (rm) rm.onclick = () => put({ title: tr.querySelector('.cdttl').value, phone: tr.querySelector('.cdph2').value, photo: '' });
     });
