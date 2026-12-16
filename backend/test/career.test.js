@@ -173,6 +173,32 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   ok((await call('GET', '/career/me', null, SH)).j.counsellor === null, 'unassigned student gets no counsellor (dashboard shows the default)');
   const lead = (await call('GET', '/career/admin/leads?q=Photo', null, TA)).j.leads[0];
   const staff = (await call('GET', '/career/admin/counsellor-profiles', null, TA)).j.staff; const cid = staff.find(x => x.role === 'counsellor').id;
+  { // Toolbox search
+    const q1 = (await call('GET', '/career/admin/toolbox/search?q=' + encodeURIComponent('NPAT dates 2027'), null, TC)).j;
+    ok(q1.results.some(r => r.type === 'Guide' && /15 Feb 2027/.test(r.snippet)) && q1.results.some(r => r.type === 'Exam' && r.link), 'counsellor search finds the NPAT 2027 dates and the exam link');
+    ok((await call('GET', '/career/admin/toolbox/search?q=marketing%20BBA', null, TC)).j.results.some(r => r.type === 'Career'), 'search finds careers');
+    ok((await call('GET', '/career/admin/toolbox/search?q=x', null, TC)).j.results.length === 0, 'one letter returns nothing');
+    ok((await call('GET', '/career/admin/toolbox/search?q=npat')).s === 401, 'students and visitors cannot search');
+  }
+  { // live check of official exam sites
+    const W = await import('../src/utils/examWatch.js');
+    let page = '<body>Apply by 15 Feb 2027</body>';
+    const fk = async () => ({ status: 200, html: page });
+    await W.runWatch(pool, fk);
+    const r1 = (await call('GET', '/career/admin/exam-watch', null, TC)).j;
+    ok(r1.rows.length >= 30 && r1.rows.every(r => r.reviewStatus === 'ok' && r.ok), 'first check records a baseline, nothing flagged');
+    ok((await call('GET', '/career/exam-watch/public')).j.review.length === 0, 'students see no flags yet');
+    page = '<body>Apply by 20 Feb 2027</body>';
+    const r2 = await W.runWatch(pool, fk);
+    ok(r2.changed >= 30, 'changed dates are detected');
+    const pub = (await call('GET', '/career/exam-watch/public')).j;
+    ok(pub.review.includes('npat') && !JSON.stringify(pub).includes('2027'), 'public list carries only exam ids');
+    ok((await call('POST', '/career/admin/exam-watch/run', {}, TC)).s === 403, 'only an admin starts a check');
+    ok((await call('POST', '/career/admin/exam-watch/npat/reviewed', {}, TC)).j.ok && !(await call('GET', '/career/exam-watch/public')).j.review.includes('npat'), 'staff confirm a reviewed exam');
+    await W.runWatch(pool, async () => { throw new Error('down'); });
+    ok((await call('GET', '/career/exam-watch/public')).j.unreachable.includes('cuet'), 'unreachable sites are listed');
+    ok((await call('GET', '/career/admin/exam-watch', null, TA)).j.rows.find(r => r.id === 'cuet').dates.includes('feb 2027'), 'last known dates are kept when a site is down');
+  }
   ok((await call('PUT', '/career/admin/counsellor-profiles/' + cid, { title: 'Senior Counsellor', photo: 'data:image/jpeg;base64,/9j/4AAQ' }, TA)).j.ok, 'admin sets counsellor title and photo');
   ok((await call('PUT', '/career/admin/counsellor-profiles/' + cid, { title: 'x', photo: 'javascript:alert(1)' }, TA)).s === 400, 'non-image photo refused');
   ok((await call('PUT', '/career/admin/counsellor-profiles/' + cid, { title: 'x' }, TC2)).s === 403, 'counsellor cannot edit profiles');

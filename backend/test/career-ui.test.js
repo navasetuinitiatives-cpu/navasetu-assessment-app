@@ -90,6 +90,8 @@ const adminFlow = async (tok, isAdm) => {
     ok(![...ad.querySelectorAll('#cdRoot [data-cdt]')].some(b => /lead/i.test(b.textContent)) && !ad.getElementById('cdadd'), 'counsellor has no school-leads tab and cannot add schools');
     ad.getElementById('navReports').click(); await wait(900); ok(ad.getElementById('reportsRoot').textContent.includes('Reports to review'), 'counsellor sees Reports on the main panel');
     ad.getElementById('navLibrary').click(); await wait(900); ok(ad.querySelectorAll('#libraryRoot [data-cdt]').length === 0 && !ad.getElementById('cdrsv') && ad.getElementById('libraryRoot').textContent.includes('counsellors only'), 'counsellor only sees team resources and cannot upload');
+    ad.getElementById('navToolbox').click(); await wait(700); ok(ad.querySelectorAll('#toolboxRoot [data-cdt]').length === 3 && ad.getElementById('tbQ'), 'counsellor has a Toolbox with search and three tabs');
+    ad.querySelector('#toolboxRoot [data-cdt="links"]').click(); await wait(500); { const t = ad.getElementById('toolboxRoot').textContent; ok(t.includes('Career library') && t.includes('Career boosters') && t.includes('India online admissions') && t.includes('NMIMS NPAT 2027') === false && t.includes('Symbiosis SET'), 'Toolbox links: career library, boosters, India admissions and every exam'); }
   }
   // new admin panel: home blobs and the master sheet
   await wait(300); const home = ad.getElementById('homeRoot').textContent;
