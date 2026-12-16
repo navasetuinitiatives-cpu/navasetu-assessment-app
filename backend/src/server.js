@@ -16,6 +16,7 @@ import adminRoutes from './routes/admin.js';
 import settingsRoutes from './routes/settings.js';
 import ssbRoutes from './routes/ssb.js';
 import { createCareerRouter } from './routes/career.js';
+import { runWatch } from './utils/examWatch.js';
 import { createMasterRouter } from './routes/master.js';
 import { createChatRouter } from './routes/chat.js';
 import { createOpsRouter } from './routes/ops.js';
@@ -154,6 +155,11 @@ app.listen(PORT, () => {
   if (process.env.NODE_ENV !== 'test') {
     setTimeout(() => backfillStudentCodes(pool).then(() => backfillSchoolPlans(pool)).catch(e => console.error('backfill:', e.message)), 5000);
     // Automatic clean-up, once a day: students on hold for 2 months lose their answers and login (contact details and payments stay); idle accounts go dormant
+    // Live check of the official exam websites, once a day (set EXAM_WATCH_OFF to stop it)
+    if (!process.env.EXAM_WATCH_OFF) {
+      const wtick = () => runWatch(pool).then(r => { if (!r.skipped) console.log(`Exam watch: ${r.checked} checked, ${r.unreachable} unreachable, ${r.changed} changed`); }).catch(e => console.error('exam-watch:', e.message));
+      setTimeout(wtick, 240000); setInterval(wtick, 24 * 3600e3);
+    }
     if (!process.env.RETENTION_OFF) {
       const tick = () => runRetention(pool).then(r => { if (r.purged.length || r.archived.length) console.log(`Retention: ${r.purged.length} cleared, ${r.archived.length} dormant`); }).catch(e => console.error('retention:', e.message));
       setTimeout(tick, 120000); setInterval(tick, 24 * 3600e3);

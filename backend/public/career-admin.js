@@ -145,6 +145,64 @@
     };
   }
 
+  /* ---------- Toolbox: search, quick links, every resource, exam site checks ---------- */
+  const LK = 'https://navasetu.edumilestones.com';
+  const TB_LINKS = [
+    ['Career library', 'Facts on 1000+ careers: salary, growth, eligibility, pathways. The same library students see.', LK + '/global-career-library/'],
+    ['Career boosters', 'Courses, skills and certifications students can add to a career plan.', LK + '/career-boosters/'],
+    ['India online admissions', 'One platform for college applications in India.', LK + '/login/global-admissions/'],
+    ['Study abroad', 'Applications and country guides for 22+ countries.', LK + '/abroad-studies/'],
+    ['Overseas MBBS', 'Overseas medical programmes (new).', 'https://careertest.edumilestones.com/overseas-mbbs/?channel_id=NDk3Mg=='],
+    ['Book a counselling session', 'Dr Vibhuti Jasrotia\'s booking page.', LK + '/career-counsellor/Dr-Vibhuti-Jasrotia'],
+    ['NavaSetu website', 'Programmes, contact and news.', 'https://www.navasetu.online']
+  ];
+  const OFFICIAL = [['NTA exams (CUET, JEE Main, NEET, JIPMAT)', 'https://nta.ac.in/'], ['UPSC active examinations', 'https://www.upsc.gov.in/active-examinations/'], ['NIRF India Rankings', 'https://www.nirfindia.org/'], ['Consortium of NLUs (CLAT)', 'https://consortiumofnlus.ac.in'], ['NMIMS NPAT', 'https://npat.nmims.edu'], ['IIM Indore (IPMAT)', 'https://iimidr.ac.in'], ['IIM Rohtak (IPMAT)', 'https://www.iimrohtak.ac.in'], ['Symbiosis SET', 'https://www.set-test.org']];
+  const kindTag = t => `<span class="tag ${/Exam|Guide/.test(t) ? 'approved' : /resource/i.test(t) ? 'pending' : 'open'}">${esc(t)}</span>`;
+  async function vToolSearch() {
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Search NavaSetu material</h2><p class="muted" style="margin:0 0 10px">Ask in plain words, for example "entrance exams for BBA marketing", "NPAT 2027 dates" or "colleges that accept CLAT besides NLUs". It searches the NavaSetu guides, the exam list with official links, careers and Career Library facts, resources and EduWatch. It finds and quotes; it does not write answers. Uploaded files are searched by title and note only.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="tbQ" maxlength="120" style="flex:1;min-width:220px" placeholder="What do you want to find?" autofocus><button class="btn" id="tbGo" style="margin:0">Search</button></div><div id="tbOut" style="margin-top:12px"></div></div>`;
+    const go = async () => {
+      const q = $('#tbQ').value.trim(), out = $('#tbOut'); if (q.length < 2) { out.innerHTML = '<p class="muted">Type at least two letters.</p>'; return; }
+      out.innerHTML = '<p class="muted">Searching...</p>';
+      try {
+        const d = await A('/toolbox/search?q=' + encodeURIComponent(q));
+        out.innerHTML = d.results.length ? d.results.map(r => `<div style="padding:10px 0;border-bottom:1px solid #e6e9f5">${kindTag(r.type)} <b>${esc(r.title)}</b><div style="font-size:.88rem;margin-top:3px;white-space:pre-line">${esc(r.snippet)}</div>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener" style="font-size:.84rem">${esc(r.linkText || 'Open')}</a>` : ''}${r.resourceId ? `<button class="btn secondary tbOpen" data-id="${r.resourceId}" style="margin:4px 0 0;padding:.2rem .6rem">Open file</button>` : ''}</div>`).join('')
+          : '<p class="muted">Nothing found in NavaSetu material. Try other words, or check the Career library and official sites in Quick links.</p>';
+        $$('.tbOpen').forEach(b => b.onclick = () => openTeamRes(b.dataset.id));
+      } catch (e) { out.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
+    };
+    $('#tbGo').onclick = go; $('#tbQ').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  async function vToolLinks() {
+    const ex = window.NSEXAMS ? NSEXAMS.all : [];
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 8px">Quick links</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">${TB_LINKS.map(([n, d, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" style="display:block;text-decoration:none;border:1px solid #dde1f3;border-radius:10px;padding:12px;color:inherit;background:#fff"><b style="color:#1F2F5C">${esc(n)}</b><div class="muted" style="font-size:.84rem;margin-top:3px">${esc(d)}</div></a>`).join('')}</div></div>
+      <div class="card"><h2 style="margin:0 0 8px">Official exam and ranking sites</h2><p class="muted" style="margin:0 0 6px">Always confirm dates here before telling a family.</p><div style="display:flex;flex-wrap:wrap;gap:8px">${OFFICIAL.map(([n, u]) => `<a class="btn secondary" href="${esc(u)}" target="_blank" rel="noopener" style="margin:0;text-decoration:none">${esc(n)}</a>`).join('')}</div></div>
+      ${ex.length ? `<div class="card"><h2 style="margin:0 0 8px">Every exam in the app</h2><div class="scroll"><table><thead><tr><th>Exam</th><th>When</th><th>Streams</th><th></th></tr></thead><tbody>${ex.map(x => `<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.w)}</td><td>${esc(NSEXAMS.needs(x))}</td><td><a href="${esc(x.u)}" target="_blank" rel="noopener">Official site</a></td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
+  }
+  async function vToolRes() {
+    const d = await A('/resources'), kb = r => Math.max(1, Math.round(r.size / 1024));
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">All resources</h2><p class="muted" style="margin:0 0 8px">Everything students can open, plus the counsellor-only files. Open a file to view or forward it. ${isAdmin() ? 'Upload or remove files under EduWatch and Resources.' : ''}</p><div class="scroll"><table><thead><tr><th>Added</th><th>Title</th><th>For</th><th>Size</th><th></th></tr></thead><tbody>${d.resources.map(r => `<tr><td>${fmtD(r.at)}</td><td><b>${esc(r.title)}</b>${r.description ? `<div class="muted">${esc(r.description)}</div>` : ''}</td><td>${(r.audience || 'all') === 'team' ? '<span class="tag pending">Counsellors only</span>' : '<span class="tag approved">Students and counsellors</span>'}</td><td>${kb(r)} KB</td><td><button class="btn secondary cdropen" data-id="${r.id}" style="margin:0;padding:.25rem .6rem">Open</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No resources yet.</td></tr>'}</tbody></table></div></div>`;
+    $$('.cdropen').forEach(b => b.onclick = () => openTeamRes(b.dataset.id));
+  }
+  window.loadToolbox = function () {
+    const tabs = [['search', 'Search'], ['links', 'Quick links'], ['res', 'All resources'], ['exams', 'Exam site checks']].concat(isAdmin() ? [['photos', 'Counsellor photos and mobiles']] : []);
+    return frame('toolboxRoot', tabs, st.tbTab, 'tbTab', { reload: window.loadToolbox, search: vToolSearch, links: vToolLinks, res: vToolRes, exams: vExamWatch, photos: vCounsellors });
+  };
+
+  /* ---------- live check of the official exam websites ---------- */
+  async function vExamWatch() {
+    const d = await A('/exam-watch'), rows = d.rows, bad = rows.filter(r => r.reviewStatus === 'review'), down = rows.filter(r => !r.ok);
+    const when = x => x ? new Date(x).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'not yet';
+    $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Exam site checks</h2><p class="muted" style="margin:0 0 10px">Once a day the app opens the official page of every exam it shows students and notes the dates printed there. If those dates change, the exam is marked <b>Review</b> and students see "check the official site" beside it until you confirm. The app cannot read the notice for you: open the page, update the dates in the app if they changed, then press Confirmed. Pages that block automatic visits show "Could not open": check those by hand.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b>${rows.length}</b> exams watched · <b style="color:#9F1239">${bad.length}</b> to review · <b style="color:#92400E">${down.length}</b> could not be opened ${isAdmin() ? '<button class="btn" id="ewRun">' + (d.running ? 'Checking now...' : 'Check now') + '</button>' : ''}<span class="cdmsg muted" id="ewMsg"></span></div>
+      <div class="scroll"><table><thead><tr><th>Exam</th><th>Status</th><th>Dates printed on the page</th><th>Last checked</th><th></th></tr></thead><tbody>${rows.map(r => `<tr data-id="${esc(r.id)}"><td><b>${esc(r.name)}</b><br><a href="${esc(r.url)}" target="_blank" rel="noopener">Open official page</a></td>
+        <td>${r.reviewStatus === 'review' ? '<span class="tag closed">Review: dates changed ' + esc(when(r.changedAt)) + '</span>' : r.ok ? '<span class="tag approved">Opened</span>' : '<span class="tag pending">Could not open</span>'}${r.note ? '<div class="muted" style="font-size:.78rem">' + esc(r.note) + '</div>' : ''}${r.reviewedBy ? '<div class="muted" style="font-size:.78rem">Confirmed by ' + esc(r.reviewedBy) + '</div>' : ''}</td>
+        <td style="max-width:320px;font-size:.82rem">${esc(r.dates || 'no dates found on the page')}${r.maxYear ? '<div class="muted">Latest year on page: ' + r.maxYear + '</div>' : ''}</td><td>${esc(when(r.checkedAt))}</td>
+        <td>${r.reviewStatus === 'review' ? '<button class="btn secondary ewOk">Confirmed</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No check has run yet. An admin can press Check now.</td></tr>'}</tbody></table></div></div>`;
+    const run = $('#ewRun'); if (run) run.onclick = async () => { run.disabled = true; $('#ewMsg').textContent = 'Started. This takes a minute or two. Reopen this tab to see the result.'; try { await A('/exam-watch/run', { method: 'POST', body: '{}' }); } catch (e) { $('#ewMsg').textContent = e.message; } };
+    $$('.ewOk').forEach(b => b.onclick = async () => { try { await A('/exam-watch/' + encodeURIComponent(b.closest('tr').dataset.id) + '/reviewed', { method: 'POST', body: '{}' }); vExamWatch(); } catch (e) { $('#ewMsg').textContent = e.message; } });
+  }
+
   async function vCounsellors() {
     const d = await A('/counsellor-profiles');
     $('#cdBody').innerHTML = `<div class="card"><h2 style="margin:0 0 4px">Counsellor photos</h2><p class="muted" style="margin:0 0 10px">A student sees the photo, name, title and mobile of the counsellor assigned to them (set in Student leads). With no photo they see the NavaSetu logo; with no counsellor assigned they see the NavaSetu team. NavaSetu's own numbers 8448835109 and 8556840001 always show as alternates.</p>

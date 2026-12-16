@@ -435,3 +435,10 @@ CREATE INDEX IF NOT EXISTS idx_chat_part_user ON chat_participants (user_id);
 -- Client IDs issued from a lead for the assessment dashboard (linking to the dashboard comes later)
 CREATE TABLE IF NOT EXISTS lead_assessment_ids (id SERIAL PRIMARY KEY, lead_key TEXT NOT NULL, client_id TEXT NOT NULL UNIQUE, stage_code TEXT NOT NULL, stage_label TEXT, status TEXT NOT NULL DEFAULT 'ID issued', issued_by_name TEXT, created_at TIMESTAMP DEFAULT now());
 CREATE INDEX IF NOT EXISTS idx_lead_assess_key ON lead_assessment_ids (lead_key);
+
+-- Live check of official exam websites (see src/utils/examWatch.js)
+CREATE TABLE IF NOT EXISTS exam_watch (
+  exam_id TEXT PRIMARY KEY, name TEXT, url TEXT, status INTEGER, ok BOOLEAN DEFAULT false, title TEXT,
+  text_hash TEXT, date_sig TEXT, dates TEXT, max_year INTEGER, checked_at TIMESTAMP, changed_at TIMESTAMP,
+  review_status TEXT NOT NULL DEFAULT 'ok', reviewed_at TIMESTAMP, reviewed_by TEXT, note TEXT
+);

@@ -83,7 +83,7 @@
   nav button:hover { background:var(--nt,#f1f5f9); color:var(--ink); }
   nav button.active { background:var(--nt,#f1f5f9); border-bottom-color:var(--nc,var(--gold)); color:var(--ink); }
   #navHome,nav button:nth-child(1){--nc:#6FA8EE;--nt:#E6F1FF} #navLeads{--nc:#9C8AE8;--nt:#EEE9FF} #navSchools{--nc:#52BE92;--nt:#E3F7EE} #navCareer{--nc:#F2A65E;--nt:#FFF0E0}
-  #navCalendar{--nc:#E67FA0;--nt:#FFE8EF} #navCodes{--nc:#D9822B;--nt:#FFF0E0} #navReports{--nc:#C0503A;--nt:#FDEBE6} #navLibrary{--nc:#4F7F2F;--nt:#EAF4E2} #navTemplates{--nc:#2E8B77;--nt:#E2F4F0} #navOrders{--nc:#DDB63F;--nt:#FFF7D9} #navStaff{--nc:#4DB6C4;--nt:#E0F5F8} nav button:last-child{--nc:#9A93C0;--nt:#EFEDF7}
+  #navCalendar{--nc:#E67FA0;--nt:#FFE8EF} #navCodes{--nc:#D9822B;--nt:#FFF0E0} #navReports{--nc:#C0503A;--nt:#FDEBE6} #navToolbox{--nc:#1F2F5C;--nt:#E8EEF9} #navLibrary{--nc:#4F7F2F;--nt:#EAF4E2} #navTemplates{--nc:#2E8B77;--nt:#E2F4F0} #navOrders{--nc:#DDB63F;--nt:#FFF7D9} #navStaff{--nc:#4DB6C4;--nt:#E0F5F8} nav button:last-child{--nc:#9A93C0;--nt:#EFEDF7}
   section.active { border-radius:16px; padding:1rem; background:var(--tint,transparent); }
   #tab-home{--tint:#EAF3FF;--accent:#6FA8EE} #tab-leads{--tint:#F1EDFF;--accent:#9C8AE8} #tab-schools{--tint:#E8F8F1;--accent:#52BE92} #tab-career{--tint:#FFF4E8;--accent:#F2A65E}
   #tab-calendar{--tint:#FFEDF2;--accent:#E67FA0} #tab-codes{--tint:#FFF4E8;--accent:#D9822B} #tab-reports{--tint:#FDEFEB;--accent:#C0503A} #tab-library{--tint:#EEF6E8;--accent:#4F7F2F} #tab-templates{--tint:#E8F6F3;--accent:#2E8B77} #tab-orders{--tint:#FFF9E0;--accent:#DDB63F} #tab-admins{--tint:#E6F7F9;--accent:#4DB6C4} #tab-settings{--tint:#F2F0F9;--accent:#9A93C0}
@@ -154,6 +154,7 @@
     <button id="navSchools" onclick="showTab('schools')">Teacher Wellness B2B</button>
     <button id="navCalendar" onclick="showTab('calendar')">Calendar</button>
     <button id="navLibrary" onclick="showTab('library')">EduWatch &amp; Resources</button>
+    <button id="navToolbox" onclick="showTab('toolbox')">Toolbox</button>
     <button id="navTemplates" onclick="showTab('templates')">Templates</button>
     <button id="navAccounts" onclick="showTab('accounts')">Accounts</button>
     <button id="navStaff" onclick="showTab('admins')">Staff</button>
@@ -294,6 +295,7 @@
     <section id="tab-codes"><div id="codesRoot"></div></section>
     <section id="tab-reports"><div id="reportsRoot"></div></section>
     <section id="tab-library"><div id="libraryRoot"></div></section>
+    <section id="tab-toolbox"><div id="toolboxRoot"></div></section>
     <section id="tab-accounts"><div id="accountsRoot"></div></section>
     <section id="tab-templates"><div id="templatesRoot"></div></section>
 
@@ -434,6 +436,7 @@
 </div>
 
 <script src="/career-engine.js"></script>
+<script src="/exam-guide.js"></script>
 <script src="/detailed-view.js"></script>
 <script src="/career-admin.js"></script>
 <script src="/admin-home.js"></script>
@@ -573,6 +576,7 @@ function showTab(name) {
   if (name === 'codes') loadCodes();
   if (name === 'reports') loadReports();
   if (name === 'library') loadLibrary();
+  if (name === 'toolbox' && window.loadToolbox) loadToolbox();
   if (name === 'accounts' && window.loadAccounts) loadAccounts();
   if (name === 'templates' && window.NSOps) NSOps.loadTemplates();
   if (name === 'orders') loadOrders();

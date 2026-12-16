@@ -192,7 +192,7 @@ function bookWire(){const D=S.data,I=sessInfo(D.plan),nx=I.next;if(!nx||!documen
  app.querySelectorAll('[data-sd]').forEach(i=>i.onchange=()=>{S.slots[i.dataset.sd].d=i.value;upd()});app.querySelectorAll('[data-st]').forEach(i=>i.onchange=()=>{S.slots[i.dataset.st].t=i.value;upd()});upd()}
 
 /* ---------- career analysis ---------- */
-const exRow=(x,showNeed)=>`<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>${esc(x.n)}</b>${showNeed?` <span class="tag" style="background:var(--soft);color:var(--navy)">${esc(NSEXAMS.needs(x))}</span>`:''}<div style="font-size:.84rem">${esc(x.w)}</div><div class="mute" style="font-size:.82rem">${esc(x.t)} <a href="${esc(x.u)}" target="_blank" rel="noopener">Official website</a></div></div>`;
+const exRow=(x,showNeed)=>`<div data-ex="${esc(x.id||'')}" style="padding:9px 0;border-bottom:1px solid var(--line)"><b>${esc(x.n)}</b><span class="nswatch"></span>${showNeed?` <span class="tag" style="background:var(--soft);color:var(--navy)">${esc(NSEXAMS.needs(x))}</span>`:''}<div style="font-size:.84rem">${esc(x.w)}</div><div class="mute" style="font-size:.82rem">${esc(x.t)} <a href="${esc(x.u)}" target="_blank" rel="noopener">Official website</a></div></div>`;
 const EXNOTE='<div class="ins" style="margin-top:12px"><b>Please check the official website of each exam</b> before you apply. Dates, eligibility and exam patterns change every year.</div>';
 function viewExams(R){if(R.band!=='1112'||!window.NSROUTES)return'';return NSROUTES.studentBlock(vis(R).slice(0,5),R.stream,EXNOTE)}
 const vis=R=>(R.band==='1112'?R.paths.filter(p=>p.scenario!=='Not open'):R.paths);

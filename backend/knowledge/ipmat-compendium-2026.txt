@@ -1,0 +1,1274 @@
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        Contents. What’s Inside This Guide
+        This guide is designed to answer two different questions: Should I pursue IPM? and, if yes, How do I prepare and apply?
+
+          • 1. Is IPM genuinely the right career route?
+
+          • 2. What is the Integrated Programme in Management?
+
+          • 3. The four major IIM routes covered in this guide
+
+          • 4. IIM Indore: 2026-31 admission framework
+
+          • 5. IIM Rohtak: 2026-31 admission framework
+
+          • 6. IIM Jammu: 2026-31 admission framework
+
+          • 7. IIM Bodh Gaya: 2026-31 admission framework
+
+          • 8. One-page comparison: Indore vs Rohtak vs Jammu vs Bodh Gaya
+
+          • 9. What the entrance tests actually demand
+
+          • 10. Preparation roadmap: Class XI to examination
+
+          • 11. Mock tests, time management and exam strategy
+
+          • 12. Parents’ guide: IPM vs other undergraduate routes
+
+          • 13. Career pathways after IPM
+
+          • 14. Common misconceptions
+
+          • 15. Student readiness checklist
+
+          • Appendix A. IPMAT Indore preparation syllabus
+
+          • Appendix B. IPMAT Rohtak preparation syllabus
+
+          • Appendix C. JIPMAT official framework + topic-level preparation syllabus
+
+          • Appendix D. Official sources and verification note
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                  2
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        1. Is IPM Genuinely the Right Career Route?
+        IPM should begin with career fit, not exam preparation. A student who likes business, economics, leadership, communication,
+        problem solving and organisational decision-making may find the route attractive. A student who is deeply drawn to engineering,
+        medicine, pure sciences or another specialist discipline may be better served by a different undergraduate pathway.
+
+        Three dimensions of career fit
+         Dimension                           What to explore                                                        Early indicators
+
+         Aptitude                            Quantitative reasoning, verbal ability, logical analysis, structured   Enjoys aptitude problems, data, arguments and analytical
+                                             problem solving                                                        tasks
+
+         Interest                            Business, economics, management, entrepreneurship, leadership          Curious about how companies, markets and organisations
+                                                                                                                    work
+
+         Personality                         Communication, teamwork, ambiguity tolerance, initiative,              Comfortable presenting, discussing ideas and taking
+                                             decision-making                                                        responsibility
+
+
+           A useful test
+           Before committing to IPM preparation, spend two weeks reading business and economic news, solving sample aptitude
+           questions and watching or attending a management-related activity. Notice whether curiosity grows or fades.
+
+        What this really means: an IIM brand is valuable, but it should not become the reason for choosing management. The better
+        decision is one where the student’s interests, abilities and long-term direction point toward the same field.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                               3
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        2. What Is the Integrated Programme in Management?
+        The Integrated Programme in Management is a five-year management pathway designed for students entering after Class 12.
+        Instead of completing a separate bachelor’s degree and then applying for an MBA, the student enters an integrated programme
+        that combines foundational and advanced management education.
+
+        Traditional route
+        Class 12 → Bachelor’s degree → CAT/other MBA entrance → MBA → management career
+
+        IPM route
+        Class 12 → IPMAT/JIPMAT → Five-year integrated management programme → management career
+
+        What students should understand
+          • IPM is not simply a shortcut to an IIM. It is an early commitment to management education.
+
+          • Different IIMs use different entrance tests, eligibility rules and selection formulas.
+
+          • Some routes include a Personal Interview; JIPMAT-based IIM Jammu and IIM Bodh Gaya routes do not use a PI in the 2026
+            framework.
+
+          • Students should compare the programme, academic requirements, selection process and their own career fit before applying.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                        4
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        3. The Four Major IIM Routes Covered Here
+        For the 2026 admission cycle reviewed for this guide, the four routes are:
+
+         Institute                        Entrance               PI?   2026 intake / scale   Core selection idea
+
+         IIM Indore                       IPMAT Indore           Yes   150 domestic seats    Aptitude Test 65% + PI 35%
+
+         IIM Rohtak                       IPMAT Rohtak           Yes   198 seats             IPMAT 55% + X 10% + XII 20% + PI 15%
+
+         IIM Jammu                        JIPMAT                 No    ~140                  JIPMAT percentile 70% + X 15% + XII 15%
+
+         IIM Bodh Gaya                    JIPMAT                 No    ~120                  JIPMAT-based merit after sectional eligibility
+
+
+           Do not treat these as one common exam
+           IPMAT Indore, IPMAT Rohtak and JIPMAT differ in structure, timing, question mix, selection weightage and post-exam
+           process. Preparing for one does not automatically mean preparing optimally for all four.
+
+        Strategy if a student wants to keep all four options open: build strong Quantitative Aptitude + Verbal Ability/Reading
+        Comprehension + Logical Reasoning + Data Interpretation, then add institute-specific practice.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                              5
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        4. IIM Indore: 2026-31 Admission Framework
+        Eligibility: For the 2026 domestic policy, candidates must have passed Class XII in 2024/2025 or be appearing in 2026, and must
+        have passed Class X. The policy specifies age criteria but does not prescribe a minimum Class X/XII percentage in the eligibility
+        clause.
+
+        Entrance test structure
+         Section                                           Time      2026 structure                       Marking
+
+         Quantitative Ability – MCQ                        40 min    30 MCQs                              +4 / -1
+
+         Quantitative Ability – Short Answer               40 min    15 questions                         +4 / no negative
+
+         Verbal Ability                                    40 min    45 MCQs                              +4 / -1
+
+         Total                                             120 min   90 questions                         Sectional timing applies
+
+
+        Final selection
+         Component                                                                                 Weight
+
+         Aptitude Test                                                                             65%
+
+         Personal Interview                                                                        35%
+
+         Total                                                                                     100%
+
+        Within the Aptitude Test: QA-MCQ 25%, QA-Short Answer 25%, Verbal Ability 50%. The institute also applies sectional screening
+        before the PI stage.
+
+        Preparation implication: do not ignore Verbal Ability. It carries half the weight of the Aptitude Test component in the current
+        framework.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                            6
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        5. IIM Rohtak: 2026-31 Admission Framework
+        Eligibility: The 2026 policy requires 60% in Class X and 60% in Class XII for General candidates; 55% for SC/ST/DAP. The age
+        ceiling is 20 years as on 30 June 2026, with the specified relaxation for SC/ST.
+
+        Entrance test
+         Section                                                 Questions   Time                Marking
+
+         Quantitative Ability                                    40          120 min combined    +4 / -1
+
+         Logical Reasoning                                       40          120 min combined    +4 / -1
+
+         Verbal Ability                                          40          120 min combined    +4 / -1
+
+         Total                                                   120         120 min             +4 / -1
+
+
+        Final selection
+         Component                                                                               Weight
+
+         IPMAT score                                                                             55%
+
+         Class X                                                                                 10%
+
+         Class XII                                                                               20%
+
+         Personal Interview                                                                      15%
+
+         Total                                                                                   100%
+
+
+           Important
+           IIM Rohtak’s 2026 prospectus also provides an option for candidates interested in its Integrated Programme in Law route,
+           which has an additional legal-reasoning component. That is separate from the normal IPM examination.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                       7
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        6. IIM Jammu: 2026-31 Admission Framework
+        Entrance: JIPMAT 2026 conducted by NTA for IIM Jammu and IIM Bodh Gaya.
+
+        Eligibility: The 2026 policy accepts Class XII passed in 2024/2025 or appearing in 2026. It requires 60% in Class X and XII, with
+        the stated relaxation to 55% for SC/ST/PwD.
+
+        Final merit formula
+         Component                                                                                  Weight
+
+         JIPMAT percentile                                                                          70%
+
+         Class X marks                                                                              15%
+
+         Class XII marks                                                                            15%
+
+         Total                                                                                      100%
+
+        No Personal Interview is used in the 2026 admission framework.
+
+        Sectional eligibility: the current policy lists category-wise sectional percentile cut-offs. For General candidates, the published
+        threshold is 50 percentile in each of QA, DILR and VARC; lower thresholds apply to reserved categories.
+
+           Why this matters
+           A student can have a respectable overall JIPMAT performance and still need to pay attention to each section. The exam
+           should be prepared as three linked competencies, not as one aggregate score.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                             8
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        7. IIM Bodh Gaya: 2026-31 Admission Framework
+        Entrance: JIPMAT 2026. The official policy states that admission is through JIPMAT conducted by NTA on behalf of IIM Bodh
+        Gaya and IIM Jammu.
+
+        Eligibility: The 2026 policy specifies 60% in Class X and XII, with the stated 55% relaxation for SC/ST/PwD/Transgender
+        candidates. It also specifies the relevant Class X/Class XII passing-year windows.
+
+        Merit eligibility
+         Stage                                             Current 2026 framework
+
+         Sectional eligibility                             Candidates scoring at least the applicable category-wise sectional percentile threshold become eligible for the merit
+                                                           list.
+
+         Published baseline                                The policy uses 30 percentile as the category-wise sectional threshold for merit-list eligibility.
+
+         Intake                                            Around 120 students
+
+         Gender-diversity provision                        70% of seats are gender-neutral; the remaining 30% may remain gender-neutral or include supernumerary girls
+                                                           seats depending on the candidate pool.
+
+        No Personal Interview is part of the JIPMAT-based 2026 route described in the policy.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                                   9
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        8. One-Page Comparison: The Four Routes
+         Factor                          IIM Indore                  IIM Rohtak                      IIM Jammu                   IIM Bodh Gaya
+
+         Entrance                        IPMAT                       IPMAT                           JIPMAT                      JIPMAT
+
+         PI                              Yes                         Yes                             No                          No
+
+         X/XII minimum                   No minimum stated in 2026   60% / 60%                       60% / 60%                   60% / 60%
+                                         eligibility clause
+
+         Main merit formula              AT 65 + PI 35               IPMAT 55 + X 10 + XII 20 + PI   JIPMAT 70 + X 15 + XII 15   JIPMAT-based after sectional
+                                                                     15                                                          eligibility
+
+         Approx. intake                  150                         198                             ~140                        ~120
+
+         Exam emphasis                   QA MCQ + QA SA + VA         QA + LR + VA                    QA + DILR + VARC            QA + DILR + VARC
+
+
+           Decision lens
+           If a student wants a PI-based route and likes Verbal Ability, IIM Indore is structurally different from the other options. If the
+           student prefers a JIPMAT route, IIM Jammu and IIM Bodh Gaya share the same entrance but apply their own admission
+           policies.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                10
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        9. What the Entrance Tests Actually Demand
+        Quantitative Aptitude
+          • Strong Class IX–X mathematics fundamentals.
+
+          • Arithmetic: percentages, ratio, averages, profit/loss, interest, time-work and time-distance.
+
+          • Algebra, geometry, mensuration and number systems.
+
+          • Speed and accuracy matter as much as knowing the formula.
+
+        Verbal Ability & Reading Comprehension
+          • Vocabulary in context, grammar, sentence structure and usage.
+
+          • Reading comprehension: main idea, inference, tone, purpose and argument.
+
+          • Regular reading is a long-term advantage, not a last-month activity.
+
+        Logical Reasoning
+          • Series, arrangements, coding-decoding, directions, blood relations, syllogisms and logical deductions.
+
+          • The goal is structured thinking under time pressure.
+
+        Data Interpretation
+          • Tables, graphs, charts, caselets, ratios, percentages and trend analysis.
+
+          • The skill is not only calculation; it is extracting the right conclusion from limited information.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                     11
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        10. Preparation Roadmap: Class XI to Examination
+         Phase                         Focus                     What to do
+
+         Months 1–4                    Foundation                Class IX–X maths revision, reading habit, vocabulary, basic reasoning.
+
+         Months 5–8                    Application               Topic-wise aptitude, timed sets, RC practice, DI/LR practice.
+
+         Months 9–12                   Exam orientation          Sectional tests, previous-style questions, speed drills.
+
+         Months 13–16                  Mock phase                Full-length mocks, error log, time allocation and weak-area repair.
+
+         Months 17–18+                 Final preparation         Revision, mock analysis, exam-specific strategy and PI preparation where applicable.
+
+        Class XI principle: build capability before chasing scores.
+
+        Class XII principle: protect board performance while increasing entrance-specific speed and practice.
+
+        Final-month principle: stop adding endless new material. Improve accuracy, selection and execution.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                        12
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        11. Mock Tests, Time Management & Exam Strategy
+        Every mock should produce an improvement plan.
+          • Didn’t know: concept gap. Learn and practise.
+
+          • Knew but made a mistake: accuracy problem. Slow down and verify.
+
+          • Knew but ran out of time: speed or question-selection problem.
+
+          • Should have skipped: judgement problem. Learn to recognise low-return questions.
+
+        Three metrics to track
+         Metric                                         Question to ask
+
+         Accuracy                                       What percentage of attempted questions were correct?
+
+         Attempt quality                                Did I choose questions that matched my strengths?
+
+         Time efficiency                                Which topics consumed disproportionate time?
+
+
+           Exam-day rule
+           Do not confuse difficulty with value. A difficult question that consumes three minutes can be worse than a medium question
+           you can solve accurately in one minute.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                        13
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        12. Parents’ Guide: IPM vs Other Undergraduate Routes
+        IPM is not automatically better than a conventional bachelor’s degree. It is a different commitment structure.
+
+         Factor                                      IPM                                         Bachelor’s + MBA later
+
+         Entry                                       Immediately after Class XII                 MBA decision comes after graduation
+
+         Management exposure                         Early                                       Usually later
+
+         Flexibility                                 Lower once committed                        Higher during undergraduate years
+
+         Best for                                    Students reasonably sure about management   Students who want broader exploration first
+
+         Entrance pathway                            IPMAT/JIPMAT depending on institute         CAT/other MBA exams later
+
+        Ask the right question: “Is management the right ecosystem for my child?” rather than only “Which IIM can my child get into?”
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                               14
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        13. Career Pathways After IPM
+        An IPM graduate can move into multiple management-oriented career domains. The actual roles and outcomes depend on
+        institute, market conditions, performance, internships, skills and later specialisation.
+
+         Domain                                            Typical early directions
+
+         Consulting                                        Business consulting, strategy, advisory
+
+         Finance                                           Corporate finance, financial analysis, investment-related roles
+
+         Marketing                                         Brand, digital marketing, product marketing
+
+         Product & Technology                              Product management, business roles in technology firms
+
+         Analytics                                         Business intelligence, data-led decision support
+
+         Entrepreneurship                                  Start-up building, family business, venture creation
+
+
+           Reality check on placements
+           Placement outcomes vary by institute and batch. Students should consult the latest official placement report of the specific
+           IIM rather than treating a single aggregate salary or placement claim as a guaranteed outcome.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                          15
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        14. Common Misconceptions
+         Myth                                                    Reality
+
+         Only Science students can crack IPM.                    Students from different school streams can pursue IPM subject to the applicable institute’s eligibility
+                                                                 criteria.
+
+         You must have Mathematics in Class XII for every        Not universally true for the major routes, but quantitative aptitude remains central to the entrance tests.
+         IPM route.
+
+         A high Class XII percentage guarantees admission.       Selection formulas differ and may include entrance scores, PI and/or academic profile.
+
+         IPM is the only route to management.                    A bachelor’s degree followed by CAT/MBA remains a major alternative.
+
+         A single mock score tells you your potential.           Progress is better measured through accuracy, question selection, time efficiency and improvement over
+                                                                 multiple mocks.
+
+         If I do not clear IPMAT, my management career is        There are many other undergraduate and MBA pathways.
+         over.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                               16
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        15. Student Readiness Checklist
+        Career fit
+          • I am genuinely curious about business, organisations or management.
+
+          • I have explored what management careers actually involve.
+
+          • I have compared IPM with at least one alternative pathway.
+
+        Aptitude readiness
+          • My Class IX–X quantitative fundamentals are reasonably strong.
+
+          • I can read and interpret English passages comfortably.
+
+          • I can solve logical problems without becoming dependent on guesswork.
+
+        Preparation readiness
+          • I can sustain a preparation routine for many months.
+
+          • I am willing to analyse mistakes, not just collect mock scores.
+
+          • I understand that institute-specific exam strategies matter.
+
+           NavaSetu principle
+           Career discovery should precede career prescription. The objective is not to push every student toward an IIM; it is to help
+           each student identify a pathway that fits aptitude, interest, personality and long-term goals.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                          17
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        Appendix A. IPMAT Indore: Preparation Syllabus
+        Official exam structure: QA-MCQ, QA-Short Answer and Verbal Ability. The institute’s current policy defines the examination structure; the topic list below
+        is a preparation-level breakdown for students.
+
+        Quantitative Ability
+          • Number systems, divisibility, HCF/LCM, remainders.
+
+          • Percentages, profit & loss, discount, ratio & proportion, averages.
+
+          • Simple and compound interest.
+
+          • Time & work, pipes/cisterns, time-speed-distance, boats/streams.
+
+          • Linear and quadratic equations, inequalities, polynomials, algebraic identities.
+
+          • Sequences/series and basic functions.
+
+          • Geometry: lines, angles, triangles, quadrilaterals, circles.
+
+          • Mensuration and coordinate geometry.
+
+          • Data interpretation: tables, bar graphs, line graphs, pie charts and caselets.
+
+        Verbal Ability
+          • Vocabulary: synonyms, antonyms, contextual meaning, idioms and usage.
+
+          • Grammar: parts of speech, tenses, articles, prepositions, pronouns and subject-verb agreement.
+
+          • Sentence correction, error identification and sentence completion.
+
+          • Reading comprehension: main idea, inference, tone, purpose and argument.
+
+        Short Answer practice
+        Practise solving quantitative questions without relying on options, elimination or educated guessing.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                      18
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        Appendix B. IPMAT Rohtak: Preparation Syllabus
+        Official sections: Quantitative Ability, Logical Reasoning and Verbal Ability.
+
+        Quantitative Ability
+          • Number systems, percentages, ratio, proportion, averages.
+
+          • Profit & loss, discount, interest, time & work, time-speed-distance.
+
+          • Linear/quadratic equations, algebraic expressions, sequences.
+
+          • Geometry, mensuration and coordinate geometry.
+
+          • Basic data interpretation and calculation-intensive sets.
+
+        Logical Reasoning
+          • Series, analogy, classification, coding-decoding.
+
+          • Blood relations, directions, ranking.
+
+          • Seating arrangements and puzzles.
+
+          • Syllogisms, statements and conclusions.
+
+          • Data sufficiency and logical deductions.
+
+        Verbal Ability
+          • Vocabulary, grammar and contextual usage.
+
+          • Sentence correction, fill-in-the-blanks and sentence completion.
+
+          • Para jumbles and sentence arrangement.
+
+          • Reading comprehension and inference.
+
+           Strategy
+           Because the test uses one combined 120-minute window, practise moving between sections and learn your own
+           time-allocation pattern.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                       19
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        Appendix C. JIPMAT: Official Framework + Preparation Syllabus
+        Official 2026 pattern
+         Section                                                       Questions                       Marks
+
+         Quantitative Aptitude                                         33                              132
+
+         Data Interpretation & Logical Reasoning                       33                              132
+
+         Verbal Ability & Reading Comprehension                        34                              136
+
+         Total                                                         100                             400
+
+
+        Duration: 150 minutes. Mode: Computer Based Test. Marking: +4 for correct and -1 for incorrect.
+
+        Quantitative Aptitude
+          • Official scope: concepts up to Class X Mathematics.
+
+          • Preparation areas: number system, arithmetic, algebra, geometry, mensuration and basic quantitative interpretation.
+
+        Data Interpretation & Logical Reasoning
+          • Tables, bar/line/pie charts, caselets, ratios, percentages and trend interpretation.
+
+          • Series, analogy, coding-decoding, arrangements, directions, blood relations, syllogisms and logical deductions.
+
+        Verbal Ability & Reading Comprehension
+          • Basic English language understanding, grammar and vocabulary.
+
+          • Reading comprehension: comprehension, interpretation and inference.
+
+          • Preparation areas: main idea, tone, purpose, contextual vocabulary and fact-versus-inference.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                  20
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+        Appendix D. Official Sources & Verification Note
+        This guide was prepared using the Learning Curve by NavaSetu branding reference supplied for this project and verified against
+        official 2026 admission material available from the respective institutes/NTA.
+
+         Source                                                  What was verified
+
+         IIM Indore – IPM 2026-31 Admission Procedure            Eligibility, IPMAT structure, sectional screening, 65:35 AT/PI selection, 150 domestic seats.
+
+         IIM Rohtak – IPM 2026-31 Admission / Prospectus         Eligibility, 120-minute IPMAT structure, 55:10:20:15 final weightage, 198 seats and 2026
+                                                                 timeline.
+
+         IIM Jammu – IPM Admission Policy 2026-31                JIPMAT route, 70:15:15 merit formula, sectional cut-offs, ~140 batch size.
+
+         IIM Bodh Gaya – IPM Admission Policy 2026-31            JIPMAT route, sectional eligibility, ~120 intake and gender-diversity provision.
+
+         NTA – JIPMAT 2026                                       Participating IIMs, official examination framework and JIPMAT administration.
+
+
+           Important disclaimer
+           Admission criteria, fees, cut-offs, intake, dates, eligibility requirements and selection weightages can change. This document
+           is a 2026 verified educational guide, not an admission notification. Students must check the latest official notice before
+           submitting an application.
+
+
+                                                                   LEARNING CURVE
+
+                                                                     BY NAVASETU
+
+                              Helping students move from career confusion to informed career decisions.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                 21
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                 CONTINUE YOUR LEARNING JOURNEY
+
+
+                       Your IIM Journey Can Start After Class 12
+                                                                    But don’t start with the exam.
+
+
+
+        Start with the question:
+
+                        Is Management the right career for YOU?
+
+             Discover your strengths → Understand your interests → Explore IPM → Assess readiness → Prepare
+                                         strategically → Choose the right pathway
+
+
+
+
+           Learning Curve by NavaSetu
+           Keep exploring careers, courses, entrance exams and opportunities with Learning Curve by NavaSetu.
+
+
+
+
+                                      navasetu.online | +91 85568 40001 | navasetuinitiatives@gmail.com
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                22
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                  ADMISSION POLICY
+
+        How to Read an IPM Admission Policy
+        Admission policies are written for applicants, not casual readers. A useful way to read them is to separate four stages: eligibility,
+        examination, shortlisting and final merit. Confusing these stages is one of the easiest ways to misunderstand an admission
+        process.
+
+        1. Eligibility is the gate
+         • Eligibility answers whether you are permitted to apply or be considered.
+
+         • Typical variables include Class X/XII passing year, minimum marks, age, category provisions and board requirements.
+
+         • Meeting eligibility does not mean that admission is likely; it only allows the candidate to enter the selection process.
+
+        2. Examination is the measurement
+         • The entrance test measures the aptitude areas specified by the institute or NTA.
+
+         • Question count, timing, negative marking and sectional rules can materially change preparation strategy.
+
+        3. Shortlisting is a filter
+         • An institute may apply sectional cut-offs, overall thresholds or a separate shortlist before an interview or final merit stage.
+
+         • A strong overall score does not necessarily compensate for a section that fails a qualifying condition.
+
+        4. Final merit is the ranking
+         • The final formula can combine entrance performance, school marks and Personal Interview performance.
+
+         • The same entrance examination can therefore produce different final outcomes at different institutes.
+
+           The safest habit
+           Read the current official admission policy first. Use explanatory guides to understand the policy, not to replace it.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                1
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                             IIM INDORE
+
+        IIM Indore: What the 2026 Structure Means
+        The 2026 domestic policy gives the Aptitude Test 65% of the final composite score and the Personal Interview 35%. Within the
+        Aptitude Test, Verbal Ability accounts for 50%, while the two Quantitative Ability components account for 25% each.
+
+          What the student sees                                  What it means in practice
+
+          QA MCQ – 40 min                                        Build speed, accuracy and option-based problem solving.
+
+          QA Short Answer – 40 min                               Build direct quantitative solving; no negative marking makes this section strategically different.
+
+          VA – 40 min                                            Reading and language ability deserve sustained preparation, not last-minute vocabulary memorisation.
+
+          PI – 35% of final score                                Aptitude alone does not finish the process; communication, awareness and reflection matter.
+
+
+        A second feature is sectional discipline. The official procedure specifies separate 40-minute windows and a pre-specified section
+        order. Preparation therefore needs a section strategy, not merely a two-hour total-time strategy.
+
+           Preparation priority
+           If Indore is a serious target, build three independent capabilities: quantitative speed, direct quantitative solving and verbal
+           comprehension. Do not allow one strong area to hide a weak one.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                        2
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                          IIM ROHTAK
+
+        IIM Rohtak: Why the Academic Profile Matters
+        IIM Rohtak’s 2026-31 formula allocates 55% to the IPM Aptitude Test, 10% to Class X, 20% to Class XII and 15% to the Personal
+        Interview. School performance is therefore a meaningful part of the final outcome.
+
+          Component                                              Weight     Student implication
+
+          IPM Aptitude Test                                      55%        Competitive test preparation is central.
+
+          Class X                                                10%        The academic record continues to matter.
+
+          Class XII                                              20%        Board performance has a substantial final weight.
+
+          Personal Interview                                     15%        Communication, awareness and academic reflection matter.
+
+
+        The entrance test contains Quantitative Ability, Logical Reasoning and Verbal Ability inside a combined 120-minute window. That
+        gives more freedom than fixed sectional windows, but also creates a risk of over-investing in one section.
+
+        The institute specifies the best-five-subject approach for calculating the Class X and XII percentage used in its eligibility
+        framework. Students should preserve their official marksheet and understand how the institute will interpret it.
+
+           Practical lesson
+           At Rohtak, preparation should run on two tracks: improve entrance aptitude and protect school performance. Ignoring either
+           one creates avoidable risk.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                          3
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                     IIM JAMMU
+
+        IIM Jammu: JIPMAT + Academic Profile
+        IIM Jammu’s 2026-31 policy uses JIPMAT percentile at 70% and Class X and Class XII marks at 15% each. There is no Personal
+        Interview in the stated process.
+
+          Component                                                                                   Weight
+
+          JIPMAT percentile                                                                           70%
+
+          Class X                                                                                     15%
+
+          Class XII                                                                                   15%
+
+
+        The policy publishes category-wise sectional percentile cut-offs for Quantitative Aptitude, Data Interpretation and Logical
+        Reasoning, and Verbal Ability. For the General category the published threshold is 50 percentile in each section.
+
+        This means preparation should not be built around one favourite section. A candidate needs enough balance to remain eligible for
+        the merit list while still maximising overall performance.
+
+           JIPMAT preparation lens
+           Build all three sections together. A student who is excellent at QA but consistently falls short in VARC or DILR is carrying
+           unnecessary selection risk.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                           4
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                         IIM BODH GAYA
+
+        IIM Bodh Gaya: Same Test, Different Policy
+        IIM Bodh Gaya and IIM Jammu use the same JIPMAT 2026 examination, but they are separate institutions and publish separate
+        admission policies. Students should not assume that one institute’s selection rules automatically apply to the other.
+
+        The 2026 Bodh Gaya policy specifies 60% in Class X and XII, with the stated relaxation to 55% for SC/ST/PwD/Transgender
+        candidates. It specifies an intake of around 120.
+
+        For the merit list, candidates must meet the applicable category-wise sectional percentile threshold. The published policy uses 30
+        percentile as the threshold for merit-list eligibility.
+
+          Policy item                                            2026 position
+
+          Approximate intake                                     Around 120
+
+          Gender-neutral seats                                   70%
+
+          Remaining seats                                        May remain gender-neutral or include Supernumerary Girls seats depending on the candidate pool.
+
+
+           The bigger lesson
+           A common entrance exam creates common preparation, not common admission. Always read the institute-specific policy
+           after reading the JIPMAT bulletin.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                   5
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                   JIPMAT 2026
+
+        Official Pattern and What It Means
+          Section                                                 Questions                         Marks
+
+          Quantitative Aptitude                                   33                                132
+
+          Data Interpretation & Logical Reasoning                 33                                132
+
+          Verbal Ability & Reading Comprehension                  34                                136
+
+          Total                                                   100                               400
+
+
+        NTA’s 2026 bulletin specifies a computer-based test in English with a duration of 150 minutes. Each correct answer carries four
+        marks and each incorrect answer attracts a one-mark deduction.
+
+        The official syllabus is competency-based. QA covers concepts up to Class 10 Mathematics. DILR measures interpretation of
+        datasets and reasoning ability. VARC measures basic English understanding and the ability to comprehend, interpret and infer
+        from passages.
+
+        With 100 MCQs in 150 minutes, the average available time is 90 seconds per question across the paper. That is an average, not a
+        rule. Straightforward questions should be solved efficiently, while difficult questions should earn their time investment.
+
+           Authenticity point
+           The detailed chapter lists elsewhere in this guide are preparation maps. They should not be read as an exhaustive official
+           NTA chapter-by-chapter syllabus.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                          6
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                                     PREPARATION
+
+        Detailed Quantitative Aptitude Map
+        The major IPM routes repeatedly rely on quantitative aptitude. The most useful approach is to organise mathematics by the type of
+        thinking required rather than by isolated formulas.
+
+          Area                                Core topics                                             What to practise
+
+          Number system                       Divisibility, factors, HCF/LCM, remainders              Short calculations and pattern recognition
+
+          Arithmetic                          Percentages, ratio, averages, profit/loss, interest     Word problems and multi-step applications
+
+          Time-based problems                 Time-work, time-speed-distance                          Equation building and efficient calculation
+
+          Algebra                             Linear/quadratic equations, expressions, inequalities   Manipulation and interpretation
+
+          Geometry                            Lines, angles, triangles, circles                       Diagrams, properties and application
+
+          Mensuration                         Areas, volumes, surface measures                        Formula selection and unit discipline
+
+          Data interpretation                 Tables, charts, graphs, caselets                        Comparison, estimation and calculation control
+
+
+        Students should secure the fundamentals that recur across many problem types before chasing very difficult questions. Speed
+        should be built after the method is reliable.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                       7
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                                    PREPARATION
+
+        Verbal Ability, Reading and Reasoning Map
+        Verbal preparation is cumulative. It improves through regular exposure to language, not through a last-minute list of words.
+
+          Area                                              Preparation focus
+
+          Reading comprehension                             Main idea, inference, tone, purpose, argument, fact vs inference
+
+          Vocabulary                                        Contextual meaning, synonyms, antonyms, usage, idioms
+
+          Grammar                                           Agreement, tense, articles, prepositions, pronouns, sentence structure
+
+          Sentence skills                                   Correction, completion, rearrangement and paragraph flow
+
+          Logical reasoning                                 Series, coding, arrangements, directions, relations, syllogisms, deductions
+
+          Data interpretation                               Tables, charts, percentages, ratios and trend analysis
+
+
+        A useful daily practice is to read one substantial article and then write a two-sentence summary. This develops comprehension,
+        synthesis and the ability to identify the author’s central argument.
+
+           Reasoning principle
+           Do not memorise patterns blindly. Learn how to represent a problem, establish relationships and eliminate impossible options.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                           8
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                  PREPARATION
+
+        A Practical 18-Month Plan
+          Period                             Primary focus                     Suggested output
+
+          Months 1–3                         Foundation                        Daily reading; maths revision; basic LR/DI.
+
+          Months 4–6                         Topic practice                    Topic-wise QA, VA/RC and reasoning sets.
+
+          Months 7–9                         Timed application                 Sectional tests; calculation drills; mixed sets.
+
+          Months 10–12                       Exam orientation                  Previous-style questions; question selection.
+
+          Months 13–15                       Mock building                     Regular full mocks; error log; weak-area repair.
+
+          Months 16–18                       Execution                         Exam-specific mocks; revision; PI preparation where required.
+
+
+        A student who begins in Class XI has the advantage of time. The goal is not to spend every available hour preparing. It is to create
+        enough repeated exposure that the required skills become familiar before the pressure of the final months.
+
+        Parents can help by protecting a consistent routine rather than constantly increasing the number of hours. Sustainable preparation
+        usually beats short bursts of extreme effort.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                               9
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                                      INTERVIEW
+
+        Personal Interview: Prepare for Conversation, Not a Speech
+        For IIM routes that include a Personal Interview, the student should prepare to discuss personal experiences, academics, current
+        affairs and the reason for choosing management. The aim is not to produce perfect answers; it is to communicate honestly and
+        clearly.
+
+          Area                                            Prepare this way
+
+          Self-introduction                               Build a 60–90 second version that sounds natural rather than memorised.
+
+          Academics                                       Know your favourite subjects, basic concepts and reasons for your stream/subject choices.
+
+          Why management?                                 Connect your answer to actual experiences, interests or observations.
+
+          Current affairs                                 Follow important business, economic, national and international developments.
+
+          Activities                                      Explain what you did, what was difficult and what you learned.
+
+          Failure / weakness                              Use a real example and focus on learning rather than excuses.
+
+
+           The strongest interview answer is specific
+           Write down ten real experiences from school, family, sport, clubs, projects or community activities. For each, record the
+           situation, your action, the result and what you learned.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                      10
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                                         DECISION
+
+        Which Route Fits Which Student?
+          Student situation                                      Potentially attractive route       Why
+
+          Strong interest in management + comfortable            IIM Indore / Rohtak                Both include PI and use institute-specific aptitude tests.
+          with PI
+
+          Strong JIPMAT preparation + preference for no          IIM Jammu / Bodh Gaya              Both use JIPMAT in the 2026 route and do not use PI.
+          PI
+
+          Strong board record + competitive aptitude             IIM Rohtak / Jammu                 Academic performance has an explicit role in final merit.
+
+          Strong verbal + balanced aptitude                      IIM Indore                         VA carries 50% within the Aptitude Test component.
+
+          Still unsure about management                          Consider broader UG route          More undergraduate exploration may preserve flexibility.
+
+
+        This is not a ranking of institutes. It is a way to convert admission-policy differences into questions about fit. Students should still
+        research the programme, curriculum, costs, location and future plans before deciding.
+
+           Decision rule
+           Do not ask only “Where can I get in?” Ask “Where does the admission route, academic environment and career direction fit
+           me best?”
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                                                 11
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+LEARNING CURVE
+BY NAVASETU
+
+
+
+
+                                                                  FINAL REFERENCE
+
+        2026 Verification & Source Discipline
+        This guide is an educational resource prepared by Learning Curve by NavaSetu. The admission facts were checked against official
+        2026 material from IIM Indore, IIM Rohtak, IIM Jammu, IIM Bodh Gaya and the National Testing Agency.
+
+        Official source set used for verification
+         • IIM Indore — official IPM admissions page and 2026-31 domestic admission procedure.
+
+         • IIM Rohtak — official IPM admission page for Batch 08, Session 2026-31.
+
+         • IIM Jammu — official IPM Admission Policy for Batch 2026-31.
+
+         • IIM Bodh Gaya — official Admission Policy for IPM 2026-31 Batch.
+
+         • NTA — JIPMAT 2026 Information Bulletin.
+
+        Official pages should always take precedence if a future notification changes a rule, date, cut-off, fee or eligibility condition.
+
+        This guide deliberately distinguishes official policy from preparation guidance. Where an official document gives a broad
+        competency description, expanded topic lists are labelled as practical preparation maps rather than presented as official
+        exhaustive syllabi.
+
+           Learning Curve by NavaSetu
+           Learn | Explore | Navigate | Grow
+
+           Careers that create a better you. A stronger tomorrow.
+
+
+
+
+Learning Curve by NavaSetu | navasetu.online | +91 85568 40001
+                                                                                                                                             12
+@NAVASETU.INITIATIVES | navasetuinitiatives@gmail.com
+

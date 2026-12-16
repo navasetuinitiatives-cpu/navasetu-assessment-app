@@ -68,3 +68,11 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 ## Build 25 - counsellor identity and mobile
 - Student dashboard/report show ONLY the assigned counsellor. Unassigned, or no photo uploaded: the NavaSetu crest and "NavaSetu Career Counselling Team" - never another staff member's photo.
 - Counsellor mobile (10-digit) set in Admin > Counsellor photos, or the staff profile form. Shown on the dashboard and report with WhatsApp/Call buttons. Alternate numbers: 8448835109 (WhatsApp), 8556840001.
+
+## Build 26 - knowledge bank and live exam check
+- `knowledge/`: UG Entrance Guide (Jun 2026), NMIMS 2027, IPMAT compendium, commerce map, law, IBC and Ivy files as text, with SOURCES.md. Exam lists are built from these.
+- Every career now maps to the exams the guide lists (Marketing and the other BBA-type careers get IPMAT, JIPMAT, NPAT, SET, IPU CET, UGAT, Christ and CUET). Careers the guide does not cover (Merchant Navy, Forensic) say "not yet verified" instead of guessing.
+- NPAT carries the 2027 dates (NMIMS sheet, official site checked 16 Dec 2026).
+- Live check: `src/utils/examWatch.js` visits every official exam page daily, records the dates on it, flags changes. Admin: Library > Exam site checks. Students see a flag beside any exam whose official page dates changed. Table `exam_watch` (already created in Neon). Set EXAM_WATCH_OFF to stop the daily run.
+- Library > Counsellor photos and mobiles is now reachable (it had no tab).
+- Toolbox (new admin tab for counsellors and admins): Search (keyword search over the knowledge bank, exams, careers and Career Library facts, resources, EduWatch; no AI), Quick links (Career library, boosters, India admissions, Study abroad, Overseas MBBS, official sites, every exam), All resources (student and team files, read-only), Exam site checks, and for admins Counsellor photos and mobiles.
