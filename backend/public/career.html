@@ -148,6 +148,8 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:10px 14px 30
 <footer><span data-brand="orgName">NavaSetu</span> Initiatives · <span data-brand="site">www.navasetu.online</span> · <span data-brand="email">navasetuinitiatives@gmail.com</span></footer>
 
 <script src="/career-engine.js"></script>
+<script src="/exam-guide.js"></script>
+<script src="/career-routes.js"></script>
 <script src="/career-brand.js"></script>
 <script>
 'use strict';
@@ -422,7 +424,8 @@ const streamTable = () => `<div class="card"><h2>What each stream keeps open and
 const parentsCard = () => `<div class="card"><h2>For parents</h2><ul style="margin:4px 0 0;padding-left:20px"><li>This shows tendencies today. They change as a child grows.</li><li>Ask "what did you enjoy building or solving this week?" rather than "what will you become?"</li><li>Please do not decide the stream or course from this report alone. Use marks, interests and the child's own wish together.</li></ul></div>`;
 function staffPanel(R) {
   const rows = Engine.counsellorNotes(R, S.cls, band() === '1112' ? S.stream : '', Engine.qualityFlags(S.ans, band(), S.stream, null, R), null);
-  return `<div class="card staffp noprint"><h2>Counsellor panel <span class="tag w">staff only, hidden from the child</span></h2><table class="gaptbl">${rows.map(r => `<tr><th style="width:32%">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div>`;
+  const top5 = R.rows.filter(r => r.open).slice(0, 5).map(r => r.a), extra = window.NSROUTES ? NSROUTES.staffBlock(top5, band() === '1112' ? S.stream : '') : '';
+  return `<div class="card staffp noprint"><h2>Counsellor panel <span class="tag w">staff only, hidden from the child</span></h2><table class="gaptbl">${rows.map(r => `<tr><th style="width:32%">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div>` + extra;
 }
 const meter = (label, v, cls) => `<div class="meter"><span>${esc(label)}</span><div class="bar ${cls || ''}"><i style="width:${v}%"></i></div><b>${v}%</b></div>`;
 

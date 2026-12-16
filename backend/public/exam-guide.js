@@ -25,7 +25,7 @@
     { id: 'christ', n: 'Christ University Entrance', el: A, c: ['mgmt', 'bank', 'hotel', 'econ'], w: 'Apply Oct-May · Exam Nov-May', u: 'https://christuniversity.in', t: 'Multiple sessions. A personal interview follows.' },
     { id: 'caf', n: 'CA Foundation (ICAI)', el: A, c: ['ca', 'bank'], w: 'Register any time · Exam Jan, May, Sep', u: 'https://www.icai.org', t: 'No stream restriction. You can register from Class X onwards.' },
     { id: 'cma', n: 'CMA Foundation / CSEET', el: A, c: ['ca', 'bank', 'law'], w: 'Register any time · Exam Dec and Jun (CMA); Jan and Jul (CSEET)', u: 'https://icmai.in', t: 'Cost accountancy and company secretary routes, open to every stream.' },
-    { id: 'clat', n: 'CLAT', el: A, c: ['law', 'civils', 'police'], w: 'Apply Aug-Oct · Exam Dec', u: 'https://consortiumofnlus.ac.in', t: '24 National Law Universities. No prior law knowledge needed.' },
+    { id: 'clat', n: 'CLAT', el: A, c: ['law', 'civils'], w: 'Apply Aug-Oct · Exam Dec', u: 'https://consortiumofnlus.ac.in', t: '24 National Law Universities. No prior law knowledge needed.' },
     { id: 'ailet', n: 'AILET', el: A, c: ['law', 'civils'], w: 'Apply Aug-Nov · Exam Dec', u: 'https://nationallawuniversitydelhi.in', t: 'National Law University Delhi only. It is not part of CLAT.' },
     { id: 'ail', n: 'AIL LAT (Army Institute of Law)', el: A, c: ['law'], w: 'Apply Mar-Jun · Exam July', u: 'https://www.ail.ac.in', t: 'Mohali. Most seats are for Army wards.' },
     { id: 'nchm', n: 'NCHM JEE', el: A, c: ['hotel'], w: 'Apply Jan-Mar · Exam April', u: 'https://exams.nta.nic.in/nchm-jee/', t: 'Hotel management at 90+ IHMs. Only English is needed in Class 12.' },

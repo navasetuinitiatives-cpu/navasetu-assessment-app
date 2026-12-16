@@ -80,6 +80,7 @@ details.dd summary{cursor:pointer;font-weight:600;color:var(--navy);padding:6px 
 <div id="app"></div>
 <script src="/detailed-view.js"></script>
 <script src="/exam-guide.js"></script>
+<script src="/career-routes.js"></script>
 <script>
 (function(){
 const params=new URLSearchParams(location.search),PREVIEW=params.get('preview');
@@ -192,9 +193,8 @@ function bookWire(){const D=S.data,I=sessInfo(D.plan),nx=I.next;if(!nx||!documen
 
 /* ---------- career analysis ---------- */
 const exRow=(x,showNeed)=>`<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>${esc(x.n)}</b>${showNeed?` <span class="tag" style="background:var(--soft);color:var(--navy)">${esc(NSEXAMS.needs(x))}</span>`:''}<div style="font-size:.84rem">${esc(x.w)}</div><div class="mute" style="font-size:.82rem">${esc(x.t)} <a href="${esc(x.u)}" target="_blank" rel="noopener">Official website</a></div></div>`;
-const EXNOTE='<div class="ins" style="margin-top:10px"><b>Please check the official website of each exam</b> before you apply. Dates, eligibility and exam patterns change every year. The dates here follow the NavaSetu UG Entrance Guide (June 2026).</div>';
-function viewExams(R){if(R.band!=='1112'||!window.NSEXAMS)return'';const ids=vis(R).slice(0,8).map(p=>p.id),mine=NSEXAMS.forStream(R.stream),m=mine.filter(x=>x.c.some(c=>ids.includes(c))).slice(0,8),rest=mine.filter(x=>!m.includes(x));
- return m.length?`<div class="card"><h3>Entrance exams to plan for</h3><div class="mute" style="font-size:.85rem;margin-bottom:4px">These open the doors to your best-fit careers and are open to your subject combination.</div>${m.map(x=>exRow(x)).join('')}${rest.length?`<details class="dd" style="margin-top:8px"><summary>Other exams open to you (${rest.length})</summary>${rest.map(x=>exRow(x)).join('')}</details>`:''}${EXNOTE}</div>`:''}
+const EXNOTE='<div class="ins" style="margin-top:12px"><b>Please check the official website of each exam</b> before you apply. Dates, eligibility and exam patterns change every year.</div>';
+function viewExams(R){if(R.band!=='1112'||!window.NSROUTES)return'';return NSROUTES.studentBlock(vis(R).slice(0,5),R.stream,EXNOTE)}
 const vis=R=>(R.band==='1112'?R.paths.filter(p=>p.scenario!=='Not open'):R.paths);
 const NEEDTXT=p=>p.need&&p.need!=='ANY'?'Needs '+(NEED[p.need]||p.need)+' in Class XI':'Open to every stream';
 const SCC={'Top Choice':'#1f7a55','Good Choice':'#4c9a2a',Optional:'#c99200',Develop:'#c26a00',Explore:'#3a6ea5',Avoid:'#b04a3a','Not open':'#777'};
@@ -246,7 +246,7 @@ function analysePath(p,R,st,i){
  <h3>Stream and study path</h3><p style="margin:.3em 0"><b>Stream needed:</b> ${esc(NEED[p.need]||p.need||'Ask your counsellor')}</p>${(p.road||[]).length?`<div style="margin-top:6px">${p.road.map((r,k)=>`<div class="st"><div class="ln"></div><div class="dot" style="background:var(--gold);color:#fff">${k+1}</div><div style="flex:1;padding-top:3px">${esc(r)}</div></div>`).join('')}</div>`:''}
  ${sal.length?`<h3>What you can earn <span class="mute" style="font-size:.8rem;font-weight:400">(rough lakh per year in India)</span></h3><div class="tiles">${sal.map(([l,v])=>`<div class="tile" style="background:var(--soft)"><small>${l}</small><b style="font-size:1.15rem;color:var(--navy)">${esc(String(v).replace(/\s*LPA/,''))}</b></div>`).join('')}</div>`:''}
  ${p.skillsPay?`<p style="margin:.3em 0"><b>Skills employers pay for:</b> ${esc(p.skillsPay)}</p>`:''}
- ${window.NSEXAMS?(()=>{const ex=R.band==='1112'?NSEXAMS.forStream(R.stream,p.id):NSEXAMS.forCareer(p.id);return ex.length?`<h3>Entrance exams for this career</h3>${ex.map(x=>exRow(x,R.band==='810')).join('')}${EXNOTE}`:''})():''}
+ ${window.NSROUTES?(()=>{const e=NSROUTES.forPath(p.id,R.band==='1112'?R.stream:'');const rows=(t,l)=>l.length?`<div style="font-weight:600;color:var(--navy);margin-top:8px">${t}</div>${l.map(x=>exRow(x)).join('')}`:'';return e.after.length||e.grad.length?`<h3>Entrance exams for this career</h3>${rows('After school',e.after)}${rows('After graduation',e.grad)}${EXNOTE}`:''})():''}
  <h3>Your next steps</h3><ol style="margin:.3em 0;padding-left:1.2em"><li>${build.length?'Spend 20 minutes a day on '+esc(build[0].name.toLowerCase())+' for the next month.':'Keep strengthening your best skills with one project or club.'}</li><li>Read the full facts on <a href="${LINKS.lib}" target="_blank" rel="noopener">the Career library</a> and note what excites or worries you.</li><li>Bring this career to your next session so we can plan subjects and exams together.</li></ol></div>`}
 function viewExplore(R,st){const sel=pickStore().filter(id=>vis(R).some(p=>p.id===id)).slice(0,3);S.pick=S.pick||sel;
  const gen=(S.gen||[]).map(id=>vis(R).find(p=>p.id===id)).filter(Boolean);

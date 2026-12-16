@@ -56,3 +56,11 @@ Files that must all be uploaded: src/routes/chat.js (new), src/routes/master.js,
 - Leads list: stage is a coloured capsule (change it on the lead page; the list refreshes when you go back). Row tint removed. New "Last updated" column (latest of: stage change, note, communication, edit).
 - Home: Total / Open / Won (plan taken) / Lost (closed) tiles, Needs attention (unassigned pool), By counsellor with conversion %, Recently updated. Existing counsellor cards stay below.
 - Files changed since 23g: src/routes/master.js, public/admin-home.js.
+
+## Build 23i
+- Counsellor cards and staff lists always in the order Vibhuti, Sahil, Poonam, Suvidha, Pratyusha, then anyone added later (oldest first). Only src/routes/master.js changed since 23h.
+
+## Build 24
+- Student Career analysis tab: "Entrance exams to plan for" now follows the top careers. For each career: After school and After graduation, official links, and a Career library link. Only exams checked on official sites (16 Dec 2026) or in the NavaSetu UG Entrance Guide (June 2026) are shown. Exams not yet verified (Army TES, AFCAT, SSC, state police, CUET-PG, UGC NET) are not listed.
+- Counsellor panel in the free report: new "Talking points" block for the top career areas with exams and colleges. Colleges follow NIRF India Rankings 2025 order (no popularity score exists). Hidden from the child.
+- CLAT is no longer tagged to police. Data lives in public/career-routes.js (edit there; update the LAST date after each check). Refresh after each NIRF release and exam notification.
