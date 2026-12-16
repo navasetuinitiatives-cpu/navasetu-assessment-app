@@ -1,4 +1,4 @@
-// End-to-end test of the Career Discovery module on an in-memory Postgres, using the real routers + real JWT auth.
+// End-to-end test of the Learning Curve module on an in-memory Postgres, using the real routers + real JWT auth.
 process.env.JWT_SECRET = 'test-secret'; process.env.NODE_ENV = 'test';
 import express from 'express';
 import assert from 'assert';
@@ -179,6 +179,16 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   await call('PATCH', '/career/admin/leads/' + lead.id, { assignedTo: cid }, TA);
   const me = (await call('GET', '/career/me', null, SH)).j;
   ok(me.counsellor && me.counsellor.title.length && me.counsellor.photo.startsWith('data:image/jpeg'), 'assigned student sees their counsellor name, title and photo');
+  ok((await call('PUT', '/career/admin/counsellor-profiles/' + cid, { title: 'Senior Counsellor', phone: '+91 98765 43210' }, TA)).j.ok, 'admin sets counsellor mobile');
+  ok((await call('PUT', '/career/admin/counsellor-profiles/' + cid, { phone: '12345' }, TA)).s === 400, 'bad mobile refused');
+  ok((await call('GET', '/career/me', null, SH)).j.counsellor.phone === '9876543210', 'student sees their counsellor mobile (10 digits)');
+  ok((await call('GET', '/career/admin/counsellor-profiles', null, TA)).j.staff.find(x => x.id === cid).phone === '9876543210', 'admin list shows the mobile');
+  // a counsellor with no photo never borrows another person's photo
+  const c2id = staff.find(x => x.role === 'counsellor' && x.id !== cid).id;
+  await call('PATCH', '/career/admin/leads/' + lead.id, { assignedTo: c2id }, TA);
+  const me2 = (await call('GET', '/career/me', null, SH)).j.counsellor;
+  ok(me2.photo === '' && me2.phone === '' && me2.name !== 'Asha' || me2.photo === '', 'no photo set: no other counsellor photo is shown');
+  ok(!JSON.stringify(me2).includes('data:image'), "another counsellor's photo is never shown");
 }
 // eduWatch updates
 {
@@ -258,10 +268,10 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
     await call('POST', '/career/admin/detailed/' + drow + '/stage', { key: 's1', status: 'done', at: '2027-01-05' }, TA);
     nm = (await call('GET', '/career/detailed/me', null, NH)).j;
     ok(nm.plan.journey[2].status === 'done' && nm.plan.journey[2].at === '2027-01-05' && nm.plan.deliverables.filter(x => x.status === 'done').length === 10, 'a marked session shows as done with its date, and its deliverables tick');
-    // counsellor photo: a student with no assigned counsellor still sees the photo saved on a staff profile
+    // counsellor photo: never borrowed from another person. No assigned counsellor: none (the dashboard shows the NavaSetu team and logo)
     await pool.query("UPDATE users SET profile_photo='data:image/png;base64,AAAA', display_title='Dr Test' WHERE id=$1", [admin.id]);
     await pool.query("UPDATE cd_leads SET assigned_to=NULL WHERE student_name='No Free'");
-    ok((await call('GET', '/career/detailed/me', null, NH)).j.counsellor.photo.startsWith('data:image') && (await call('GET', '/career/me', null, NH)).j.counsellor.title === 'Dr Test', 'students with no assigned counsellor still see the saved counsellor photo');
+    ok((await call('GET', '/career/detailed/me', null, NH)).j.counsellor === null && (await call('GET', '/career/me', null, NH)).j.counsellor === null, 'a student with no assigned counsellor gets no counsellor photo (logo shown instead)');
     // EduWatch edition: admin sets it, every signed-in or anonymous student can read it; Drive links become direct downloads
     ok((await call('POST', '/career/admin/eduwatch/edition', { title: 'x', link: 'https://example.com/a.pdf' }, TC)).s === 403 && (await call('POST', '/career/admin/eduwatch/edition', { link: 'http://x.in/a.pdf' }, TA)).s === 400, 'only an administrator can set the EduWatch edition, and only an https link');
     const ew = (await call('POST', '/career/admin/eduwatch/edition', { title: 'EduWatch January', link: 'https://drive.google.com/file/d/ABC_123-x/view?usp=sharing', channel: 'https://whatsapp.com/channel/xyz' }, TA)).j;
@@ -331,20 +341,23 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   ok((await call('POST', '/career/admin/detailed/' + did + '/review', { action: 'return' }, TA)).s === 400, 'returning needs a note');
   ok((await call('POST', '/career/admin/detailed/' + did + '/review', { action: 'return', note: 'Please redo the quick checks carefully' }, TA)).j.ok, 'counsellor returns the report');
   me = (await call('GET', '/career/detailed/me', null, SH)).j; ok(me.status === 'returned' && me.note.includes('quick checks') && me.items, 'student sees the note and can edit again');
-  ok((await call('POST', '/career/detailed/submit', { answers: A, durationSec: 1500 }, SH)).j.status === 'approved', 'clean answers open the dashboard automatically');
-  { const aq = (await call('GET', '/career/admin/detailed?status=approved', null, TA)).j.items; const dk = aq.filter(x => x.student === 'Detail Kid'); ok(dk.length === 1 && dk[0].reviewed === false, 'auto-released report is marked as awaiting counsellor review'); }
+  ok((await call('POST', '/career/detailed/submit', { answers: A, durationSec: 1500 }, SH)).j.status === 'submitted', 'even clean answers wait for counsellor review - nothing opens automatically');
+  { me = (await call('GET', '/career/detailed/me', null, SH)).j; ok(me.status === 'submitted' && !me.result, 'the student gets no report while it is under review');
+    const aq = (await call('GET', '/career/admin/detailed?status=submitted', null, TA)).j.items; ok(aq.filter(x => x.student === 'Detail Kid').length === 1, 'submitted report appears in Reports to review');
+    const lq = (await pool.query('SELECT status FROM cd_leads WHERE id=(SELECT lead_id FROM cd_detailed WHERE id=$1)', [did])).rows[0]; ok(lq.status === 'assessment_filled', 'lead status becomes Assessment filled for the counsellor'); }
   { const fr = (await call('GET', '/career/admin/detailed/' + did, null, TA)).j.result, lsum = Object.values(fr.learning).reduce((a, b) => a + b, 0);
     ok(lsum >= 98 && lsum <= 102 && fr.interests.I > fr.interests.R, 'free (Part A) and extra (Part B) answers are combined: learning shares add up, strong theme leads'); }
   ok((await call('POST', '/career/admin/detailed/' + did + '/review', { action: 'approve', favourite: 'psy', note: 'Well done' }, TA)).j.ok, 'counsellor approves with a favourite path');
   me = (await call('GET', '/career/detailed/me', null, SH)).j;
   ok(me.status === 'approved' && me.result && me.favourite === 'psy', 'approved report is released to the student');
+  { const lq = (await pool.query('SELECT status FROM cd_leads WHERE id=(SELECT lead_id FROM cd_detailed WHERE id=$1)', [did])).rows[0]; ok(lq.status === 'plan_taken', 'approving clears the Assessment filled prompt'); }
   ok((await call('GET', '/career/me', null, SH)).j.detailed === 'approved', '/me flags approved so login goes straight to the premium dashboard');
   ok((await call('POST', '/career/detailed/redeem', { code: mkc.j.codes[1] }, SH)).j.status === 'approved', 'a second code cannot create a second report');
   const used = (await call('GET', '/career/admin/detailed/codes', null, TA)).j.codes.filter(c => c.uses === 1 && mkc.j.codes.includes(c.code));
   ok(used.filter(c => mkc.j.codes.includes(c.code)).length === 1, 'used code is marked used');
   ok((await call('PATCH', '/career/admin/detailed/codes/' + used[0].id, { status: 'revoked' }, TA)).j.ok, 'a code can be revoked');
   // scoring sanity: 8-10 band
-  const it8 = D.itemsFor('810', ''); ok(it8.int.length === 18 && it8.ablObj.length === 12 && it8.subj.length === 8, 'Class VIII-X gets the age-appropriate shorter item set'); ok(D.itemsFor('1112', 'PCM').int.length === 30 && it8.learn.length === 8, 'Part B asks only what the free questionnaire did not');
+  const it8 = D.itemsFor('810', ''); ok(it8.int.length === 18 && it8.ablObj.length === 21 && it8.subj.length === 8, 'Class VIII-X gets the age-appropriate shorter item set'); ok(D.itemsFor('1112', 'PCM').int.length === 30 && it8.learn.length === 8, 'Part B asks only what the free questionnaire did not');
 }
 
 { // streams: matched questions, closed careers hidden, Class VIII-X stream guidance
@@ -363,7 +376,7 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   ok(ids('1112', 'PCB').includes('ol8') && ids('1112', 'PCB').includes('os1'), 'PCB gets science-reasoning checks and keeps spatial (design is open to PCB)');
   { const D4 = D3, P = (await import('../src/utils/detailedPaths.js')).PATHS, op = { PCM: s => ['PCM','PCMB'].includes(s), PCB: s => ['PCB','PCMB'].includes(s) };
     const closedBy = s => P.filter(p => p.need === 'PCB' ? !['PCB','PCMB'].includes(s) : p.need === 'PCM' ? !['PCM','PCMB'].includes(s) : p.need === 'M' ? !['PCM','PCMB','COMM'].includes(s) : p.need === 'PCMorB' ? !['PCM','PCB','PCMB'].includes(s) : false).map(p => p.id);
-    ok(closedBy('PCM').join() === 'doc,allied,dent', 'PCM closes only the three medical paths'); ok(['law','ca','bank','mgmt','journ','civils','design','psy'].every(id => !closedBy('PCB').includes(id)), 'PCB keeps every commerce and humanities career');
+    ok(closedBy('PCM').join() === 'doc,allied,dent,nursing,ayush,vet', 'PCM closes only the Biology-based medical paths'); ok(['law','ca','bank','mgmt','journ','civils','design','psy'].every(id => !closedBy('PCB').includes(id)), 'PCB keeps every commerce and humanities career');
     ok(['law','ca','bank','mgmt','journ','civils','design','swe','mech','bio'].every(id => !closedBy('PCM').includes(id)), 'PCM keeps commerce, humanities, engineering and life-science careers'); }
   { const G = {}; new Function('window', fs.readFileSync(new URL('../public/exam-guide.js', import.meta.url), 'utf8').replace("typeof window !== 'undefined' ? window : globalThis", 'window'))(G);
     const X = G.NSEXAMS, P = (await import('../src/utils/detailedPaths.js')).PATHS, pid = new Set(P.map(p => p.id));
@@ -373,7 +386,7 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
     ok(X.forStream('PCB').some(x => x.id === 'neet') && X.forStream('PCB').some(x => x.id === 'clat') && !X.forStream('PCB').some(x => x.id === 'jeem'), 'PCB: NEET plus every all-stream exam, no JEE');
     ok(X.forStream('PCM').some(x => x.id === 'jeem') && !X.forStream('PCM').some(x => x.id === 'neet') && X.forStream('PCM', 'law').some(x => x.id === 'clat'), 'PCM: JEE plus all-stream exams, no NEET');
     ok(closedBy('COMM').includes('archi') && !closedBy('PCM').includes('archi'), 'Architecture needs PCM (not just Maths)'); }
-  ok(ids('810', '').length === 12, 'Class VIII-X item set unchanged');
+  ok(ids('810', '').length === 21, 'Class VIII-X item set (12 original plus 9 new organising, people, leading and mechanical checks)');
   for (const s of ['PCM', 'PCB', 'PCMB', 'COMM', 'COM', 'ARTS']) {
     const { it, B } = build('1112', s), res = D3.score('1112', s, B, { durationSec: 2400 });
     ok(!D3.missing('1112', s, B), s + ': the stream question set is complete and valid');
@@ -417,6 +430,13 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   ok((await call('POST', '/career/admin/resources', { title: 'x', name: 'n.pdf', data: pdf }, TA)).s === 400, 'resource needs a title');
   const add = await call('POST', '/career/admin/resources', { title: 'NEET Guide', description: 'Plan your prep', name: 'n.pdf', data: pdf }, TA);
   ok(add.s === 200 && add.j.id, 'admin adds a resource');
+  { const png = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString('base64');
+    ok((await call('POST', '/career/admin/resources', { title: 'Team Brochure', name: 'b.png', data: png, audience: 'all' }, TA)).s === 400, 'an image cannot be a student resource');
+    const tm = await call('POST', '/career/admin/resources', { title: 'Team Brochure', name: 'b.png', data: png, audience: 'team' }, TA); ok(tm.s === 200, 'admin adds a team-only image resource');
+    ok((await call('GET', '/career/resources', null, SU)).j.resources.every(r => r.title !== 'Team Brochure'), 'students never see team-only resources');
+    ok((await call('GET', '/career/resources/' + tm.j.id + '/file', null, SU)).s === 404, 'students cannot open a team-only file');
+    ok((await call('GET', '/career/admin/resources/' + tm.j.id + '/file', null, TC)).s === 200, 'counsellors can open a team-only file');
+    ok((await call('GET', '/career/notifications', null, SU)).j.items.every(i => !/Team Brochure/.test(i.title)), 'team-only files never reach the bell'); }
   let L = (await call('GET', '/career/resources', null, SU)).j.resources;
   ok(L.length === 1 && L[0].isNew === true && L[0].title === 'NEET Guide', 'student sees it at once with a New flag');
   let N = (await call('GET', '/career/notifications', null, SU)).j;
@@ -433,4 +453,66 @@ ok((await call('DELETE', '/career/admin/schools/' + tid, null, TA)).s === 403, '
   const { properName } = await import('../src/utils/name.js');
   ok(properName('  aarav   SHARMA ') === 'Aarav Sharma' && properName("riya o'neil-singh") === "Riya O'Neil-Singh" && properName('') === '', 'a child\'s name is always saved in initial capitals');
 }
+
+{ // Build 19: Student IDs, School plan, upgrades, payments, prices, access and retention
+  const sj = b => call('POST', '/career/school-join', { schoolCode: 'TPS1', name: 'Fee Kid', classLabel: 'IX', section: 'b', roll: '91', password: 'secret1', consent: true, ...b });
+  const j1 = await sj({}); ok(j1.s === 200 && j1.j.accessToken, 'build 19: a school student registers');
+  const SH = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j1.j.accessToken };
+  const L = (await pool.query("SELECT * FROM cd_leads WHERE student_name='Fee Kid'")).rows[0];
+  ok(/^NS-TPS1-\d{4}$/.test(L.student_code) && L.reg_class, 'school student gets NS-<SCHOOL>-0001 style ID and class on registration: ' + L.student_code);
+  ok((await sj({ name: 'Second Kid', roll: '92' })).s === 200 && (await pool.query("SELECT student_code FROM cd_leads WHERE student_name='Second Kid'")).rows[0].student_code !== L.student_code, 'every student gets a different ID');
+  const D0 = (await pool.query('SELECT * FROM cd_detailed WHERE lead_id=$1', [L.id])).rows[0];
+  ok(D0.plan_key === 'FB-SCHOOL', 'school students start on the School plan');
+  ok((await call('POST', '/career/admin/schools', { name: 'Reserved', code: 'IND' }, TA)).s === 400, 'the code IND is reserved for individual students');
+  ok((await call('PATCH', '/career/admin/schools/' + sid, { feePerStudent: 450 }, TA)).j.school.feePerStudent === 450, 'school fee per student saved');
+  const q = (await call('GET', '/career/admin/leads/' + L.id + '/upgrade-quote', null, TA)).j.quote;
+  ok(q.options.map(o => o.key).join() === 'FB-EXPLORE,FB-NAVIGATE' && q.options[0].amount === 3999 - 450, 'school student can upgrade to Explore or Navigate, credit = school fee');
+  const me = (await call('GET', '/career/detailed/me', null, SH)).j; ok(me.student.studentCode === L.student_code, 'the student sees their ID on the dashboard');
+  const pay = { amount: 3549, date: '2026-12-14', mode: 'UPI', reference: 'UTR123', jvNo: 'JV-77', invoiceNo: 'INV-2026-001', file: { name: 'inv.png', data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' } };
+  ok((await call('POST', '/career/admin/leads/' + L.id + '/upgrade', { toPlan: 'FB-EXPLORE', ...pay, file: { name: 'x.png', data: 'data:image/png;base64,AAAA' } }, TA)).s === 400, 'a fake attachment is refused');
+  ok((await call('POST', '/career/admin/leads/' + L.id + '/upgrade', { toPlan: 'FB-EXPLORE', ...pay }, TA)).j.ok, 'staff upgrade the student to Explore');
+  ok((await pool.query('SELECT plan_key FROM cd_detailed WHERE lead_id=$1', [L.id])).rows[0].plan_key === 'FB-EXPLORE', 'plan changed');
+  ok((await call('POST', '/career/admin/leads/' + L.id + '/upgrade', { toPlan: 'FB-DISCOVER', ...pay }, TA)).s === 400 && (await call('POST', '/career/admin/leads/' + L.id + '/upgrade', { toPlan: 'FB-EXPLORE', ...pay }, TA)).s === 400, 'no downgrade and no repeat');
+  const q2 = (await call('GET', '/career/admin/leads/' + L.id + '/upgrade-quote', null, TA)).j.quote; ok(q2.options.map(o => o.key).join() === 'FB-NAVIGATE', 'Explore can only go to Navigate');
+  const tx = (await call('GET', '/career/admin/transactions?leadId=' + L.id, null, TA)).j.transactions;
+  ok(tx.length === 1 && tx[0].kind === 'upgrade' && tx[0].jvNo === 'JV-77' && tx[0].invoiceNo === 'INV-2026-001' && tx[0].hasFile, 'the upgrade payment is recorded with JV, invoice number and file');
+  const fr = await call('GET', '/career/admin/transactions/' + tx[0].id + '/file', null, TA); ok(fr.s === 200 && /image\/png/.test(fr.r.headers.get('content-type')), 'the attached invoice can be opened');
+  ok((await call('POST', '/career/admin/transactions', { schoolId: sid, amount: 90000, date: '2026-12-14', mode: 'Bank', jvNo: 'JV-80' }, TC)).s === 403 && (await call('POST', '/career/admin/transactions', { schoolId: sid, amount: 90000, date: '2026-12-14', mode: 'Bank', jvNo: 'JV-80', invoiceNo: 'INV-S1' }, TA)).j.id, 'only an admin records school payments');
+  ok((await call('GET', '/career/admin/transactions?schoolId=' + sid, null, TA)).j.transactions.some(t => t.kind === 'school' && t.jvNo === 'JV-80'), 'school payments are listed for the school');
+  ok((await call('GET', '/career/admin/transactions.csv', null, TA)).s === 200 && (await call('GET', '/career/admin/transactions.csv', null, TC)).s === 403, 'CSV export is admin only');
+  ok((await call('PUT', '/career/admin/prices', { prices: { 'FB-NAVIGATE': 6500 } }, TA)).j.ok && (await call('GET', '/career/admin/leads/' + L.id + '/upgrade-quote', null, TA)).j.quote.options[0].price === 6500, 'a changed price list changes the quote');
+  await call('PUT', '/career/admin/prices', { prices: { 'FB-NAVIGATE': 5999 } }, TA);
+  // access
+  ok((await call('POST', '/career/admin/leads/' + L.id + '/access', { action: 'close' }, TA)).j.access.state === 'locked', 'staff can close a dashboard');
+  const lk = (await call('GET', '/career/detailed/me', null, SH)).j; ok(lk.locked === true && !lk.result && !lk.items, 'a locked student gets no report or answers');
+  ok((await call('GET', '/career/resources', null, SH)).s === 403 || !(await call('GET', '/career/resources', null, SH)).j.resources.length, 'resources are locked too');
+  ok((await call('POST', '/career/admin/leads/' + L.id + '/access', { action: 'reopen' }, TA)).j.access.state === 'open', 'staff can reopen it');
+  ok((await call('POST', '/career/admin/leads/' + L.id + '/access', { action: 'hold' }, TC)).s === 403, 'only an admin protects a record from deletion');
+  // retention
+  await call('POST', '/career/admin/leads/' + L.id + '/access', { action: 'extend', until: '2020-01-01' }, TA);
+  ok((await call('GET', '/career/admin/retention', null, TA)).j.dueNow.some(x => x.code === L.student_code), 'a student past the hold period is due for deletion');
+  ok((await call('POST', '/career/admin/retention/run', {}, TA)).s >= 400, 'clean-up needs the delete password');
+  const rr = await call('POST', '/career/admin/retention/run', {}, { ...TA, 'x-delete-password': 'del-pass' }); ok(rr.j.purged.some(x => x.code === L.student_code), 'automatic clean-up deletes the expired student');
+  const L2 = (await pool.query('SELECT * FROM cd_leads WHERE id=$1', [L.id])).rows[0];
+  ok(L2.purged_at && L2.student_code === L.student_code && L2.mobile !== undefined && L2.answers == null, 'contact details and ID are kept, answers are deleted');
+  ok((await pool.query('SELECT COUNT(*) AS n FROM cd_transactions WHERE lead_id=$1', [L.id])).rows[0].n == 1 && (await pool.query('SELECT COUNT(*) AS n FROM cd_detailed WHERE lead_id=$1', [L.id])).rows[0].n == 0, 'payment records stay, the dashboard record is gone');
+  ok((await call('POST', '/career/school-login', { schoolCode: 'TPS1', classLabel: 'IX', section: 'B', roll: '91', password: 'secret1' })).s === 401, 'a deleted student can no longer log in');
+}
+{ // school code from the name, code change, payments hidden from counsellors
+  const a = await call('POST', '/career/admin/schools', { name: 'Sanskriti School' }, TA); ok(a.j.school.code === 'SANS', 'auto code looks like the school name: ' + a.j.school.code);
+  const b2 = await call('POST', '/career/admin/schools', { name: 'Sanskriti Valley' }, TA); ok(b2.j.school.code === 'SANS2', 'a second similar name gets a number');
+  const pk = await call('PATCH', '/career/admin/schools/' + a.j.school.id, { code: 'sk' }, TA); console.log(pk.s, JSON.stringify(pk.j)); ok(pk.j.school.code === 'SK', 'admin can change the school code');
+  ok((await call('PATCH', '/career/admin/schools/' + a.j.school.id, { code: 'SANS2' }, TA)).s === 409, 'a code already in use is refused');
+  ok((await call('GET', '/career/admin/transactions', null, TC)).s === 403 && (await call('GET', '/career/admin/leads/1/upgrade-quote', null, TC)).s === 403 && (await call('POST', '/career/admin/leads/1/upgrade', {}, TC)).s === 403, 'counsellors cannot see or record payments');
+}
+{ const dsh = await call('GET', '/career/admin/school-dashboard/' + sid, null, TA);
+  ok(dsh.s === 200 && dsh.j.funnel.registered >= 1 && dsh.j.classes.length === 5 && Array.isArray(dsh.j.students) && dsh.j.students.every(x => x.stage), 'school dashboard returns progress, classes and students');
+  ok(dsh.j.students.every(x => !('mobile' in x) && !('email' in x)), 'the dashboard carries no contact details');
+  ok((await call('GET', '/career/admin/school-dashboard/' + sid, null, TC)).s === 403, 'only admins open the school dashboard'); }
+{ const ad = await call('POST', '/career/admin/price-items', { name: 'Single session', applies: 'All classes', price: 999, note: 'test' }, TA); ok(ad.j.ok, 'admin adds a price line');
+  ok((await call('POST', '/career/admin/price-items', { name: 'x', price: 5 }, TA)).s === 400 && (await call('POST', '/career/admin/price-items', { name: 'Bad', price: -1 }, TA)).s === 400, 'bad price lines are refused');
+  ok((await call('PATCH', '/career/admin/price-items/' + ad.j.id, { name: 'Single session', applies: 'Parents', price: 1200 }, TA)).j.ok && (await call('GET', '/career/admin/prices', null, TA)).j.items.find(i => i.id === ad.j.id).price === 1200, 'admin changes a price line');
+  ok((await call('POST', '/career/admin/price-items', { name: 'Nope', price: 1 }, TC)).s === 403, 'counsellors cannot add prices');
+  ok((await call('DELETE', '/career/admin/price-items/' + ad.j.id, null, TA)).s >= 400, 'delete asks for the delete password');
+  ok((await call('DELETE', '/career/admin/price-items/' + ad.j.id, null, { ...TA, 'x-delete-password': 'del-pass' })).j.ok && !(await call('GET', '/career/admin/prices', null, TA)).j.items.some(i => i.id === ad.j.id), 'admin deletes a price line with the delete password'); }
 console.log('\nALL PASSED'); srv.close(); process.exit(0);

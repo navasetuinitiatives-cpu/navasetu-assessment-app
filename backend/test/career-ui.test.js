@@ -1,8 +1,8 @@
-// Browser-level test (jsdom) of career.html and the Career Discovery tab inside admin.html, against the real routers.
+// Browser-level test (jsdom) of career.html and the Learning Curve tab inside admin.html, against the real routers.
 process.env.JWT_SECRET = 'test-secret'; process.env.NODE_ENV = 'test';
 import express from 'express'; import assert from 'assert'; import fs from 'fs'; import jwt from 'jsonwebtoken'; import crypto from 'crypto';
 import { newDb } from 'pg-mem'; import { JSDOM } from 'jsdom';
-const { createCareerRouter } = await import('../src/routes/career.js'); const { createMasterRouter } = await import('../src/routes/master.js'); const { pool: realPool } = await import('../src/config/database.js'); const settingsRouter = (await import('../src/routes/settings.js')).default;
+const { createCareerRouter } = await import('../src/routes/career.js'); const { createMasterRouter } = await import('../src/routes/master.js'); const { createOpsRouter } = await import('../src/routes/ops.js'); const { pool: realPool } = await import('../src/config/database.js'); const settingsRouter = (await import('../src/routes/settings.js')).default;
 const db = newDb(); const { Pool } = db.adapters.createPg(); const pool = new Pool();
 const sql = fs.readFileSync(new URL('../src/migrations/schema.sql', import.meta.url), 'utf8');
 await pool.query(`CREATE TABLE users (id uuid PRIMARY KEY, email text, full_name text, role text, status text DEFAULT 'active', password_hash text, phone_number text, display_title text, profile_photo text, city text, state text, lead_status text DEFAULT 'fresh_lead', assigned_to uuid, deleted_at timestamp, created_at timestamp DEFAULT now())`);
@@ -12,7 +12,7 @@ for (const st of sql.slice(sql.indexOf('CREATE TABLE IF NOT EXISTS cd_schools'))
 const admin = crypto.randomUUID(), couns = crypto.randomUUID();
 await pool.query("INSERT INTO users (id,email,full_name,role) VALUES ($1,'a@x.in','Boss','platform_admin'),($2,'c@x.in','Asha','counsellor')", [admin, couns]);
 realPool.query = pool.query.bind(pool);
-const app = express(); app.use(express.json()); app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false })); app.use('/api/career', createCareerRouter(pool)); app.use('/api/master', createMasterRouter(pool)); app.use('/api/settings', settingsRouter);
+const app = express(); app.use(express.json()); app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false })); app.use('/api/career', createCareerRouter(pool)); app.use('/api/master', createMasterRouter(pool)); app.use('/api/ops', createOpsRouter(pool)); app.use('/api/settings', settingsRouter);
 app.get('/api/leads-stub', (q, r) => r.json({ leads: [] }));
 const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port;
 const sign = (id, role) => jwt.sign({ userId: id, email: 'x', role }, 'test-secret', { expiresIn: '1h' });
@@ -63,7 +63,7 @@ for (const url of ['/career.html', '/career.html?school=DEMO']) {
 w = await open('/career.html?school=DEMO'); ok(w.document.querySelector('header.top img[data-brand-logo]'), 'logo uploaded in HR Panel replaces the crest in the student app');
 await pool.query('UPDATE platform_settings SET logo_data=NULL');
 
-// ---- admin: Career Discovery tab ----
+// ---- admin: Learning Curve tab ----
 const adminFlow = async (tok, isAdm) => {
   const aw = await open('/admin.html', w => { w.localStorage.setItem('navasetu_admin_token', tok); }); const ad = aw.document;
   ok(ad.getElementById('app').style.display === 'block', (isAdm ? 'admin' : 'counsellor') + ' enters the HR Panel');
@@ -72,24 +72,36 @@ const adminFlow = async (tok, isAdm) => {
   if (isAdm) {
     ok(txt().includes('Demo School') && txt().includes('/career.html?school=DEMO'), 'Career tab lists the school and its student link');
     ok(!!ad.getElementById('cdadd'), 'admin sees "Add a school"');
-    ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Schools|Access codes|Reports to review|EduWatch|Resources', 'Career tab has its five sections');
-    ad.querySelector('[data-cdt="codes"]').click(); await wait(800); ok(txt().includes('Create access codes') && txt().includes('Codes issued') && !ad.getElementById('cdBody').textContent.includes('Reports to review'), 'Access codes section');
-    ad.querySelector('[data-cdt="review"]').click(); await wait(800); ok(txt().includes('Riya Sharma') && !txt().includes('Create access codes'), 'Reports to review section lists the student');
-    ad.querySelector('[data-cdt="updates"]').click(); await wait(800); ok(txt().includes('EduWatch') || txt().length > 0, 'EduWatch section opens');
-    ad.querySelector('[data-cdt="resources"]').click(); await wait(800); ok(!!ad.getElementById('cdrsv'), 'Resources section opens');
-    { const W = aw, f = new W.File(['%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF'], 'guide.pdf', { type: 'application/pdf' }); ad.getElementById('cdrt').value = 'UI Guide'; Object.defineProperty(ad.getElementById('cdrf'), 'files', { value: [f] });
-      ad.getElementById('cdrsv').click(); await wait(1500); ok(txt().includes('UI Guide'), 'a PDF uploaded from the admin panel appears in the Resources list: ' + txt().slice(-300)); ok(ad.body.textContent.includes('Resource uploaded'), 'every admin save or upload shows an acknowledgement toast'); }
+    ok([...ad.querySelectorAll('#cdRoot [data-cdt]')].map(b => b.textContent.trim()).join('|') === 'Schools|School dashboard', 'Learning Curve has Schools and School dashboard only (school leads live in the main Leads tab)');
+    ok(txt().includes('Students per class and class-wise links') && txt().includes('/career.html?school=DEMO&class='), 'school page shows the single link and class-wise links');
+    ad.getElementById('navCodes').click(); await wait(900); { const t = ad.getElementById('codesRoot').textContent; ok(t.includes('Create access codes') && t.includes('Codes issued') && !t.includes('Reports to review'), 'Access Codes sits on the main panel'); }
+    ad.getElementById('navReports').click(); await wait(900); { const t = ad.getElementById('reportsRoot').textContent; ok(t.includes('Riya Sharma') && !t.includes('Create access codes'), 'Reports to review sits on the main panel and lists the student'); }
+    ad.getElementById('navLibrary').click(); await wait(900);
+    ok([...ad.querySelectorAll('#libraryRoot [data-cdt]')].map(b => b.textContent.trim()).join('|') === 'EduWatch|Student resources|Team resources (counsellors only)', 'EduWatch and Resources are combined on the main panel');
+    ad.querySelector('#libraryRoot [data-cdt="res"]').click(); await wait(800); ok(!!ad.getElementById('cdrsv'), 'Student resources section opens');
+    { const W = aw, lt = () => ad.getElementById('libraryRoot').textContent, f = new W.File(['%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF'], 'guide.pdf', { type: 'application/pdf' }); ad.getElementById('cdrt').value = 'UI Guide'; Object.defineProperty(ad.getElementById('cdrf'), 'files', { value: [f] });
+      ad.getElementById('cdrsv').click(); await wait(1500); ok(lt().includes('UI Guide'), 'a PDF uploaded from the admin panel appears in the Resources list: ' + lt().slice(-300)); ok(ad.body.textContent.includes('Resource uploaded'), 'every admin save or upload shows an acknowledgement toast');
+      ad.querySelector('#libraryRoot [data-cdt="team"]').click(); await wait(800); ok(!lt().includes('UI Guide'), 'team resources do not list the student resources');
+      const png = new W.File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8])], 'brochure.png', { type: 'image/png' }); ad.getElementById('cdrt').value = 'Team Brochure'; Object.defineProperty(ad.getElementById('cdrf'), 'files', { value: [png] });
+      ad.getElementById('cdrsv').click(); await wait(1500); ok(lt().includes('Team Brochure'), 'a brochure image can be added as a team-only resource'); }
+    ad.getElementById('navTemplates').click(); await wait(900); { const t = ad.getElementById('templatesRoot').textContent; ok(t.includes('Send access code') && t.includes('Intro and process: Classes VIII-X') && t.includes('School: send class-wise links'), 'Templates tab shows the starter set: ' + t.slice(0, 300)); }
+    ad.getElementById('navCareer').click(); await wait(500); ok(!ad.querySelector('#cdRoot [data-cdt="sleads"]'), 'the School leads sub-tab is gone from Learning Curve');
   } else {
-    ok([...ad.querySelectorAll('[data-cdt]')].map(b => b.textContent).join('|') === 'Reports to review' && !ad.getElementById('cdadd'), 'counsellor only gets Reports to review');
+    ok(![...ad.querySelectorAll('#cdRoot [data-cdt]')].some(b => /lead/i.test(b.textContent)) && !ad.getElementById('cdadd'), 'counsellor has no school-leads tab and cannot add schools');
+    ad.getElementById('navReports').click(); await wait(900); ok(ad.getElementById('reportsRoot').textContent.includes('Reports to review'), 'counsellor sees Reports on the main panel');
+    ad.getElementById('navLibrary').click(); await wait(900); ok(ad.querySelectorAll('#libraryRoot [data-cdt]').length === 0 && !ad.getElementById('cdrsv') && ad.getElementById('libraryRoot').textContent.includes('counsellors only'), 'counsellor only sees team resources and cannot upload');
   }
   // new admin panel: home blobs and the master sheet
   await wait(300); const home = ad.getElementById('homeRoot').textContent;
   ok(home.includes('leads assigned') || home.includes('My leads'), 'Home shows the counsellor blobs: ' + home.slice(0, 200));
   ad.getElementById('navLeads').click(); await wait(900);
-  ok(ad.getElementById('masterRoot').textContent.includes('Career Discovery students') || ad.getElementById('masterRoot').textContent.includes('All'), 'Leads tab shows the master sheet');
+  ok(ad.getElementById('masterRoot').textContent.includes('Learning Curve students') || ad.getElementById('masterRoot').textContent.includes('All'), 'Leads tab shows the master sheet');
   const nameCell = ad.querySelector('#masterRoot tbody tr td:first-child'); if (nameCell) {
   nameCell.click(); await wait(1200);
   const lp = ad.getElementById('leadPage'); ok(lp && lp.textContent.includes('Communication history') && lp.textContent.includes('Log a communication') && lp.textContent.includes('Email from NavaSetu') && lp.textContent.includes('Calendar events') && lp.textContent.includes('Plan taken') && lp.textContent.includes('Plan progress'), 'clicking a lead opens its full page: ' + (lp ? lp.textContent.slice(0, 160) : 'none'));
+  ok(lp.querySelectorAll('.xTab').length === 6 && lp.querySelector('#xCat') && !lp.querySelector('#xCatGo') && lp.querySelector('#lpCall') === null && lp.querySelector('#xPr') && lp.querySelector('#xMsgB'), 'lead page has the CRM-style header and six tabs (with Assessment) and the category dropdown in the header');
+  lp.querySelector('.xTab[data-t="mail"]').click(); ok(lp.querySelector('#xSu') && lp.querySelector('#xFi') && lp.querySelector('.xRc'), 'Emails tab has recipients, subject, message and attachments');
+  lp.querySelector('.xTab[data-t="time"]').click(); ok(lp.querySelector('#xCm') && lp.querySelector('#cmS'), 'Timeline tab has the comment box and the log form');
   lp.querySelector('#cmS').value = 'Called parent'; lp.querySelector('#cmB').value = 'Wants evening slot'; lp.querySelector('#cmGo').click(); await wait(1200);
   ok(ad.getElementById('leadPage').textContent.includes('Called parent'), 'logged communication appears in the history');
   ad.getElementById('leadPage').querySelector('.cmi').click(); await wait(100); ok(ad.querySelector('.mdl') && ad.querySelector('.mdl').textContent.includes('Wants evening slot'), 'clicking a communication opens a pop-up with its details'); ad.querySelector('.mdl').remove();
@@ -110,13 +122,15 @@ const w4 = await open('/career.html?review=sub:' + subRow.id); ok(w4.document.ge
   const sid = crypto.randomUUID(), ST = sign(sid, 'individual');
   const sd = (await (await fetch(base + '/api/career/admin/submissions/' + subRow.id, { headers: H(TC) })).json()).submission;
   await fetch(base + '/api/career/lead', { method: 'POST', headers: H(ST), body: JSON.stringify({ studentName: 'Dash Kid', schoolName: 'Hill School', classLabel: 'IX', parentName: 'Parent X', parentPhone: '9811100022', consentAt: new Date().toISOString(), topAreas: [], answers: sd.answers }) });
-  const w5 = await open('/career.html', w0 => w0.localStorage.setItem('ns_career_token', ST)); await wait(500);
+  { const wn = await open('/career.html', w0 => w0.localStorage.setItem('ns_career_token', ST)); await wait(500);
+    ok(!wn.document.getElementById('app').textContent.includes('Your top career matches') && wn.localStorage.getItem('ns_career_token') === null, 'a shared link opens the registration page, never a previous student\'s session'); }
+  const w5 = await open('/career.html?resume=1', w0 => w0.localStorage.setItem('ns_career_token', ST)); await wait(500);
   const t5 = w5.document.getElementById('app').textContent;
-  ok(t5.includes('Your top career matches') && t5.includes('Your counsellor') && t5.includes('Dr Vibhuti Jasrotia') && t5.includes('Connect with us to find the plan that suits you') && t5.includes('Already have an access code?') && t5.includes('8448835109') && !/Career library|Career boosters|EduWatch|eduWatch|Ask anything|India colleges|Abroad colleges/i.test(t5) && t5.includes('Dash, your future'), 'logged-in student lands on a lean dashboard: no library, boosters, EduWatch or colleges');
+  ok(t5.includes('Your top career matches') && t5.includes('Your counsellor') && t5.includes('NavaSetu Career Counselling Team') && t5.includes('Connect with us to find the plan that suits you') && t5.includes('Already have an access code?') && t5.includes('8448835109') && !/Career library|Career boosters|EduWatch|eduWatch|Ask anything|India colleges|Abroad colleges/i.test(t5) && t5.includes('Dash, your future'), 'logged-in student lands on a lean dashboard: no library, boosters, EduWatch or colleges');
   ok(w5.document.getElementById('logoutLink').style.display !== 'none', 'dashboard shows log out');
   w5.document.querySelector('.dsh .gbtn[data-nav="report"]').click(); await wait(200);
   const ap = w5.document.getElementById('app'), rt = ap.textContent;
-  ok(rt.includes('Your top 5 career areas') && rt.includes('What you enjoy most') && rt.includes('Your strengths') && rt.includes('What drives you and how you learn'), 'dashboard opens the lean free snapshot');
+  ok(rt.includes('Your top career areas') && rt.includes('What you enjoy most') && rt.includes('Your strengths') && rt.includes('What drives you and how you learn'), 'dashboard opens the lean free snapshot');
   ok(!rt.includes('Based on your answers to') && !/\bpaid\b/i.test(rt), 'no question counts and no "paid" wording');
   ok(rt.includes('Go deeper: your full career roadmap') && ['Detailed report', 'Your dashboard', 'Career assessment', 'Career library', 'Career boosters', 'Admissions', 'EduWatch'].every(x => [...ap.querySelectorAll('.gdtabs button')].some(b => b.textContent === x)), 'preview tabs include the report, dashboard, library, boosters, admissions and EduWatch');
   ok(ap.querySelectorAll('#gd_rep .shot').length === 11 && /OLD EDITION/.test(ap.querySelector('#gd_ew').textContent) && /SAMPLE REPORT/.test(ap.querySelector('#gd_rep').textContent), 'full sample report pages and the old EduWatch edition are marked as previews');
