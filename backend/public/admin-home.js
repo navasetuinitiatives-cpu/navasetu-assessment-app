@@ -75,7 +75,7 @@
   function leadsTable(rows, canTransfer, where) {
     if (!rows.length) return '<p class="muted">No leads here.</p>';
     return `<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Category</th><th>Details</th><th>Contact</th>${canTransfer ? '<th>Counsellor</th>' : ''}<th>Stage</th><th>Last updated</th><th></th></tr></thead><tbody>
-    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td>${catChip(l.cat)} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
+    ${rows.map(l => `<tr data-k="${esc(l.key)}"><td><b>${esc(l.name)}</b>${l.unseen ? `<div><span class="chip mnew" style="background:#DBEAFE;color:#1D4ED8" title="${esc(l.unseen.by ? 'By ' + l.unseen.by : '')}">● Update: ${esc(l.unseen.label)}${l.unseen.by ? ' · ' + esc(l.unseen.by) : ''}</span></div>` : ''}${l.code ? `<div class="muted" style="font-size:.75rem">${esc(l.code)}</div>` : ''}${l.review ? '<div><span class="chip" style="background:#FFE4C7;color:#9A3412">● Assessment filled, report to review</span></div>' : ''}${l.parent && l.category !== 'individual' ? `<div class="muted">${esc(l.parent)}</div>` : ''}</td><td>${isAdm() ? `<select class="mcat" style="width:auto;margin:0"><option value="">No category</option>${Object.keys(CAT_COL).map(c => `<option ${c === l.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : catChip(l.cat)} ${clientChip(l.client)}</td><td class="muted">${esc(l.sub)}</td><td>${esc(l.contact)}${l.email ? `<div class="muted">${esc(l.email)}</div>` : ''}</td>
     ${canTransfer ? `<td><select class="mxfer" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === l.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>${l.selfAssigned && l.assignedTo ? '<div class="muted" style="font-size:.72rem">Self-assigned (added by them)</div>' : ''}</td>` : ''}
     <td>${stageChip(l.stage)}</td><td class="muted" style="white-space:nowrap">${fmtWhen(l.updatedAt)}</td>
     <td style="white-space:nowrap"><button class="btn secondary mopen" style="margin:0">Open</button>${isAdm() ? ' <button class="btn secondary danger mdel" style="margin:0">Delete</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
@@ -85,6 +85,7 @@
       paint(sel);
       sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/status', J('PUT', { stage: sel.value })); paint(sel); } catch (e) { alert(e.message); reload(); } };
     });
+    scope.querySelectorAll('.mcat').forEach(sel => sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/category', J('PUT', { category: sel.value })); reload(); } catch (e) { alert(e.message); reload(); } });
     scope.querySelectorAll('.mxfer').forEach(sel => sel.onchange = async () => { const k = sel.closest('tr').dataset.k; try { await M('/leads/' + k + '/assign', J('PUT', { counsellorId: sel.value || null })); reload(); } catch (e) { alert(e.message); reload(); } });
     scope.querySelectorAll('tbody tr td:first-child').forEach(td => { td.style.cursor = 'pointer'; td.onclick = () => openLead(rows.find(r => r.key === td.closest('tr').dataset.k)); });
     scope.querySelectorAll('.mopen').forEach(b => b.onclick = () => openLead(rows.find(r => r.key === b.closest('tr').dataset.k)));
@@ -138,6 +139,8 @@
       root.querySelector('#mfAdd').onclick = () => { if (window.NSCrm) NSCrm.addLead(() => masterLoad()); };
       let tm; root.querySelector('#mfQ').oninput = e => { F.q = e.target.value; clearTimeout(tm); tm = setTimeout(() => { masterLoad().then(() => { const q = document.getElementById('mfQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 350); };
       wireTable(root, d.leads, masterLoad);
+      const nu = isAdm() ? d.leads.filter(l => l.unseen).length : 0;
+      if (nu) { const bar = document.createElement('div'); bar.style.cssText = 'margin:.4rem 0;padding:.5rem .8rem;border-radius:10px;background:#DBEAFE;color:#1D4ED8;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap'; bar.innerHTML = `<b>● ${nu} lead${nu === 1 ? ' has' : 's have'} new updates</b><span style="font-size:.85rem">(a blue tag stays until you open the lead)</span><button class="btn secondary" style="margin:0 0 0 auto">Mark all as seen</button>`; bar.querySelector('button').onclick = async () => { try { await M('/seen-all', { method: 'POST' }); masterLoad(); } catch (e) { alert(e.message); } }; root.insertBefore(bar, root.querySelector('table') ? root.querySelector('table').parentElement : null); }
     } catch (e) { root.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   };
 
@@ -234,6 +237,7 @@
   const modal = html => { const m = document.createElement('div'); m.className = 'mdl'; m.innerHTML = '<div>' + html + '</div>'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; return m; };
 
   window.openLeadPage = async function (key) {
+    if (isAdm()) M('/leads/' + key + '/seen', { method: 'POST' }).catch(() => {});
     const nav = document.getElementById('navLeads'); if (nav) { document.querySelectorAll('nav button').forEach(b => b.classList.remove('active')); nav.classList.add('active'); }
     document.querySelectorAll('main section').forEach(s => s.classList.remove('active')); document.getElementById('tab-leads').classList.add('active');
     const tab = document.getElementById('tab-leads'); let host = document.getElementById('leadPage');
