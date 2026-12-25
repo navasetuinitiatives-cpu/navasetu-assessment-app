@@ -6,7 +6,8 @@ import { properName } from '../utils/name.js';
 import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware/auth.js';
 import { deletePwIsSet, setDeletePw, needDeletePw } from '../utils/deletePw.js';
-import { sendLeadMail, mailConfigured, mailRoute, MAX_ATTACH_BYTES } from '../utils/leadMail.js';
+import jwt from 'jsonwebtoken';
+import { sendLeadMail, mailConfigured, mailRoute, setStoredRefresh, MAX_ATTACH_BYTES } from '../utils/leadMail.js';
 import crypto from 'crypto';
 import { PLANS, planOf, journey, deliverables, SESSION_SLOTS } from '../utils/plans.js';
 import { accessState } from '../utils/access.js';
@@ -39,6 +40,29 @@ export function createMasterRouter(pool) {
   const staff = (req, res, next) => (['platform_admin', 'counsellor'].includes(req.user.role) ? next() : res.status(403).json({ error: 'Staff access required.' }));
   const adminOnly = (req, res, next) => (req.user.role === 'platform_admin' ? next() : res.status(403).json({ error: 'Admin access required.' }));
   const isC = req => req.user.role === 'counsellor';
+  // ---- Gmail connection ('Connect Gmail' button in Settings). The refresh token is kept in the database. ----
+  const redirectUri = req => `${req.protocol}://${req.get('host')}/api/master/mail/google/callback`;
+  let mailReady = false;
+  const mailEnsure = async () => { if (mailReady) return; await pool.query('CREATE TABLE IF NOT EXISTS mail_conn (id INT PRIMARY KEY, refresh_token TEXT NOT NULL, email TEXT, connected_by UUID, connected_at TIMESTAMPTZ DEFAULT NOW())'); mailReady = true; };
+  const mailLoad = async () => { try { await mailEnsure(); const r = (await pool.query('SELECT refresh_token FROM mail_conn WHERE id=1')).rows[0]; setStoredRefresh(r ? r.refresh_token : ''); } catch (e) { console.error('mail load:', e.message); } };
+  mailLoad();
+  const donePage = (ok, msg) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#FBF7EC;color:#1F2F5C;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0"><div style="max-width:420px;padding:28px;background:#fff;border-radius:14px;border:1px solid #e6dfc9;text-align:center"><h2 style="margin-top:0">${ok ? 'Gmail connected' : 'Could not connect Gmail'}</h2><p>${msg}</p><p><a href="/admin.html" style="color:#C8952A;font-weight:700">Back to the admin panel</a></p></div>`;
+  router.get('/mail/google/callback', async (req, res) => {
+    try {
+      let st; try { st = jwt.verify(String(req.query.state || ''), process.env.JWT_SECRET); } catch (e) { return res.status(400).send(donePage(false, 'This link expired. Start again from Settings.')); }
+      if (st.purpose !== 'mailconn') return res.status(400).send(donePage(false, 'Invalid request.'));
+      if (req.query.error || !req.query.code) return res.status(400).send(donePage(false, 'Google did not give permission. Start again from Settings and allow sending email.'));
+      const tr = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(req.query.code), client_id: process.env.GMAIL_OAUTH_CLIENT_ID, client_secret: process.env.GMAIL_OAUTH_CLIENT_SECRET, redirect_uri: redirectUri(req), grant_type: 'authorization_code' }) });
+      const tj = await tr.json().catch(() => ({}));
+      if (!tr.ok || !tj.refresh_token) return res.status(400).send(donePage(false, 'Google did not return a long-lived permission (' + ((tj.error_description || tj.error || tr.status) + '').replace(/[<>]/g, '') + '). Start again and allow all.'));
+      let email = ''; try { email = JSON.parse(Buffer.from(String(tj.id_token).split('.')[1], 'base64').toString()).email || ''; } catch (e) { /* optional */ }
+      await mailEnsure();
+      await pool.query('INSERT INTO mail_conn (id, refresh_token, email, connected_by) VALUES (1,$1,$2,$3) ON CONFLICT (id) DO UPDATE SET refresh_token=$1, email=$2, connected_by=$3, connected_at=NOW()', [tj.refresh_token, email, st.userId]);
+      setStoredRefresh(tj.refresh_token);
+      res.send(donePage(true, 'Emails from the app will now go out from ' + (email ? email.replace(/[<>&]/g, '') : 'your Gmail') + '.'));
+    } catch (e) { console.error('mail callback:', e); res.status(500).send(donePage(false, 'Something went wrong. Try again.')); }
+  });
+
   router.use(requireAuth, staff);
 
   // Everyone a lead can be assigned to: active counsellors, plus admins (an admin can counsel too)
@@ -281,6 +305,24 @@ export function createMasterRouter(pool) {
 
   // Email the lead from NavaSetu's address; the message is saved in the communication log
   // The files staff can attach: the team resource library (EduWatch & Resources). Sizes only, never the file data.
+  router.get('/mail/status', adminOnly, wrap(async (req, res) => {
+    await mailLoad(); const c = (await pool.query('SELECT email FROM mail_conn WHERE id=1')).rows[0];
+    res.json({ configured: mailConfigured(), route: mailRoute(), hasClient: !!(process.env.GMAIL_OAUTH_CLIENT_ID && process.env.GMAIL_OAUTH_CLIENT_SECRET), fromEnv: !!process.env.GMAIL_OAUTH_REFRESH_TOKEN, account: c ? c.email : '', redirectUri: redirectUri(req) });
+  }));
+  router.get('/mail/google/start', adminOnly, wrap(async (req, res) => {
+    if (!(process.env.GMAIL_OAUTH_CLIENT_ID && process.env.GMAIL_OAUTH_CLIENT_SECRET)) return res.status(503).json({ error: 'Add GMAIL_OAUTH_CLIENT_ID and GMAIL_OAUTH_CLIENT_SECRET in Railway first.' });
+    const state = jwt.sign({ purpose: 'mailconn', userId: req.user.userId }, process.env.JWT_SECRET, { expiresIn: '10m' });
+    const q = new URLSearchParams({ client_id: process.env.GMAIL_OAUTH_CLIENT_ID, redirect_uri: redirectUri(req), response_type: 'code', scope: 'openid email https://www.googleapis.com/auth/gmail.send', access_type: 'offline', prompt: 'consent', login_hint: 'navasetuinitiatives@gmail.com', state });
+    res.json({ url: 'https://accounts.google.com/o/oauth2/v2/auth?' + q });
+  }));
+  router.delete('/mail/google', adminOnly, wrap(async (req, res) => { await mailEnsure(); await pool.query('DELETE FROM mail_conn WHERE id=1'); setStoredRefresh(''); res.json({ ok: true }); }));
+  router.post('/mail/test', adminOnly, wrap(async (req, res) => {
+    const to = String((req.body && req.body.to) || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid email address to send the test to.' });
+    try { await sendLeadMail({ to, subject: 'NavaSetu app: test email', text: 'This is a test email from the NavaSetu app. If you can read it, email sending is working.' }); }
+    catch (e) { return res.status(e.code === 'not_configured' ? 503 : 502).json({ error: e.message }); }
+    res.json({ ok: true });
+  }));
   router.get('/mail/attachments', wrap(async (req, res) => {
     const rows = (await pool.query('SELECT id,title,file_name,size_bytes,mime FROM cd_resources ORDER BY created_at DESC, id DESC LIMIT 200')).rows;
     res.json({ files: rows.map(r => ({ id: r.id, title: r.title, name: r.file_name, size: Number(r.size_bytes) || 0, mime: r.mime || 'application/pdf' })), configured: mailConfigured(), route: mailRoute() });
