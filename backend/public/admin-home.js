@@ -156,6 +156,25 @@
     };
   };
 
+  /* ---------------- Settings: email (Gmail) ---------------- */
+  window.mailCardLoad = async function () {
+    const card = document.getElementById('mailCard'); if (!card || !isAdm()) return;
+    let st = { configured: false }; try { st = await M('/mail/status'); } catch (e) { /* not an admin */ }
+    const via = st.route === 'gmail' ? 'Gmail' + (st.account ? ' (' + st.account + ')' : ' (navasetuinitiatives@gmail.com)') : st.route === 'resend' ? 'Resend' : '';
+    card.innerHTML = `<h2>Email sending</h2><p class="muted">Everyone on the team sends email from the app (leads, school invitations, roster templates) as NavaSetu. Status: <b>${st.configured ? 'connected via ' + esc(via) : 'not connected yet'}</b>.</p>
+      ${st.hasClient ? `<button class="btn" id="mcGo">${st.route === 'gmail' ? 'Reconnect Gmail' : 'Connect Gmail'}</button>${st.account && !st.fromEnv ? ' <button class="btn secondary danger" id="mcOff">Disconnect</button>' : ''}<p class="muted" style="font-size:.8rem">A Google sign-in opens. Choose navasetuinitiatives@gmail.com and allow "Send email on your behalf".</p>`
+      : `<p class="muted">One-time setup: add GMAIL_OAUTH_CLIENT_ID and GMAIL_OAUTH_CLIENT_SECRET (a Google "Web application" OAuth client) in Railway, and add this redirect URI to that client in Google Cloud: <b style="word-break:break-all">${esc(st.redirectUri || '')}</b>. Then come back and click Connect Gmail.</p>`}
+      ${st.configured ? `<label>Send a test email to</label><input id="mtTo" type="email" placeholder="your own email"><button class="btn" id="mtGo">Send test</button>` : ''}<p class="muted" id="mtMsg"></p>`;
+    const msg = card.querySelector('#mtMsg');
+    const go = card.querySelector('#mcGo'); if (go) go.onclick = async () => { try { const r = await M('/mail/google/start'); location.href = r.url; } catch (e) { msg.textContent = e.message; } };
+    const off = card.querySelector('#mcOff'); if (off) off.onclick = async () => { try { await M('/mail/google', { method: 'DELETE' }); mailCardLoad(); } catch (e) { msg.textContent = e.message; } };
+    const t = card.querySelector('#mtGo'); if (t) t.onclick = async () => {
+      msg.textContent = 'Sending...'; t.disabled = true;
+      try { await M('/mail/test', J('POST', { to: card.querySelector('#mtTo').value })); msg.textContent = 'Sent. Check that inbox (and spam).'; }
+      catch (e) { msg.textContent = e.message; } t.disabled = false;
+    };
+  };
+
   /* ---------------- Staff: title + photo ---------------- */
   // Photo picker with crop: drag to position, slide to zoom, then "Use photo" (returns a 256px square JPEG, or null if cancelled)
   window.shrinkImg = file => new Promise((ok, no) => {

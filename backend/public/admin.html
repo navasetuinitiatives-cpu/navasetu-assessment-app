@@ -392,6 +392,7 @@
         </div>
 
         <div class="card" id="delPwCard"></div>
+        <div class="card" id="mailCard"></div>
 
         <details class="card" id="advSettings"><summary style="cursor:pointer;font-weight:700;font-size:1.05rem;color:#1E2A78">Advanced: organization details, backup and erasing data</summary><div style="margin-top:1rem">
         <div class="card">
@@ -533,6 +534,7 @@ function enterApp() {
   applyRoleVisibility();
   if (window.homeLoad) homeLoad();
   if (window.delPwCardLoad) delPwCardLoad();
+  if (window.mailCardLoad) mailCardLoad();
 }
 
 // Counsellors have "her/his leads only" visibility — Schools, Payments and
