@@ -72,7 +72,10 @@ const limiter = rateLimit({
 });
 // The Learning Curve school activity has ~2,000 students sharing ONE school IP, so it
 // is exempt from this 100-per-15-min limit; routes/career.js has its own, much higher, guards.
-app.use('/api/', (req, res, next) => (req.path.startsWith('/career/') ? next() : limiter(req, res, next)));
+// Staff screens (leads sheet, assigning, admin, chat, ops) make many calls and are behind a login, so they are exempt too.
+// Login (/auth), public forms and payments keep the limit.
+const NO_LIMIT = ['/career/', '/master/', '/admin/', '/ops/', '/chat/'];
+app.use('/api/', (req, res, next) => (NO_LIMIT.some(p => req.path.startsWith(p)) ? next() : limiter(req, res, next)));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
