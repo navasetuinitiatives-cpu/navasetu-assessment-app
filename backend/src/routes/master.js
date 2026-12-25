@@ -105,8 +105,33 @@ export function createMasterRouter(pool) {
     const last = new Map();
     for (const t of ['lead_timeline', 'lead_comms']) for (const r of (await pool.query(`SELECT lead_key, MAX(created_at) AS at FROM ${t} GROUP BY lead_key`)).rows) { const v = new Date(r.at).getTime(); if (!last.has(r.lead_key) || v > last.get(r.lead_key)) last.set(r.lead_key, v); }
     for (const l of out) l.updatedAt = new Date(Math.max(new Date(l.createdAt || 0).getTime() || 0, l.updatedOwn ? new Date(l.updatedOwn).getTime() : 0, last.get(l.key) || 0) || 0).toISOString();
+    // Admins only: which leads have a newer update (by anyone else) than the admin has looked at. Blue dot until the lead is opened.
+    if (!isC(req)) {
+      try {
+        await seenEnsure();
+        const uid = req.user.userId, me = await myName(req);
+        let base = (await pool.query("SELECT seen_at FROM lead_seen WHERE user_id=$1 AND lead_key='*'", [uid])).rows[0];
+        if (!base) { await pool.query("INSERT INTO lead_seen (user_id, lead_key, seen_at) VALUES ($1,'*',now()) ON CONFLICT DO NOTHING", [uid]); base = (await pool.query("SELECT seen_at FROM lead_seen WHERE user_id=$1 AND lead_key='*'", [uid])).rows[0]; }
+        const seen = new Map((await pool.query('SELECT lead_key, seen_at FROM lead_seen WHERE user_id=$1', [uid])).rows.map(r => [r.lead_key, new Date(r.seen_at).getTime()]));
+        const lastRows = (await pool.query(`SELECT DISTINCT ON (lead_key) lead_key, at, label, actor FROM (
+          SELECT lead_key, created_at AS at, CASE kind WHEN 'status' THEN 'Stage changed' WHEN 'category' THEN 'Category changed' WHEN 'transfer' THEN 'Handed over' WHEN 'assign' THEN 'Assigned' ELSE COALESCE(NULLIF(text,''), kind) END AS label, by_name AS actor FROM lead_timeline
+          UNION ALL SELECT lead_key, created_at, CASE type WHEN 'note' THEN 'Note added' WHEN 'call' THEN 'Call logged' WHEN 'whatsapp' THEN 'WhatsApp logged' WHEN 'email' THEN 'Email' WHEN 'meeting' THEN 'Meeting logged' ELSE 'Update' END, created_by_name FROM lead_comms) x
+          ORDER BY lead_key, at DESC`)).rows;
+        const lastBy = new Map(lastRows.map(r => [r.lead_key, r])), floor = new Date(base.seen_at).getTime();
+        for (const l of out) {
+          const r = lastBy.get(l.key); if (!r) continue;
+          const at = new Date(r.at).getTime();
+          if (at > Math.max(floor, seen.get(l.key) || 0) && (r.actor || '') !== me) l.unseen = { label: r.label || 'Update', by: r.actor || '', at: new Date(r.at).toISOString() };
+        }
+      } catch (e) { console.error('unseen:', e.message); }
+    }
     return out;
   }
+
+  let seenReady = false;
+  const seenEnsure = async () => { if (seenReady) return; await pool.query('CREATE TABLE IF NOT EXISTS lead_seen (user_id UUID NOT NULL, lead_key TEXT NOT NULL, seen_at TIMESTAMP DEFAULT now(), PRIMARY KEY (user_id, lead_key))'); seenReady = true; };
+  router.post('/leads/:key/seen', adminOnly, wrap(async (req, res) => { await seenEnsure(); await pool.query('INSERT INTO lead_seen (user_id, lead_key, seen_at) VALUES ($1,$2,now()) ON CONFLICT (user_id, lead_key) DO UPDATE SET seen_at=now()', [req.user.userId, req.params.key]); res.json({ ok: true }); }));
+  router.post('/seen-all', adminOnly, wrap(async (req, res) => { await seenEnsure(); await pool.query("INSERT INTO lead_seen (user_id, lead_key, seen_at) VALUES ($1,'*',now()) ON CONFLICT (user_id, lead_key) DO UPDATE SET seen_at=now()", [req.user.userId]); await pool.query("DELETE FROM lead_seen WHERE user_id=$1 AND lead_key<>'*'", [req.user.userId]); res.json({ ok: true }); }));
 
   // Home: one card per counsellor with their pipeline. Admin sees everyone (plus unassigned); a counsellor sees only themselves.
   router.get('/summary', wrap(async (req, res) => {
