@@ -1,15 +1,6 @@
-import nodemailer from 'nodemailer';
+import { sendLeadMail, mailConfigured } from './leadMail.js';
 
-function isConfigured() {
-  return !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD && process.env.GMAIL_APP_PASSWORD !== 'dummy_password');
-}
-
-function getTransport() {
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
-  });
-}
+const isConfigured = mailConfigured; // Gmail API (HTTPS) or Resend: Railway blocks SMTP
 
 function buildInviteBody({ teacherName, schoolName, link, schoolCode, customMessage }) {
   let origin = '';
@@ -47,23 +38,17 @@ export async function sendBulkInviteEmails({ teachers, schoolName, link, schoolC
     return {
       sent: false,
       configured: false,
-      message: 'Email sending is not configured yet (GMAIL_APP_PASSWORD not set) — returning drafted invites instead.',
+      message: 'Email sending is not configured yet (Gmail connection not added in Railway) — returning drafted invites instead.',
       drafts
     };
   }
 
-  const transport = getTransport();
   let sentCount = 0;
   const failures = [];
 
   for (const draft of drafts) {
     try {
-      await transport.sendMail({
-        from: `"NavaSetu Initiatives" <${process.env.GMAIL_USER}>`,
-        to: draft.to,
-        subject: draft.subject,
-        text: draft.body
-      });
+      await sendLeadMail({ to: draft.to, subject: draft.subject, text: draft.body, noSig: true });
       sentCount++;
     } catch (error) {
       failures.push({ to: draft.to, error: error.message });
@@ -83,19 +68,12 @@ export async function sendEmailWithAttachment({ to, subject, text, attachment })
     return {
       sent: false,
       configured: false,
-      message: 'Email sending is not configured yet (GMAIL_APP_PASSWORD not set) — download the template yourself and send it manually for now.'
+      message: 'Email sending is not configured yet (Gmail connection not added in Railway) — download the template yourself and send it manually for now.'
     };
   }
 
-  const transport = getTransport();
   try {
-    await transport.sendMail({
-      from: `"NavaSetu Initiatives" <${process.env.GMAIL_USER}>`,
-      to,
-      subject,
-      text,
-      attachments: attachment ? [{ filename: attachment.filename, content: attachment.content }] : []
-    });
+    await sendLeadMail({ to, subject, text, noSig: true, attachments: attachment ? [{ filename: attachment.filename, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', base64: Buffer.from(attachment.content).toString('base64') }] : [] });
     return { sent: true, configured: true };
   } catch (error) {
     return { sent: false, configured: true, error: error.message };
