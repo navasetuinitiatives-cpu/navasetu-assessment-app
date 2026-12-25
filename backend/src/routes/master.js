@@ -246,7 +246,8 @@ export function createMasterRouter(pool) {
     out.fields = out.fields.filter(f => f[1]);
     out.assignedName = out.assignedTo ? ((await staffList()).find(s => s.id === out.assignedTo) || {}).full_name || '' : '';
     out.comms = (await pool.query('SELECT id, type, direction, summary, body, created_by_name, created_at FROM lead_comms WHERE lead_key=$1 ORDER BY created_at DESC, id DESC LIMIT 300', [key])).rows;
-    out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
+    await ensureEv();
+    out.events = (await pool.query('SELECT id, title, starts_at, notes, created_by_name, meet_link FROM lead_events WHERE lead_key=$1 ORDER BY starts_at DESC LIMIT 100', [key])).rows.map(e => ({ ...e, starts_at: wall(e.starts_at) }));
     out.client = k.t === 'c' ? (out.category === 'school_programme' ? 'school' : out.paidDetailed ? 'paid' : 'free') : k.t === 'u' ? 'free' : '';
     if (k.t !== 'm') { const v = (await pool.query('SELECT subcategory FROM lead_meta WHERE lead_key=$1', [key])).rows[0]?.subcategory; out.cat = CATS.includes(v) ? v : k.t === 's' ? 'TW' : out.category === 'school_programme' ? 'SPS' : 'LC'; }
     out.cats = CATS;
@@ -388,12 +389,23 @@ export function createMasterRouter(pool) {
     res.json({ ok: true });
   }));
 
+  // Google Meet link on an appointment (optional). Column added on first use; Railway does not run migrations.
+  let evCol; const ensureEv = async () => { if (!evCol) evCol = pool.query('ALTER TABLE lead_events ADD COLUMN IF NOT EXISTS meet_link TEXT').catch(() => { evCol = null; }); await evCol; };
+  const meetOf = v => { const t = String(v || '').trim(); if (!t) return ''; const m = /^(?:https?:\/\/)?(meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#]\S*)?$/i.exec(t); return m ? 'https://' + m[1].toLowerCase() : null; };
   router.post('/leads/:key/events', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
     const b = req.body || {}, title = cut(b.title, 160).trim(), when = String(b.startsAt || '');
     if (!title || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(when) || isNaN(new Date(when))) return res.status(400).json({ error: 'Add a title and a date and time.' });
-    await pool.query('INSERT INTO lead_events (lead_key,title,starts_at,notes,created_by,created_by_name) VALUES ($1,$2,$3,$4,$5,$6)', [req.params.key, title, when.slice(0, 16).replace('T', ' '), cut(b.notes, 1000), req.user.userId, await myName(req)]);
+    const meet = meetOf(b.meetLink); if (meet === null) return res.status(400).json({ error: 'That does not look like a Google Meet link. It should look like https://meet.google.com/abc-defg-hij' });
+    await ensureEv();
+    await pool.query('INSERT INTO lead_events (lead_key,title,starts_at,notes,created_by,created_by_name,meet_link) VALUES ($1,$2,$3,$4,$5,$6,$7)', [req.params.key, title, when.slice(0, 16).replace('T', ' '), cut(b.notes, 1000), req.user.userId, await myName(req), meet || null]);
     res.json({ ok: true });
+  }));
+  router.put('/leads/:key/events/:id/meet', wrap(async (req, res) => {
+    const k = await guard(req, res); if (!k) return;
+    const meet = meetOf((req.body || {}).meetLink); if (meet === null) return res.status(400).json({ error: 'That does not look like a Google Meet link. It should look like https://meet.google.com/abc-defg-hij' });
+    await ensureEv();
+    await pool.query('UPDATE lead_events SET meet_link=$1 WHERE id=$2 AND lead_key=$3', [meet || null, Number(req.params.id), req.params.key]); res.json({ ok: true });
   }));
   router.delete('/leads/:key/events/:id', wrap(async (req, res) => {
     const k = await guard(req, res); if (!k) return;
@@ -401,7 +413,8 @@ export function createMasterRouter(pool) {
   }));
   // Upcoming events for the Calendar tab (a counsellor sees only events on their own leads)
   router.get('/events', wrap(async (req, res) => {
-    const rows = (await pool.query('SELECT id, lead_key, title, starts_at, notes FROM lead_events ORDER BY starts_at DESC LIMIT 500')).rows;
+    await ensureEv();
+    const rows = (await pool.query('SELECT id, lead_key, title, starts_at, notes, meet_link FROM lead_events ORDER BY starts_at DESC LIMIT 500')).rows;
     const leads = await allLeads(req), mine = isC(req) ? new Set(leads.map(l => l.key)) : null, names = new Map(leads.map(l => [l.key, l.name]));
     const out = rows.filter(r => !mine || mine.has(r.lead_key)).map(r => ({ ...r, starts_at: wall(r.starts_at), leadName: names.get(r.lead_key) || '' }));
     // confirmed counselling sessions show on the calendar too
