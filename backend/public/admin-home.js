@@ -6,12 +6,13 @@
   const M = (p, o) => api('/master' + p, o);
   const J = (m, b) => ({ method: m, body: JSON.stringify(b) });
   // Pastel colours that follow the lead's progress: cool (new) to warm (working on it) to green (won), red for closed
-  const STAGE_COL = { identified: ['#ECE9F7', '#4B4380'], fresh_lead: ['#D9F0FB', '#0B5675'], contacted: ['#FFF3BF', '#7A5800'], outreach_sent: ['#FFE5CC', '#8A4A0A'], follow_up_pending: ['#FFDDE5', '#9B2A4A'], assessment_filled: ['#EBDDFA', '#5A2D8C'], counselling_booked: ['#DCE4FB', '#2D3F96'], proposal_sent: ['#D4F1EC', '#0E5E55'], counselled: ['#D6F2E1', '#1D6B41'], counselling_2: ['#DDF4D2', '#3B6B1E'], counselling_3: ['#E8F6C9', '#566B16'], plan_taken: ['#C4EBCB', '#14532D'], junked: ['#FFD6D9', '#9B1C2C'] };
+  const STAGE_COL = { identified: ['#ECE9F7', '#4B4380'], fresh_lead: ['#D9F0FB', '#0B5675'], contacted: ['#FFF3BF', '#7A5800'], outreach_sent: ['#FFE5CC', '#8A4A0A'], follow_up_pending: ['#FFDDE5', '#9B2A4A'], assessment_filled: ['#EBDDFA', '#5A2D8C'], counselling_booked: ['#DCE4FB', '#2D3F96'], proposal_sent: ['#D4F1EC', '#0E5E55'], counselled: ['#D6F2E1', '#1D6B41'], counselling_2: ['#DDF4D2', '#3B6B1E'], counselling_3: ['#E8F6C9', '#566B16'], plan_taken: ['#C4EBCB', '#14532D'], junked: ['#FFD6D9', '#9B1C2C'], free_assmt_filled: ['#EBDDFA', '#5A2D8C'], free_consult_booked: ['#E3E8FB', '#2D3F96'], free_consult_done: ['#D8F0EE', '#0E5E55'], plans_shared: ['#FFF0C2', '#7A5800'], c2_booked: ['#DCE4FB', '#2D3F96'], c3_booked: ['#DCE4FB', '#2D3F96'], interaction_sch: ['#FFE5CC', '#8A4A0A'], completed: ['#C4EBCB', '#14532D'] };
   let meta = null, staff = [];
   const stageLabel = k => ((meta && meta.stages.find(s => s.key === k)) || {}).label || k;
   const catLabel = k => ((meta && meta.categories.find(s => s.key === k)) || {}).label || k;
   const initials = n => String(n || '?').replace(/^(dr|mr|mrs|ms)\.?\s+/i, '').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-  const stageSel = (cur, attrs) => `<select class="statusSelect" ${attrs}>${(meta.stages).map(s => `<option value="${s.key}" ${s.key === cur ? 'selected' : ''}>${s.label}</option>`).join('')}</select>`;
+  const stageList = cat => { const ks = (meta.stagesFor || {})[cat]; return ks ? ks.map(k => meta.stages.find(s => s.key === k)).filter(Boolean) : meta.stages; };
+  const stageSel = (cur, attrs, cat) => `<select class="statusSelect" ${attrs}>${stageList(cat).concat(stageList(cat).some(s => s.key === cur) ? [] : meta.stages.filter(s => s.key === cur)).map(s => `<option value="${s.key}" ${s.key === cur ? 'selected' : ''}>${s.label}</option>`).join('')}</select>`;
   const CAT_COL = { 'A&C - School': ['#DCE4FB', '#2D3F96'], 'A&C - UG': ['#E3DAF7', '#4B3A8C'], 'A&C - PG': ['#F3D9F0', '#7A2A74'], 'Online - UG': ['#D6F0F5', '#0E5C6B'], 'Online - PG': ['#CFEFE6', '#0E5E4A'], WX: ['#FFE8CC', '#8A4A0A'], LC: ['#FFF1B8', '#7A5800'], TW: ['#FFD9E1', '#9B2A4A'], 'Def Sch': ['#D5ECD0', '#2D6A1E'], 'Pub Sch': ['#E4EDC4', '#566B16'], 'Pvt Sch': ['#FBE0CF', '#8C3F14'], SPS: ['#D9E8FB', '#1F4E8C'] };
   const catChip = c => c ? `<span class="chip" style="background:${(CAT_COL[c] || ['#EEF1FB'])[0]};color:${(CAT_COL[c] || [, '#1E2A78'])[1]}">${esc(c)}</span>` : '<span class="muted">—</span>';
   const paint = sel => { const c = STAGE_COL[sel.value] || STAGE_COL.fresh_lead; sel.style.background = c[0]; sel.style.color = c[1]; };
@@ -130,13 +131,13 @@
       root.innerHTML = css + `<div class="fbar"><button class="catb ${F.category ? '' : 'on'}" data-c="">All</button>${meta.categories.map(c => `<button class="catb ${F.category === c.key ? 'on' : ''}" data-c="${c.key}">${c.label}</button>`).join('')}</div>
         <div class="fbar">${isAdm() ? `<select id="mfC"><option value="">All counsellors</option><option value="none" ${F.counsellor === 'none' ? 'selected' : ''}>Unassigned</option>${staff.map(s => `<option value="${s.id}" ${F.counsellor === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
         <select id="mfCl"><option value="">Free and Paid</option><option value="free" ${F.client === 'free' ? 'selected' : ''}>Free only</option><option value="paid" ${F.client === 'paid' ? 'selected' : ''}>Paid only</option><option value="school" ${F.client === 'school' ? 'selected' : ''}>School programme</option></select>
-        <select id="mfS"><option value="">All stages</option>${meta.stages.map(s => `<option value="${s.key}" ${F.stage === s.key ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
+        <select id="mfS"><option value="">All stages</option>${stageList(F.category).map(s => `<option value="${s.key}" ${F.stage === s.key ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
         <select id="mfSub"><option value="">All categories</option>${meta.categories.map(c => `<option ${F.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select><input id="mfQ" placeholder="Search name, phone, email" value="${esc(F.q)}"><span class="muted">${d.total} lead${d.total === 1 ? '' : 's'}</span><button class="btn" id="mfAdd" style="margin:0 0 0 auto">+ Add lead</button></div>${leadsTable(d.leads, d.canTransfer, 'master')}`;
-      root.querySelectorAll('.catb').forEach(b => b.onclick = () => { F.category = b.dataset.c; masterLoad(); });
+      root.querySelectorAll('.catb').forEach(b => b.onclick = () => { F.category = b.dataset.c; F.stage = ''; masterLoad(); });
       const c = root.querySelector('#mfC'); if (c) c.onchange = () => { F.counsellor = c.value; masterLoad(); };
       root.querySelector('#mfCl').onchange = e => { F.client = e.target.value; masterLoad(); };
       root.querySelector('#mfS').onchange = e => { F.stage = e.target.value; masterLoad(); };
-      const sb = root.querySelector('#mfSub'); if (sb) sb.onchange = () => { F.category = sb.value; masterLoad(); };
+      const sb = root.querySelector('#mfSub'); if (sb) sb.onchange = () => { F.category = sb.value; F.stage = ''; masterLoad(); };
       root.querySelector('#mfAdd').onclick = () => { if (window.NSCrm) NSCrm.addLead(() => masterLoad()); };
       let tm; root.querySelector('#mfQ').oninput = e => { F.q = e.target.value; clearTimeout(tm); tm = setTimeout(() => { masterLoad().then(() => { const q = document.getElementById('mfQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); }, 350); };
       wireTable(root, d.leads, masterLoad);
@@ -261,7 +262,7 @@
 
   function renderLeadPage(host, d) {
     const reload = () => openLeadPage(d.key), c = d.comms || [];
-    const stSel = stageSel(d.stage, 'id="lpStage" class="statusSelect"');
+    const stSel = stageSel(d.stage, 'id="lpStage" class="statusSelect"', d.cat);
     const coSel = d.canTransfer ? `<select id="lpCo" style="width:auto"><option value="">Unassigned</option>${staff.map(s => `<option value="${s.id}" ${s.id === d.assignedTo ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : `<span class="muted">${esc(d.assignedName || 'You')}</span>`;
     const wa = tel(d.contact) ? `https://wa.me/91${tel(d.contact)}` : '';
     const planLocked = d.plan && !d.plan.manual;
