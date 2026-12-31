@@ -27,6 +27,13 @@
   button.btn.danger { background:var(--danger); }
   table { width:100%; border-collapse:collapse; margin-top:1rem; font-size:0.85rem; }
   th, td { text-align:left; padding:0.5rem; border-bottom:1px solid var(--border); }
+  /* tables: keep normal word wrapping (the card-wide "anywhere" rule was squeezing columns to one letter) */
+  table th, table td { overflow-wrap:break-word; word-break:normal; }
+  table.lt td { vertical-align:top; }
+  table.lt th:nth-child(1), table.lt td:nth-child(1) { min-width:150px; }
+  table.lt th:nth-child(2), table.lt td:nth-child(2) { min-width:135px; }
+  table.lt th:nth-child(3), table.lt td:nth-child(3) { min-width:120px; }
+  table.lt th:nth-child(4), table.lt td:nth-child(4) { min-width:140px; }
   th { color:#6B7280; font-weight:600; }
   .pill { padding:0.15rem 0.6rem; border-radius:999px; font-size:0.75rem; font-weight:600; }
   .pill.ok { background:#D1FAE5; color:#065F46; }
