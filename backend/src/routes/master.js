@@ -13,7 +13,15 @@ import { PLANS, planOf, journey, deliverables, SESSION_SLOTS } from '../utils/pl
 import { accessState } from '../utils/access.js';
 import { upgradeQuote } from './careerAccounts.js';
 
-export const STAGES = [['fresh_lead', 'New'], ['contacted', 'Contacted'], ['assessment_filled', 'Assessment filled'], ['counselling_booked', 'Counselling booked'], ['counselled', 'Counselled'], ['plan_taken', 'Plan taken'], ['junked', 'Closed'], ['identified', 'Identified'], ['outreach_sent', 'Outreach sent'], ['follow_up_pending', 'Follow-up pending'], ['proposal_sent', 'Proposal sent'], ['counselling_2', 'Counselling 2 delivered'], ['counselling_3', 'Counselling 3 delivered']];
+export const STAGES = [['fresh_lead', 'New'], ['free_assmt_filled', 'Free Assmt Filled'], ['free_consult_booked', 'Free Consult Booked'], ['free_consult_done', 'Free Consult Completed'], ['plans_shared', 'Plans Shared'], ['plan_taken', 'Plan Taken'], ['counselling_booked', 'Counselling 1 Booked'], ['counselled', 'Counselling 1 Completed'], ['c2_booked', 'Counselling 2 Booked'], ['counselling_2', 'Counselling 2 Completed'], ['c3_booked', 'Counselling 3 Booked'], ['counselling_3', 'Counselling 3 Completed'], ['follow_up_pending', 'Follow Up Pending'], ['junked', 'Junked'], ['identified', 'Identified'], ['outreach_sent', 'Outreach Sent'], ['proposal_sent', 'Proposal Sent'], ['interaction_sch', 'Interaction Sch'], ['completed', 'Completed'], ['contacted', 'Contacted'], ['assessment_filled', 'Detailed assessment filled']];
+// Stage lists shown in the drop-down, by category: LC (career counselling) and the school categories get their own; every other category keeps the full list
+const LC_STAGES = ['fresh_lead', 'free_assmt_filled', 'free_consult_booked', 'free_consult_done', 'plans_shared', 'plan_taken', 'counselling_booked', 'counselled', 'c2_booked', 'counselling_2', 'c3_booked', 'counselling_3', 'follow_up_pending', 'junked'];
+const SCH_STAGES = ['identified', 'outreach_sent', 'proposal_sent', 'follow_up_pending', 'interaction_sch', 'completed', 'junked'];
+const SCH_CATS = ['Def Sch', 'Pub Sch', 'Pvt Sch', 'SPS'];
+const STAGES_FOR = { LC: LC_STAGES, ...Object.fromEntries(SCH_CATS.map(c => [c, SCH_STAGES])) };
+// A free-assessment lead (answers on file) that nobody has moved yet reads "Free Assmt Filled"; a lead added by hand stays "New"
+const hasAns = a => !!a && !['{}', '[]', 'null'].includes(JSON.stringify(a));
+const freeStage = (st, filled) => (st === 'fresh_lead' && filled ? 'free_assmt_filled' : st);
 export const STAGE_KEYS = STAGES.map(s => s[0]);
 const LEGACY = { new: 'fresh_lead', submitted: 'fresh_lead', interested: 'contacted', converted: 'plan_taken', 'not-interested': 'junked' };
 export const normStage = s => (STAGE_KEYS.includes(s) ? s : LEGACY[s] || 'fresh_lead');
@@ -79,10 +87,10 @@ export function createMasterRouter(pool) {
     const out = [];
     const ind = await pool.query(`SELECT u.id, u.full_name, u.email, u.phone_number, u.lead_status, u.assigned_to, u.created_at, u.city, u.state FROM users u LEFT JOIN cd_leads c ON c.user_id = u.id WHERE u.role='individual' AND u.deleted_at IS NULL AND c.id IS NULL${scope('u.assigned_to')}`, args);
     for (const r of ind.rows) out.push({ key: 'u:' + r.id, category: 'individual', name: r.full_name || r.email, sub: [r.city, r.state].filter(Boolean).join(', '), contact: r.phone_number || '', email: r.email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
-    const cd = await pool.query(`SELECT l.id, l.source, l.student_name, l.contact_name, l.mobile, l.email, l.class_label, l.status, l.assigned_to, l.created_at, l.school_name, l.student_code, l.school_id, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id = l.school_id WHERE 1=1${scope('l.assigned_to')}`, args);
+    const cd = await pool.query(`SELECT l.id, l.source, l.student_name, l.contact_name, l.mobile, l.email, l.class_label, l.status, l.assigned_to, l.created_at, l.school_name, l.student_code, l.school_id, (l.answers IS NOT NULL AND l.answers::text NOT IN ('null','{}','[]')) AS filled, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id = l.school_id WHERE 1=1${scope('l.assigned_to')}`, args);
     for (const r of cd.rows) {
       const school = r.school_label || r.school_name || '';
-      out.push({ key: 'c:' + r.id, category: r.source === 'school' ? 'school_programme' : 'career_discovery', name: r.student_name || r.contact_name, sub: [r.class_label ? 'Class ' + r.class_label : '', school].filter(Boolean).join(' · '), school, classLabel: r.class_label || '', parent: r.contact_name || '', contact: r.mobile || '', email: r.email || '', stage: normStage(r.status), assignedTo: r.assigned_to || null, createdAt: r.created_at, code: r.student_code || '' });
+      out.push({ key: 'c:' + r.id, category: r.source === 'school' ? 'school_programme' : 'career_discovery', name: r.student_name || r.contact_name, sub: [r.class_label ? 'Class ' + r.class_label : '', school].filter(Boolean).join(' · '), school, classLabel: r.class_label || '', parent: r.contact_name || '', contact: r.mobile || '', email: r.email || '', stage: freeStage(normStage(r.status), r.filled), assignedTo: r.assigned_to || null, createdAt: r.created_at, code: r.student_code || '' });
     }
     const sc = await pool.query(`SELECT id, name, district, state, contact_name, contact_phone, contact_email, lead_status, assigned_to, created_at FROM schools WHERE COALESCE(status,'active') <> 'archived'${scope('assigned_to')}`, args);
     for (const r of sc.rows) out.push({ key: 's:' + r.id, category: 'teacher_wellness', name: r.name, sub: [r.district, r.state].filter(Boolean).join(', '), parent: r.contact_name || '', contact: r.contact_phone || '', email: r.contact_email || '', stage: normStage(r.lead_status), assignedTo: r.assigned_to || null, createdAt: r.created_at });
@@ -146,7 +154,7 @@ export function createMasterRouter(pool) {
     const all = blank(); leads.forEach(l => bump(all, l));
     const nmap = new Map(staffRows.map(u => [u.id, u.full_name]));
     const recent = leads.slice().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)).slice(0, 6).map(l => ({ key: l.key, name: l.name, cat: l.cat || '', stage: l.stage, updatedAt: l.updatedAt }));
-    res.json({ stages: STAGES.map(([key, label]) => ({ key, label })), categories: CATS.map(c => ({ key: c, label: c })), counsellors: cards, unassigned: un, totals: all, recent });
+    res.json({ stages: STAGES.map(([key, label]) => ({ key, label })), stagesFor: STAGES_FOR, categories: CATS.map(c => ({ key: c, label: c })), counsellors: cards, unassigned: un, totals: all, recent });
   }));
 
   router.get('/staff', wrap(async (req, res) => {
@@ -274,7 +282,7 @@ export function createMasterRouter(pool) {
       out.fields = [['District / State', [s.district, s.state].filter(Boolean).join(', ')], ['Contact person', s.contact_name], ['School code', s.school_code]];
     } else {
       const l = (await pool.query('SELECT l.*, sc.name AS school_label FROM cd_leads l LEFT JOIN cd_schools sc ON sc.id=l.school_id WHERE l.id=$1', [Number(k.id)])).rows[0];
-      Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: normStage(l.status), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id, loginUserId: l.user_id || null });
+      Object.assign(out, { category: l.source === 'school' ? 'school_programme' : 'career_discovery', name: l.student_name || l.contact_name, stage: freeStage(normStage(l.status), hasAns(l.answers)), contact: l.mobile || '', email: l.email || '', assignedTo: l.assigned_to, createdAt: l.created_at, leadId: l.id, loginUserId: l.user_id || null });
       out.fields = [['Student ID', l.student_code], ['Registered on', l.created_at ? new Date(l.created_at).toISOString().slice(0, 10) : ''], ['Class on date of registration', l.reg_class || l.class_label], ['Class', l.class_label], ['School', l.school_label || l.school_name], ['Parent / contact', l.contact_name], ['Stream', l.stream], ['Source', l.source === 'school' ? 'School link' : l.source === 'manual' ? 'Added by staff' : 'Free career app']];
       if (l.answers) out.reports.free = '/career.html?review=lead:' + l.id;
       out.classBase = String(l.class_label || '').split('-')[0];
@@ -390,7 +398,7 @@ export function createMasterRouter(pool) {
     const sub = CATS.includes(b.category) ? b.category : null, type = catKind(sub);
     const email = clean(b.email, 200); if (email && !EMAILRE.test(email)) return res.status(400).json({ error: 'That email address does not look right.' });
     const mob = clean(b.mobile, 30), me = req.user.userId, mine = isC(req) ? me : (/^[0-9a-f-]{36}$/i.test(b.assignedTo || '') ? b.assignedTo : null);
-    const st = STAGE_KEYS.includes(b.stage) ? b.stage : 'fresh_lead', pr = CRM_PRIORITY.includes(b.priority) ? b.priority : null;
+    const st = STAGE_KEYS.includes(b.stage) ? b.stage : SCH_CATS.includes(sub) ? 'identified' : 'fresh_lead', pr = CRM_PRIORITY.includes(b.priority) ? b.priority : null;
     const r = (await pool.query('INSERT INTO crm_leads (lead_type,lead_category,name,contact_person,designation,mobile,email,location,school,notes,status,priority,assigned_to,source,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id', [type, sub, name, clean(b.contactPerson, 120) || null, clean(b.designation, 120) || null, mob || null, email || null, clean(b.location, 160) || null, clean(b.school, 160) || null, clean(b.notes, 2000) || null, st, pr, mine, clean(b.source, 60) || 'Manual', me])).rows[0];
     await logAct('m:' + r.id, 'created', '', '', 'Lead added by hand', await myName(req));
     res.json({ ok: true, key: 'm:' + r.id });
